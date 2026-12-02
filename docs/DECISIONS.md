@@ -551,6 +551,8 @@ note above).
 
 > Ported from the blueprint 2026-08-07 (ledger alignment; same decision, blueprint numbering).
 
+> **Testchat amendment 2026-12-02 (CEO ruling, blueprint D-222):** no scheduled workflows anywhere. The weekly Monday cron is removed. The sandbox is checked on demand: it is built at the start of the next feature run, or when packaging files change, or by manual dispatch. A periodic check guards nothing between feature runs, which may be hours or months apart. Don't re-propose a schedule. The workflow file itself goes when testchat migrates to the builder-owned recipe (D-222).
+
 **Reason:** Static checks prove that the Dockerfile no longer says `COPY .`, but they cannot prove the base image still resolves, browser installation still works, dependencies remain installable, or the finished image has the expected filesystem shape. Building on every source commit would repeatedly pay for the accepted ~1.2 GB browser layer without testing a changed packaging input. Change-scoped plus weekly provides real integration evidence at bounded cost.
 
 **Do not suggest:** Running the expensive clean build on every source-only commit; pushing the validation image to a registry; restoring build cache to make a test named “clean build” faster; treating a successful Dockerfile parse or static grep as equivalent to a completed image build.
