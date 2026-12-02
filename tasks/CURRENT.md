@@ -5,6 +5,84 @@
 
 ---
 
+## State at 2026-12-02 (later) — v129 local loader retired
+
+- **Spec v129 frozen** (`[refreeze v129]`, `2204603`). TPM seat: the
+  conductor LLM (Claude), by CEO assignment — INV-1 independence knowingly
+  waived (it had read `src/`). New AC-208..AC-212; AC-205 re-pinned on the
+  router probe; superseded AC-5, AC-6, AC-9..12, AC-60, AC-61, AC-102..106,
+  AC-149..151, AC-163..165, AC-176 (catalog half), AC-207. 48 tests retired
+  (2 whole files), 22 added (`tests/test_loader_retired.py`).
+- **Refreeze ran in the Lima `dev-vm`** (the red-before-green sandbox
+  refuses the macOS host): branch cloned via git bundle into
+  `~/swbp-runs/testchat`, staged spec copied in, refreeze applied there,
+  commit bundled back. Nothing pushed from the VM.
+- **Provenance flag:** the refreeze commit's trailer says
+  `Swbp-Role: tpm / Swbp-Model: human` — the TPM was an LLM, not a human.
+  `swbp refreeze` stamped its default; not amended (pipeline commit).
+- **Build: D-132 direct deletion** (deterministic removal, exact oracle) —
+  no orchestrate run. `src/services/models.py` 476 → 96 lines; lifecycle and
+  catalog routes, script-model chat routing, status script fields, app.js
+  status segments, `psutil`, and the two `run-server-0731-*.sh` launchers
+  removed. Host: ruff + mypy clean, **232/232** under `-n 4`, coverage 88%.
+- **Archive:** tag `archive/local-loader` → `c6b9185` (pushed);
+  `docs/archive/local-loader.md`.
+- **Side effect:** `test_thinking_placeholder_shows_then_clears`, red on
+  this host all afternoon on clean `main`, passes after the deletion. Likely
+  cause (unproven): the page's status poll ran `psutil` port scans across
+  ~600 processes, starving the threadpool that forwards the chat to the stub.
+- **Left as-is:** dead `.nemotron-btn` rules in `src/static/style.css`
+  (outside the v129 file set); the standing `ERD.md` still describes the
+  loader until the next consolidation freeze.
+
+## State at 2026-12-02 — post-T9 housekeeping (no spec change)
+
+- **Live Vortex verification done (backlog "Vortex rollout" item).** Against
+  the running app on :8080 with Vortex :9000 serving
+  `qwen-3.8-flash-next-uncensored-mlx`: `/api/v1/models` lists exactly the
+  Vortex ready set (`source: router`, router configured + reachable);
+  `/api/v1/chat` streams `think` events, then `token`s, then `done`; a
+  request for a model Vortex does not serve returns the single generic
+  AC-182 `error` line. Model *selection in the browser* was not re-driven
+  live this session (covered by the frozen T9 browser tests).
+- **Rollback documented** in `.env.example` (comment `VORTEX_URL`, switch to
+  the LM Studio `LLM_ENDPOINT`/`LLM_MODEL` pair, restart — no UI change).
+  `VORTEX_URL` added to `.env.example`/local `.env` so plain `uvicorn` and the
+  dev-server launch config get the Vortex group (previously only
+  `Start Testchat.command` set it). Unused template vars `DATABASE_URL`,
+  `SECRET_KEY` dropped from local `.env`.
+- **CI red on `main` at `c6b9185` is a CI-only flake**, not a regression:
+  `tests/test_ui.py::test_reload_after_current_deleted_opens_newest_remaining`
+  asserted 2 threads after reload where 1 was expected. Same commit passed
+  CI on the PR branch; locally 12/12 in isolation and the full suite
+  258/258 under `-n 4` with coverage 89%. Cause: the test reloads as soon
+  as the deleted row leaves the DOM, while the per-thread `DELETE` is still
+  queued/in flight — on a slow runner the reload's GET hydrates before the
+  delete lands. Fix belongs in the frozen test (wait for the save to settle,
+  e.g. `page.wait_for_load_state("networkidle")` or the `status-save`
+  indicator, before `page.reload()`) → next TPM refreeze, not a product
+  change. The same edge exists for a human who reloads immediately after
+  deleting (before the save settles); minor on its own.
+- **Open: `test_thinking_placeholder_shows_then_clears` (AC-42) went red on
+  this host mid-session.** Passed in the first full run (258/258), then
+  fails every time, in isolation and on a clean `main` worktree, with
+  either `.env` — so not caused by this session's edits; CI is green. The
+  reply bubble never gets past "thinking...". Likely the stub's gate race:
+  the SLOWPING handler does `_slowping_gate.clear()` on arrival, so if the
+  test's `/release-slowping` lands before the app forwards the chat to the
+  stub, the release is wiped and the stub waits 30 s. Something on the host
+  is now delaying that forward. Not yet diagnosed.
+- **CI log noise:** `src/api/status.py` logs full tracebacks for
+  `hw.memsize` / `vm_stat` / `loadable calc` on Linux (macOS-only probes).
+  Harmless; candidate for a small direct fix (log once at warning, no
+  traceback, on non-darwin) — status tests must stay green on Linux CI.
+- **Docs refreshed:** `CLAUDE.md` (stack, port 8080, CI-parity command,
+  architecture, structure post-D-186), `README.md` (milestones through v128,
+  Vortex quick start).
+- **Decisions (CEO, 2026-12-02):** Tavily web search stays an official
+  feature. Retiring testchat's local model loader is under consideration —
+  see BACKLOG.
+
 ## State at 2026-09-01 — T8 v115 spec drafted and staged (offline; build not started)
 
 - **T8 (router recut) spec is authored, staged, and validated — no live
