@@ -14,6 +14,13 @@ A minimal browser-based chat UI for local LLMs. FastAPI backend serves a chat pa
 | M2 | Live LLM — real HTTP call to local endpoint | done |
 | M3 | Streaming — SSE token-by-token | done |
 | M4 | Conversation history — full context to LLM | done |
+| M5–M35 | Script-model management, multi-thread chat with file persistence, revisioned saves + conflict detection, settings, markdown rendering, Tavily web search, status bar, thread search | done |
+| T8 | Router: route any Vortex-ready model through `VORTEX_URL` | done |
+| T9 | Vortex cutover UI: ready-only Vortex/Local picker, lifecycle controls removed | done (spec v126) |
+| v128 | Per-thread revisioned saves (PUT/DELETE one thread instead of the whole history) | done |
+| v129 | Local model loader retired — Vortex owns model lifecycle (archived: tag `archive/local-loader`, `docs/archive/local-loader.md`) | done |
+
+Frozen spec history lives in `scripts/.approved/`; session notes in `tasks/CURRENT.md`.
 
 ---
 
@@ -21,16 +28,22 @@ A minimal browser-based chat UI for local LLMs. FastAPI backend serves a chat pa
 
 ```bash
 pip install -r requirements.txt
+cp .env.example .env    # then set TAVILY_API_KEY if you want web search
 uvicorn src.main:app --reload --port 8080
 # open http://localhost:8080
 ```
 
+Or double-click `Start Testchat.command`.
+
+Models come from **Vortex** (`VORTEX_URL`, default `http://127.0.0.1:9000`):
+load a model in Vortex and it appears in the picker. Testchat does not
+load or unload models itself. To fall back to LM Studio, see the rollback
+note in `.env.example`.
+
 - dev venv: pin 3.12 via `.python-version`
 
-> **Do not run the app on port 8000.** That port is reserved for the DeepSeek
-> script model (`ds4-server`, spawned by the app itself at `127.0.0.1:8000` —
-> see `DS4_URL` in `src/services/models.py`). Binding the app there makes every
-> DeepSeek load fail. 8080 is the project convention, matching
+> **Do not run the app on port 8000.** Local model servers (e.g. the
+> DeepSeek `ds4-server`) use it. 8080 is the project convention, matching
 > `.claude/launch.json`.
 
 ---
@@ -41,14 +54,12 @@ uvicorn src.main:app --reload --port 8080
 testchat/
 ├── src/
 │   ├── main.py              # FastAPI app + landing page
-│   ├── api/
-│   │   └── chat.py          # POST /api/v1/chat route
-│   ├── services/
-│   │   └── llm.py           # OpenAI-compatible streaming LLM client
-│   └── static/
-│       └── index.html       # Chat UI
+│   ├── api/                 # chat, models, threads, settings, status routes
+│   ├── services/            # llm, models, storage, settings, websearch
+│   └── static/              # index.html + JS/CSS modules (no build step)
+├── data/                    # threads.json, settings.json (runtime, gitignored)
 ├── tests/                   # TPM-authored, frozen
-├── scripts/                 # Pipeline (orchestrate, gates, llm-call)
+├── scripts/                 # Frozen spec (.approved/); pipeline runs from the builder (.swbp)
 ├── docs/                    # Architecture, decisions, product
 └── tasks/                   # Current work + backlog
 ```

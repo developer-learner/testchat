@@ -1,5 +1,7 @@
 """
-Oracle for M5 AC-9 through AC-12: model-based routing on POST /api/v1/chat.
+Oracle for model-based routing on POST /api/v1/chat.
+v129: the nemotron / script-model routing cases (M5 AC-9..AC-12) are retired
+with the local loader; router routing lives in tests/test_router_route.py.
 Observes ONLY contracts.entry_points (src.main:app, src.services.llm:stream_reply,
 src.services.models:*) and contracts.routes (POST /api/v1/chat).
 """
@@ -8,53 +10,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.main import app
-import src.services.models as models_mod
 import src.services.llm as llm_mod
-import src.api.chat as chat_mod
-
-
-@pytest.fixture(autouse=True)
-def _reset_nemotron_state():
-    models_mod._nemotron_process = None
-    yield
-    models_mod._nemotron_process = None
 
 
 @pytest.fixture
 def client():
     return TestClient(app)
-
-
-def _patch_nemotron_loaded(monkeypatch, value: bool):
-    """chat.py routes loaded-checks through the models module's
-    is_script_model_loaded, which delegates nemotron to is_nemotron_loaded."""
-    monkeypatch.setattr(models_mod, "is_nemotron_loaded", lambda: value)
-
-
-def _patch_deepseek_loaded(monkeypatch, value: bool):
-    monkeypatch.setattr(
-        chat_mod, "is_script_model_loaded", lambda model_id: value
-    )
-
-
-def test_chat_routes_to_nemotron_and_passes_model(client, monkeypatch):
-    _patch_nemotron_loaded(monkeypatch, True)
-
-    captured = {}
-
-    def fake_stream_reply(message, history=(), endpoint_override=None, model=None):
-        captured["endpoint_override"] = endpoint_override
-        captured["model"] = model
-        yield ("token", "hi")
-        yield ("done",)
-
-    monkeypatch.setattr(llm_mod, "stream_reply", fake_stream_reply)
-
-    resp = client.post("/api/v1/chat", json={"message": "hello", "model": "nemotron"})
-
-    assert resp.status_code == 200
-    assert captured["endpoint_override"] == models_mod.NEMOTRON_CHAT_ENDPOINT
-    assert captured["model"] == "nemotron"
 
 
 def test_chat_routes_to_lmstudio_and_passes_model(client, monkeypatch):
@@ -87,41 +48,3 @@ def test_chat_invalid_model_type_is_422(client):
     assert resp.status_code == 422
 
 
-def test_chat_nemotron_selected_but_not_loaded_is_422(client, monkeypatch):
-    _patch_nemotron_loaded(monkeypatch, False)
-
-    resp = client.post("/api/v1/chat", json={"message": "hello", "model": "nemotron"})
-
-    assert resp.status_code == 422
-
-
-def test_chat_routes_to_deepseek_and_passes_model(client, monkeypatch):
-    _patch_deepseek_loaded(monkeypatch, True)
-
-    captured = {}
-
-    def fake_stream_reply(message, history=(), endpoint_override=None, model=None):
-        captured["endpoint_override"] = endpoint_override
-        captured["model"] = model
-        yield ("token", "hi")
-        yield ("done",)
-
-    monkeypatch.setattr(llm_mod, "stream_reply", fake_stream_reply)
-
-    resp = client.post(
-        "/api/v1/chat", json={"message": "hello", "model": "deepseek-v4-flash-0731"}
-    )
-
-    assert resp.status_code == 200
-    assert captured["endpoint_override"] == models_mod.DEEPSEEK_0731_CHAT_ENDPOINT
-    assert captured["model"] == "deepseek-v4-flash-0731"
-
-
-def test_chat_deepseek_selected_but_not_loaded_is_422(client, monkeypatch):
-    _patch_deepseek_loaded(monkeypatch, False)
-
-    resp = client.post(
-        "/api/v1/chat", json={"message": "hello", "model": "deepseek-v4-flash-0731"}
-    )
-
-    assert resp.status_code == 422

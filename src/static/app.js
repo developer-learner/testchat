@@ -28,9 +28,9 @@
       var statusTps = document.getElementById('status-tps');
 
       function pollStatus() {
-        // Status glyph must reflect ACTUAL load state (dataset.loaded on the
-        // selected option), not merely that a dropdown value exists — otherwise
-        // an unloaded script model selected + never confirmed reads as loaded.
+        // Status glyph must reflect ACTUAL ready state (dataset.loaded on the
+        // selected option, and its group not disabled), not merely that a
+        // dropdown value exists.
         var currentOpt = modelSelect.options[modelSelect.selectedIndex];
         var currentLoaded = !!(currentOpt && currentOpt.dataset.loaded === 'true' &&
           !currentOpt.parentElement.disabled);
@@ -49,18 +49,7 @@
         fetch('/api/v1/status')
           .then(function (r) { return r.json(); })
           .then(function (d) {
-            var ram = 'RAM ' + d.ram_used_gb + '/' + d.ram_total_gb + ' GB';
-            if (d.models && d.models.length) {
-              d.models.forEach(function (m) {
-                if (m.loaded && m.rss_gb) ram += ' · ' + m.id + ' ' + m.rss_gb + ' GB';
-              });
-            } else if (d.nemotron_loaded && d.nemotron_rss_gb) {
-              ram += ' · nemotron ' + d.nemotron_rss_gb + ' GB';
-            }
-            if (typeof d.loadable_gb === 'number') {
-              ram += ' · ~' + d.loadable_gb + ' GB loadable';
-            }
-            statusRam.textContent = ram;
+            statusRam.textContent = 'RAM ' + d.ram_used_gb + '/' + d.ram_total_gb + ' GB';
             webToggle.disabled = !d.web_configured;
             if (webToggle.disabled) { webArmed = false; webToggle.classList.remove('active'); }
           })

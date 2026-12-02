@@ -7,8 +7,57 @@
 
 ## Up Next
 
-### Vortex deployment rollout — T9 UI complete (v126)
-**Priority:** P1 — roadmap phase 4 (Vortex backlog item 16)
+### ~~Retire testchat's local model loader (Vortex owns lifecycle)~~ — DONE 2026-12-02, spec v129
+**Priority:** ~~P1~~ — delivered: refreeze v129 + D-132 direct deletion; see `tasks/CURRENT.md` and `docs/archive/local-loader.md`. Original entry retained.
+
+**Why:** Since T9 the UI has no load/unload/Eject controls, and the CEO
+reports Vortex handles every model in use. What remains is dead weight that
+still carries risk: `src/services/models.py` (~300 of 476 lines: process
+spawn, port→PID discovery, sidecars, `psutil` termination of *other*
+processes), the `/script-models/*` and `/nemotron/*` load/unload routes in
+`src/api/models.py`, hard-coded per-machine script paths, the "Local" picker
+group's script-model entries, and the `/api/v1/status` per-model RSS rows.
+Two owners of model processes (Vortex + testchat) is the split-brain the
+rollout set out to remove.
+
+**Scope / done when:** loader, sidecars, load/unload routes and script-model
+catalog are deleted; picker = Vortex ready set only; status bar keeps RAM but
+drops script-model rows; tests pinning the loader (`test_model_lifecycle.py`,
+`test_nemotron_config.py`, loader parts of `test_models_api.py` /
+`test_models_service.py`, status rows) retired via refreeze with the ACs
+they pin marked superseded; `psutil` dropped from requirements if unused.
+
+**Decided (CEO, 2026-12-02):** no in-app fallback. The picker shows the
+Vortex ready set only; no Local group. If Vortex is down, the only rollback
+is the existing env switch (documented in `.env.example`), with no product
+work behind it.
+
+**Archive, don't lose it (CEO, 2026-12-02):** before the removal lands,
+tag the last commit that still has the loader as `archive/local-loader`
+and push the tag. **Done 2026-12-02:** annotated tag `archive/local-loader`
+→ `c6b9185` (origin/main), pushed. Add `docs/archive/local-loader.md` listing the
+removed files, routes, tests and ACs, plus the restore command
+(`git checkout archive/local-loader -- <files>`). Restoring it later is a
+re-integration through the spec (routes, picker, status, tests), not a
+drop-in, because the loader is spread across models.py, chat.py,
+status.py and catalog.js.
+
+**Delivery:** TPM spec + refreeze (tests and ACs change), then a milestone
+run or D-132 direct deletion if the TPM judges it deterministic.
+
+### Fix CI flake: delete-then-reload browser test
+**Priority:** P2 — rides the next refreeze
+
+`tests/test_ui.py::test_reload_after_current_deleted_opens_newest_remaining`
+reloads before the per-thread DELETE settles; failed once on `main` CI at
+`c6b9185` (passed on the PR, 12/12 locally). Add a wait for the save to settle
+before `page.reload()`. Details: `tasks/CURRENT.md` 2026-12-02.
+
+### ~~Vortex deployment rollout — T9 UI complete (v126)~~ — DONE 2026-12-02
+**Priority:** ~~P1~~ — live verification passed 2026-12-02 (streaming,
+reasoning, generic failure copy, ready-set discovery) and the rollback is
+documented in `.env.example`; see `tasks/CURRENT.md`. Remaining loader
+retirement split out above. Original entry retained for provenance.
 
 **T9 delivered:** grouped ready-only Vortex/Local picker, Manage in Vortex,
 source indicator, offline local fallback, and lifecycle controls/handlers

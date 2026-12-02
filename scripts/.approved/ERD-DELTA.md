@@ -1,186 +1,162 @@
-# ERD-DELTA v128 — T4 brief correction (planning-only)
+# ERD-DELTA v129 — Local model loader retired (Vortex owns lifecycle)
 
-Freeze context: v127 ran under `swbp orchestrate`. T1, T2, T3, T5, T6 and T7
-passed. T4 (`src/static/threads.js`) failed twice and escalated: the coder
-built every per-chat piece correctly but wrote `_doThreadMutation` by copying
-the neighbouring whole-history `_doPersistPut` — it posts all chats to
-`/api/v1/threads` with the envelope revision. The EM's `decomposition_wrong`
-verdict (blaming the hydration guard) is not supported: the guard change is
-correct and the reference build passes with it. This freeze is planning-only:
-it restates T4's brief with the exact function, and pins the carried browser
-tests still in the milestone's scope to the last task. No test, contract or
-acceptance criterion changes.
+Freeze context: since T9 (v126) the browser exposes no model-lifecycle
+control, and the CEO reports Vortex serves every model in use. The backend
+that can still spawn, discover and kill model-server processes is retired.
+CEO decisions 2026-12-02: delete (not a switchable module); the last
+loader-bearing commit is kept as the git tag `archive/local-loader`
+(`c6b9185`); no in-app fallback model source. Retained: LM Studio discovery
+via `LLM_ENDPOINT`, the Vortex ready set (`VORTEX_URL`), chat routing, the
+status strip RAM readout.
+
+Seat note: the CEO assigned the TPM seat to the conductor LLM for this
+milestone, which had already read `src/` — INV-1 independence (tests authored
+without seeing the implementation) is knowingly waived for v129. Routing: the
+build is a deterministic deletion with an exact oracle, so it lands as a
+D-132 direct fix rather than an orchestrate run; the briefs below are the
+complete specification of each file's change either way.
+
+## Design (by file)
+
+- `src/services/models.py` — delete the script-model registry and every
+  process-lifecycle helper: `SCRIPT_MODELS`, the `NEMOTRON_*` / `DEEPSEEK_*`
+  constants, `SCRIPT_MODEL_TERMINATE_GRACE_SECONDS`, `_find_listening_pid`,
+  `_terminate_pid`, `_pid_is_model_server`, the sidecar helpers,
+  `_script_processes`, `_nemotron_process`, `_load_lock`, `_synchronized`,
+  `get_script_model`, `_sync_nemotron_alias`, `_get_process`, `_set_process`,
+  `_responds_ready`, `is_script_model_loaded`, `_terminate_process`,
+  `load_script_model`, `unload_script_model`, `list_model_catalog`,
+  `is_nemotron_loaded`, `load_nemotron`, `unload_nemotron`. `list_models()`
+  keeps the LM Studio block and `router_models()`; the script-model loop is
+  removed. The router seams are unchanged. The `psutil` import goes.
+- `src/api/models.py` — keep `GET /api/v1/models` (`ModelInfo`,
+  `RouterStatus`, `ModelsListResponse`). Delete the catalog route,
+  `CatalogEntry` and its list schema, the script-model and nemotron
+  load/unload routes, their response schemas and aliases, `_load_response`,
+  `_unload_response`, and `_require_same_origin` (no remaining caller).
+  `ModelInfo.source` narrows to `Literal["lmstudio", "router"]`.
+- `src/api/chat.py` — delete the script-model branch (lookup, 422 when not
+  loaded, script endpoint override). Routing becomes: router-ready model →
+  router endpoint; anything else → default path.
+- `src/api/status.py` — delete the per-model RSS and loadable estimate
+  (`_script_model_rss_gb`, `_nemotron_rss_gb`, `_loadable_gb`); the payload is
+  `ram_used_gb`, `ram_total_gb`, `web_configured`.
+- `src/static/app.js` — the status-strip renderer drops the per-model RSS,
+  nemotron and loadable segments; it shows `RAM used/total GB`.
+
+Out of the coder lane, same change set: `psutil` leaves `requirements.txt` if
+nothing else imports it; `scripts/run-server-0731-*.sh` (loader launchers)
+are deleted; `docs/archive/local-loader.md` records the removal and restore
+command.
 
 ## Changed acceptance criteria
 
-None. AC-189 … AC-207 stand as frozen in v127.
+- **AC-208 (new):** no lifecycle or catalog route is served.
+- **AC-209 (new):** the model list holds only `lmstudio` / `router` sources;
+  `ModelInfo` rejects others.
+- **AC-210 (new):** a former script-model id routes like any other id — no
+  pre-stream 422.
+- **AC-211 (new):** status reports RAM + `web_configured`, no script-model
+  fields.
+- **AC-212 (new):** the model service exposes no process-lifecycle symbol.
+- **AC-205 (amended):** the non-blocking pre-stream check is now the router
+  probe (test rewritten onto `is_router_model`).
 
 ## Superseded acceptance criteria
 
-None.
+- **AC-5, AC-6** (load idempotent / load deadline) — loader retired.
+- **AC-9 … AC-12** (M5 nemotron / script-model chat routing and the
+  not-loaded 422) — superseded by AC-210.
+- **AC-60, AC-61** (loadable-memory estimate) — superseded by AC-211.
+- **AC-102 … AC-106** (process-lifecycle outcomes and failure paths) —
+  loader retired.
+- **AC-149 … AC-151** (deepseek-0731 registry entry and its schema sources)
+  — superseded by AC-209 / AC-212.
+- **AC-163 … AC-165** (unidentified-listener refusal, sidecar
+  identification, non-blocking load) — loader retired.
+- **AC-176, catalog half** ("router models never in the catalog") — the
+  catalog route is retired (AC-208); the list half stands.
+- **AC-207** (RAM readout finds an external script-model server by port) —
+  superseded by AC-211.
+
+Retired test files: `tests/test_model_lifecycle.py`,
+`tests/test_nemotron_config.py` (REMOVED). Retired functions: 16 in
+`tests/test_models_api.py`, 17 in `tests/test_models_service.py`, 4 in
+`tests/test_chat_model_routing.py`, 1 each in
+`tests/test_live_fix_regressions.py` (AC-207), `tests/test_router_route.py`
+(catalog) and `tests/test_status_api.py` (loadable). UI tests that stub
+`/api/v1/models/catalog` with `page.route` are unchanged: an unused stub is
+inert once the page stops fetching the catalog.
 
 ## Changed files
 
-- `src/static/threads.js` — T4 brief restated (planning-only; the file is in
-  v127's inventory). No other file is touched.
+- `src/services/models.py` — loader deleted; `list_models` loses the
+  script-model loop.
+- `src/api/models.py` — lifecycle/catalog routes and schemas deleted;
+  `ModelInfo.source` narrowed.
+- `src/api/chat.py` — script-model routing branch deleted.
+- `src/api/status.py` — script-model status fields deleted.
+- `src/static/app.js` — status strip renders RAM only.
 
 ## Coder briefs (verbatim)
 
-### T4 — src/static/threads.js (per-chat save request)
+### T1 — src/services/models.py (delete the loader)
 
-The per-chat pieces are already in the file: `_savedThreads`, `_threadRevisions`, `_fingerprint`, `_threadPayload`, `markHydrated`, the `THREAD_PUT`/`THREAD_DELETE` dispatch in `_drainPersistQueue`, `persistThreads`, the `deleteThread` call and the `markHydrated` export. Only `_doThreadMutation` is wrong: it posts the whole history. Replace the entire `function _doThreadMutation(entry) { ... }` with exactly this code, which also adds `_threadSaveFailed` right after it:
+Edit only `src/services/models.py`. Delete these module-level names and their definitions: every `NEMOTRON_*` and `DEEPSEEK_*` constant, `SCRIPT_MODEL_TERMINATE_GRACE_SECONDS`, `_find_listening_pid`, `_terminate_pid`, `_pid_is_model_server`, `_SIDECAR_DIR` and every sidecar helper (`_sidecar_path`, `_write_sidecar`, `_read_sidecar`, `_remove_sidecar`, `_sidecar_identifies` and their constants), `SCRIPT_MODELS`, `_script_processes`, `_nemotron_process`, `_load_lock`, `_F`, `_synchronized`, `get_script_model`, `_sync_nemotron_alias`, `_get_process`, `_set_process`, `_responds_ready`, `is_script_model_loaded`, `_terminate_process`, `load_script_model`, `unload_script_model`, `list_model_catalog`, `is_nemotron_loaded`, `load_nemotron`, `unload_nemotron`. In `list_models()` delete the final loop over `SCRIPT_MODELS`; keep the LM Studio block and `models.extend(router_models())`. Keep `_router_base_url`, `is_router_configured`, `router_chat_endpoint`, `_router_probe`, `router_models`, `is_router_model`, `router_status` unchanged. Remove imports left unused (`psutil`, `signal`, `subprocess`, `threading`, `time`, `functools`, `json`, `Callable`, `TypeVar`, `urlparse` as applicable). Update the module docstring to "Model discovery: LM Studio list and the Vortex ready set." Self-verify: `ruff check` and `mypy --explicit-package-bases` pass; none of the deleted names remains in the file.
 
-```
-  function _doThreadMutation(entry) {
-    var id = entry.payload.id;
-    var isPut = entry.type === 'THREAD_PUT';
-    var body = { revision: _threadRevisions[id] || 0 };
-    if (isPut) body.thread = entry.payload.thread;
-    fetch('/api/v1/threads/' + id, {
-      method: isPut ? 'PUT' : 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    }).then(function (res) {
-      if (res.status === 409) {
-        return res.json().then(function () { _handleConflict(); });
-      }
-      if (!res.ok) { _threadSaveFailed(id); return; }
-      return res.json().then(function (data) {
-        if (isPut) { _threadRevisions[id] = data.revision; } else { delete _threadRevisions[id]; }
-        el('status-save').textContent = '';
-        _persistQueue.shift();
-        _persistRunning = false;
-        _drainPersistQueue();
-      });
-    }).catch(function () { _threadSaveFailed(id); });
-  }
+### T2 — src/api/models.py (delete lifecycle routes)
 
-  function _threadSaveFailed(id) {
-    el('status-save').textContent = 'not saved';
-    delete _savedThreads[id];
-    _persistQueue.shift();
-    _persistRunning = false;
-    _drainPersistQueue();
-  }
-```
+Edit only `src/api/models.py`. Keep `ModelInfo`, `RouterStatus`, `ModelsListResponse` and the `GET /models` route. Change `ModelInfo.source` to `Literal["lmstudio", "router"]`. Delete the `GET /models/catalog` route, `CatalogEntry` and its response model, both `/script-models/{model_id}/load|unload` routes, both `/nemotron/load|unload` routes, `ScriptModelLoadResponse`, `ScriptModelUnloadResponse`, `NemotronLoadResponse`, `NemotronUnloadResponse`, `_load_response`, `_unload_response`, `_require_same_origin`, and imports left unused. Self-verify: `app.openapi()["paths"]` lists `/api/v1/models` and none of the deleted paths; ruff and mypy pass.
 
-Self-verify: `_doThreadMutation` fetches `'/api/v1/threads/' + id`, sends `revision: _threadRevisions[id] || 0`, and reads neither `_hydratedRevision` nor `_captureSnapshot`.
+### T3 — src/api/chat.py (delete script-model routing)
+
+Edit only `src/api/chat.py`. In `chat()`, delete the `get_script_model` lookup, the `is_script_model_loaded` check with its 422 `HTTPException`, and the script endpoint override. The remaining routing is: `if request.model and models_mod.is_router_configured() and models_mod.is_router_model(request.model): endpoint_override = models_mod.router_chat_endpoint()`. Remove the `get_script_model, is_script_model_loaded` import and `HTTPException` if unused; keep the comments about the sync handler accurate (the blocking check is the router probe). Self-verify: a chat naming `nemotron` with no router returns 200 with `endpoint_override=None`.
+
+### T4 — src/api/status.py (RAM only)
+
+Edit only `src/api/status.py`. Delete `_script_model_rss_gb`, `_nemotron_rss_gb`, `_loadable_gb` and the `models_service` import. `get_status()` returns exactly `{"ram_used_gb": ..., "ram_total_gb": ..., "web_configured": websearch.is_configured()}` with the existing rounding. Keep `_ram_totals` unchanged. Self-verify: no `nemotron`, `loadable` or `rss` remains; ruff and mypy pass.
+
+### T5 — src/static/app.js (status strip)
+
+Edit only `src/static/app.js`. In the status-poll renderer, delete the `d.models` loop, the `d.nemotron_loaded` branch and the `d.loadable_gb` branch, so the strip text is `'RAM ' + d.ram_used_gb + '/' + d.ram_total_gb + ' GB'`. Fix the nearby comment that mentions an unloaded script model so it no longer refers to script models. Self-verify: `grep -n 'loadable_gb\|nemotron\|rss_gb' src/static/app.js` prints nothing.
 
 ## Task DAG
 
-Task order: T4 (threads.js)
+`src/api/models.py` depends on `src/services/models.py`
+`src/api/chat.py` depends on `src/services/models.py`
+`src/api/status.py` depends on `src/services/models.py`
+
+Task order: T1 (src/services/models.py) -> T2 (src/api/models.py) -> T3 (src/api/chat.py) -> T4 (src/api/status.py) -> T5 (src/static/app.js)
 
 ## Test-to-file mapping
 
-* `tests/test_ui.py::test_bubble_meta_includes_date_for_past_messages`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_click_header_title_enters_edit_mode`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_current_thread_is_highlighted_in_sidebar`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_current_thread_title_shows_in_header`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_empty_header_title_commit_reverts_to_prior`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_enter_commits_header_title_edit`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_escape_reverts_header_title_edit`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_failed_reply_keeps_user_message`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_header_rename_updates_sidebar_row_immediately`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_header_title_updates_when_switching_threads`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_highlight_moves_when_current_thread_deleted`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_highlight_moves_when_switching_threads`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_history_quarantine_indicator_shows`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_history_sent_to_backend_has_no_think_markup`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_history_status_empty_when_healthy`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_long_header_title_truncates_with_full_text_in_tooltip`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_markdown_renders_readably`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_message_input_cmd_enter_does_not_send`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_message_input_ctrl_enter_does_not_send`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_message_input_placeholder_states_send_shortcut`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_message_input_plain_enter_sends`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_message_input_shift_enter_inserts_newline_without_sending`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_mid_chat_switch_updates_thread_model_and_routes_next_send`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_model_option_labels_never_carry_checkmark`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_new_chat_creates_unlocked_empty_thread`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_newlines_in_header_title_are_stripped_on_commit`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_no_loaded_model_shows_placeholder_and_disables_send`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_rain_backdrop_only_in_matrix`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_reload_after_current_deleted_opens_newest_remaining`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_reload_opens_newest_thread`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_reply_copy_source_strips_think_after_reload`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_saved_system_prompt_reaches_requests`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_search_hit_count_and_navigation`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_search_hits_highlighted_in_open_thread`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_selector_stays_enabled_across_all_ui_states`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_sidebar_divider_drags_and_clamps`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_sidebar_lists_newest_thread_first`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_sidebar_rename_updates_header_immediately`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_sidebar_search_filters_threads`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_sidebar_width_persists_across_reload`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_stop_button_keeps_partial_reply`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_switching_threads_mid_edit_commits_pending_rename`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_terminal_titlebar_only_in_phosphor`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_theme_cycle_reaches_phosphor_and_wraps`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_theme_switch_persists_across_reload`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_think_toggle_reveals_and_hides_thinking`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_thinking_placeholder_shows_then_clears`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_thread_delete_removes_thread`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_thread_model_selection_persists_across_reload_without_send`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_thread_rename_via_sidebar_control`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_thread_switch_restores_history`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_thread_switch_restores_stored_model`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_thread_title_set_from_first_message`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_thread_title_stores_full_text_beyond_thirty_chars`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_threads_survive_reload`
-  -> `src/static/threads.js`
-* `tests/test_ui.py::test_title_renders_as_text_not_html`
-  -> `src/static/threads.js`
+(Carried tests modified in this delta: the three LM Studio list tests now
+use a URL-scoped `httpx.get` fake (S6), and the router list test drops its
+`is_script_model_loaded` monkeypatch.)
+
+* `tests/test_loader_retired.py::test_retired_lifecycle_route_is_not_served`
+  -> `src/api/models.py`
+* `tests/test_loader_retired.py::test_list_models_never_lists_a_script_model`
+  -> `src/services/models.py`
+* `tests/test_loader_retired.py::test_model_info_rejects_a_script_model_source`
+  -> `src/api/models.py`
+* `tests/test_loader_retired.py::test_model_info_accepts_lmstudio_and_router_sources`
+  -> `src/api/models.py`
+* `tests/test_loader_retired.py::test_chat_with_a_former_script_model_id_takes_the_default_path`
+  -> `src/api/chat.py`
+* `tests/test_loader_retired.py::test_status_has_no_script_model_fields`
+  -> `src/api/status.py`
+* `tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol`
+  -> `src/services/models.py`
+* `tests/test_live_fix_regressions.py::test_chat_precheck_does_not_stall_other_requests`
+  -> `src/api/chat.py`
+* `tests/test_status_api.py::test_status_existing_fields_survive`
+  -> `src/api/status.py`
+* `tests/test_models_api.py::test_list_models_includes_lmstudio_loaded_instances`
+  -> `src/api/models.py`
+* `tests/test_models_service.py::test_list_models_includes_lmstudio_loaded_instances`
+  -> `src/services/models.py`
+* `tests/test_models_service.py::test_list_models_returns_empty_on_non_2xx`
+  -> `src/services/models.py`
+* `tests/test_router_route.py::test_router_models_included_in_list_models`
+  -> `src/services/models.py`

@@ -12,7 +12,7 @@
 ## Project Overview
 
 **Name:** testchat
-**What it does:** A minimal chat UI between a human user and a local LLM. FastAPI backend serves a browser-based chat interface and proxies messages to any OpenAI-compatible local LLM endpoint. Built iteratively: M1 echo, M2 live LLM, M3 streaming, M4 conversation history.
+**What it does:** A browser chat UI for local LLMs. FastAPI backend serves a single-page multi-thread chat interface and streams replies from any OpenAI-compatible endpoint — normally the Vortex daemon (`:9000`), which owns model load/unload; testchat only picks from models Vortex reports ready. Threads and settings persist to JSON files under `data/`; optional Tavily web search.
 **Status:** In Development
 
 ---
@@ -37,17 +37,19 @@ adaptations goes through `swbp commit --app <checkout> -- "<subject>" <files>`
 
 ## Tech Stack
 
-> Default template stack shown below. ADAPT to this project's real stack
-> before first commit (see BLUEPRINT.md Rule 3).
-
 ```
-Language:     Python 3.12+
-Framework:    FastAPI
-Database:     None (in-memory, no persistence)
-Auth:         None
-Hosting:      Local only
-CI/CD:        GitHub Actions
-Testing:      pytest
+Language:     Python 3.12+ (backend), vanilla JS (src/static, no build step)
+Framework:    FastAPI + SSE streaming
+Persistence:  JSON files (data/threads.json — revisioned, atomic write + .bak;
+              data/settings.json). No database.
+LLM:          Vortex daemon :9000 (OpenAI-compatible proxy, owns model lifecycle);
+              LM Studio :1234 as rollback
+Web search:   Tavily (TAVILY_API_KEY; feature off when unset)
+Auth:         None — binds 127.0.0.1 only
+Hosting:      Local only (port 8080; never 8000 — reserved for a script model)
+CI/CD:        GitHub Actions (CI: ruff + mypy + pytest -n 4 with coverage floor;
+              swbp-guard; clean container build)
+Testing:      pytest + pytest-playwright (browser tests), pytest-xdist
 ```
 
 ---
@@ -60,13 +62,21 @@ Testing:      pytest
 
 ```bash
 pip install -r requirements.txt            # install deps
-uvicorn src.main:app --reload              # run app → http://localhost:8000
+uvicorn src.main:app --reload --port 8080  # run app → http://localhost:8080 (NOT 8000)
 
 PYTHONPATH=. pytest                        # full suite (tests import `src.*`; repo root must be on the path)
 PYTHONPATH=. pytest tests/test_llm_service.py::test_name   # a single test
 ruff check src tests                       # lint
 ruff format src tests                      # format
-mypy src                                   # type-check
+mypy --explicit-package-bases src/         # type-check (bare `mypy src` errors on duplicate module names)
+```
+
+**Before pushing, run what CI runs** — the host-side gates do not cover lint,
+types, or coverage, so a locally green suite can still fail CI:
+
+```bash
+ruff check src/ && mypy --explicit-package-bases src/ && \
+  PYTHONPATH=. pytest -n 4 --cov=src --cov-fail-under=79 -q
 ```
 
 The pipeline runs the suite in an isolated sandbox as
@@ -75,9 +85,13 @@ The pipeline runs the suite in an isolated sandbox as
 pipeline test run with `scripts/orchestrate.sh`; never mark a task done on your
 own judgment.
 
-Runtime config is via environment variables read in `src/services/llm.py`:
-`LLM_ENDPOINT` (default `http://localhost:1234/v1/chat/completions`, i.e. LM
-Studio), `LLM_MODEL`, `LLM_SYSTEM_PROMPT`, `LLM_TIMEOUT_SECONDS`.
+Runtime config is via environment variables (loaded from `.env` by
+`src/main.py`; every one is documented in `.env.example`): `LLM_ENDPOINT`,
+`LLM_MODEL`, `LLM_SYSTEM_PROMPT`, `LLM_TIMEOUT_SECONDS` (`src/services/llm.py`);
+`VORTEX_URL` — Vortex model discovery + routing (`src/services/models.py`);
+`TAVILY_API_KEY` (`src/services/websearch.py`); `TESTCHAT_DATA` /
+`TESTCHAT_SETTINGS` — storage paths. Rollback from Vortex to LM Studio is
+documented in `.env.example`.
 
 ### Adding another local LLM (one-time config, no code, no milestone)
 
@@ -92,11 +106,9 @@ serving that shape) works with zero code change. Procedure:
    `LLM_MODEL=<model name the wrapper recognizes>`.
 3. Restart the app; verify with one chat request to `/api/v1/chat`.
 
-The script-model loader (`src/services/models.py`) is only process
-lifecycle (spawn / ready-probe / terminate) on top of that universal
-contract — a model loaded via the loader and one launched by the wrapper's
-own command line are equivalent for chat. A wrapper serving a NON-OpenAI
-API is the only case that needs real code (a shim), never a milestone.
+Model lifecycle (starting/stopping servers) is Vortex's job; testchat's own
+loader was retired in v129. A wrapper serving a NON-OpenAI API is the only
+case that needs real code (a shim), never a milestone.
 
 ---
 
@@ -112,21 +124,30 @@ with a single-page browser UI. Request flow:
 - **`src/api/chat.py`** — `POST /api/v1/chat`. Validates `ChatRequest`
   (`message`, optional `model`, `history`) and returns an SSE
   `StreamingResponse` with four event types: `token`, `think` (model
-  reasoning), `done`, `error`. Routes `model == "nemotron"` to a dedicated
-  endpoint and returns 422 if that model isn't loaded.
+  reasoning), `done`, `error`. Routes any Vortex-ready model to
+  `VORTEX_URL`, everything else to `LLM_ENDPOINT`; every failure reaches
+  the user as one generic retry message (AC-182).
 - **`src/services/llm.py`** — `stream_reply()`. Streams from the LLM endpoint
   over `urllib` (no httpx dependency in the hot path), building the message
   list from history + system prompt. Splits the OpenAI delta into
   `reasoning_content` → `("think", …)` vs `content` → `("token", …)` chunks;
   every failure path collapses to a single `("error",)` tuple.
-- **`src/services/models.py`** — LM Studio model discovery and nemotron
-  loaded-state / endpoint routing.
-- **`src/api/models.py`** — route exposing available models to the UI.
-- **`src/static/index.html`** — the chat page; consumes the SSE stream.
+- **`src/services/models.py`** — model discovery (LM Studio list via
+  `LLM_ENDPOINT`, Vortex ready set via `VORTEX_URL`) and the router seams.
+  Testchat starts and stops no model processes: the script-model loader was
+  retired in v129 (`docs/archive/local-loader.md`, tag `archive/local-loader`).
+- **`src/api/models.py`** — `GET /api/v1/models`, the picker's model list.
+- **`src/api/threads.py` + `src/services/storage.py`** — thread persistence:
+  per-thread revisioned PUT/DELETE with 409 on conflict, atomic file writes.
+- **`src/api/settings.py`**, **`src/api/status.py`** — settings (system
+  prompt) and the RAM readout for the status bar (macOS `vm_stat`/`sysctl`).
+- **`src/services/websearch.py`** — Tavily search used by the web toggle.
+- **`src/static/`** — `index.html` plus plain JS modules (`app.js`,
+  `threads.js`, `catalog.js`, `chrome.js`, `markdown.js`, …); consumes the
+  SSE stream.
 
-Milestones: M1 echo → M2 live LLM → M3 streaming → M4 conversation history
-→ M5 nemotron management/routing → M6 multichat in-memory threads
-(see `README.md`).
+Milestone history: `README.md` (summary) and `scripts/.approved/` (frozen
+spec, current version in `VERSION`).
 
 ---
 
@@ -136,30 +157,20 @@ Milestones: M1 echo → M2 live LLM → M3 streaming → M4 conversation history
 testchat/
 ├── src/                  # application source
 │   ├── main.py           # FastAPI app; mounts routers, serves the chat page
-│   ├── api/
-│   │   ├── chat.py       # POST /api/v1/chat — SSE streaming chat
-│   │   └── models.py     # available-models route
-│   ├── services/
-│   │   ├── llm.py        # stream_reply() — OpenAI-compatible streaming client
-│   │   └── models.py     # LM Studio model discovery + nemotron routing
-│   └── static/
-│       └── index.html    # single-page chat UI
+│   ├── api/              # chat, models, threads, settings, status routes
+│   ├── services/         # llm, models, storage, settings, websearch
+│   └── static/           # index.html + JS/CSS modules (no build step)
+├── data/                 # runtime state: threads.json (+ .bak), settings.json — not in git
 ├── tests/                # TPM-authored frozen suite (INV-1); changes only via refreeze.sh
 ├── docs/                 # architecture, decisions, product, TPM role, escalation
 ├── tasks/                # EM write lane (plan.json) + session notes + backlog
 │   └── CURRENT.md        # session notes — active work, halt notes (the PRD lives in scripts/.approved/)
 ├── scripts/
-│   ├── bootstrap.sh      # one-time setup (sets core.hooksPath)
-│   ├── phase-gate.sh     # lane + integrity gate (INV-2/3, frozen spec)
-│   ├── orchestrate.sh    # shell-driven task-DAG conductor (owns all procedure)
-│   ├── validate-plan.py  # plan.json gate (atomicity, DAG, coverage, mapping)
-│   ├── refreeze.sh       # ONLY path frozen TPM artifacts change (auto-applies when all mechanical preflights are green; no human approval step, D-121)
-│   ├── check-test-surface.py  # INV-4: tests ⊆ locked surface
-│   ├── schemas/          # plan / diagnosis / contracts schemas
-│   └── .approved/        # frozen TPM spec: PRD, ERD, contracts, VERSION, hashes
-├── .opencode/
-│   └── prompts/          # agent role definitions (em/coder)
-├── .githooks/            # pre-commit gate for the interactive/human path
+│   ├── .approved/        # frozen TPM spec: PRD, ERD, contracts, VERSION, hashes
+│   └── lane-selfcheck.py # app-side adaptation check
+│                         # (pipeline scripts live in the builder: ~/dev/sw-dev-blueprint, D-186)
+├── .opencode/            # model profiles for the builder's EM/coder calls
+├── .swbp                 # pinned builder version (repo + ref)
 ├── .gate-paths           # configurable directories for INV-2 enforcement
 ├── CLAUDE.md             # this file
 └── CONVENTIONS.md        # code style rules

@@ -1,10 +1,10 @@
-"""Regression oracles for the 2026-09-23 direct fixes (AC-205..AC-207).
+"""Regression oracles for the 2026-09-23 direct fixes (AC-205, AC-206).
 
 The fixes landed directly (D-132) without tests, because tests can only enter
 through a freeze (INV-1). These pin them: a chat request's blocking pre-stream
-checks must not stall the server, a chunk without choices must not end a
-reply, and the RAM readout must find an externally started model server by its
-listening port, never by process name.
+checks must not stall the server, and a chunk without choices must not end a
+reply. (AC-207, the script-model RAM readout, is retired with the local loader
+in v129.)
 """
 import json
 import threading
@@ -13,33 +13,38 @@ import time
 from fastapi.testclient import TestClient
 from pytest_httpserver import HTTPServer
 
-import src.api.chat as chat_mod
-import src.api.status as status_mod
+import src.services.llm as llm_mod
+import src.services.models as models_mod
 from src.main import app
 from src.services.llm import stream_reply
 
 
 # AC-205 — other requests keep being served while a chat waits on its checks.
+# v129: the pre-stream check is the router (Vortex) readiness probe; the
+# script-model loaded-check it used to exercise is retired with the loader.
 def test_chat_precheck_does_not_stall_other_requests(monkeypatch) -> None:
     entered = threading.Event()
     release = threading.Event()
 
-    def slow_loaded_check(model_id: str) -> bool:
+    def slow_router_check(model_id: str) -> bool:
         entered.set()
         release.wait(timeout=10)
         return False
 
-    monkeypatch.setattr(
-        chat_mod, "get_script_model", lambda model_id: {"chat_endpoint": "http://127.0.0.1:9/x"}
-    )
-    monkeypatch.setattr(chat_mod, "is_script_model_loaded", slow_loaded_check)
+    def fake_stream_reply(message, history=(), endpoint_override=None, model=None):
+        yield ("token", "ok")
+        yield ("done",)
+
+    monkeypatch.setattr(models_mod, "is_router_configured", lambda: True)
+    monkeypatch.setattr(models_mod, "is_router_model", slow_router_check)
+    monkeypatch.setattr(llm_mod, "stream_reply", fake_stream_reply)
 
     with TestClient(app) as client:
         chat_result: dict[str, int] = {}
 
         def send_chat() -> None:
             response = client.post(
-                "/api/v1/chat", json={"message": "hi", "model": "some-script-model"}
+                "/api/v1/chat", json={"message": "hi", "model": "some-router-model"}
             )
             chat_result["status"] = response.status_code
 
@@ -56,7 +61,8 @@ def test_chat_precheck_does_not_stall_other_requests(monkeypatch) -> None:
 
     assert settings.status_code == 200
     assert elapsed < 2.0, f"settings waited {elapsed:.2f}s behind a blocked chat check"
-    assert chat_result["status"] == 422
+    assert chat_result["status"] == 200
+
 
 
 # AC-206 — a chunk with no choices is skipped; the reply completes.
@@ -82,37 +88,3 @@ def test_stream_skips_a_chunk_without_choices(monkeypatch, httpserver: HTTPServe
     assert items[-1][0] == "done"
 
 
-# AC-207 — an externally started server is found by its port, not its name.
-def test_ram_readout_finds_external_server_by_listening_port(monkeypatch) -> None:
-    ports_asked: list[int] = []
-    commands_run: list[list[str]] = []
-
-    def find_listening_pid(port: int):
-        ports_asked.append(port)
-        return 4242 if port == 8600 else None
-
-    def run(argv, **kwargs):
-        commands_run.append(list(argv))
-
-        class Result:
-            stdout = "2097152\n" if argv[:1] == ["ps"] and "4242" in argv else "999\n"
-
-        return Result()
-
-    monkeypatch.setattr(status_mod.models_service, "_get_process", lambda model_id: None)
-    monkeypatch.setattr(
-        status_mod.models_service,
-        "get_script_model",
-        lambda model_id: {
-            "ready_url": "http://127.0.0.1:8600/v1/models",
-            "command": ["python", "/opt/models/serve_nemotron.py"],
-        },
-    )
-    monkeypatch.setattr(status_mod.models_service, "_find_listening_pid", find_listening_pid)
-    monkeypatch.setattr(status_mod.subprocess, "run", run)
-
-    rss_gb = status_mod._script_model_rss_gb("nemotron")
-
-    assert ports_asked == [8600]
-    assert rss_gb == 2.0
-    assert not [cmd for cmd in commands_run if cmd[:1] == ["pgrep"]]

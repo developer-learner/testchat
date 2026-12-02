@@ -1,14 +1,13 @@
 import json
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, StrictStr
 
 import src.services.llm as llm_mod
 import src.services.models as models_mod
 from src.services import websearch
-from src.services.models import get_script_model, is_script_model_loaded
 
 
 class HistoryEntry(BaseModel):
@@ -26,24 +25,19 @@ class ChatRequest(BaseModel):
 router = APIRouter()
 
 
-# Sync handler on purpose: the loaded-state and router probes below are
-# blocking httpx calls, and must not run on the event loop.
+# Sync handler on purpose: the router readiness probe below is a blocking
+# httpx call, and must not run on the event loop.
 @router.post("/api/v1/chat")
 def chat(request: ChatRequest) -> StreamingResponse:
     endpoint_override = None
-    # Guard on request.model itself, not on the derived script_model: both
-    # reads below need it narrowed to str, and mypy cannot infer that a
-    # non-None script_model implies a non-None request.model.
-    if request.model:
-        script_model = get_script_model(request.model)
-        if script_model is not None:
-            if not is_script_model_loaded(request.model):
-                raise HTTPException(
-                    status_code=422, detail=f"Model {request.model} is not loaded"
-                )
-            endpoint_override = script_model["chat_endpoint"]
-        elif models_mod.is_router_configured() and models_mod.is_router_model(request.model):
-            endpoint_override = models_mod.router_chat_endpoint()
+    # A model Vortex reports ready streams through Vortex; anything else takes
+    # the default LLM_ENDPOINT path.
+    if (
+        request.model
+        and models_mod.is_router_configured()
+        and models_mod.is_router_model(request.model)
+    ):
+        endpoint_override = models_mod.router_chat_endpoint()
 
     # Sync generator on purpose: Starlette iterates it in a threadpool, so the
     # blocking urllib reads in stream_reply/search_web can't stall the event
