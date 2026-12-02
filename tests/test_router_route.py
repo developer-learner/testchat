@@ -4,14 +4,14 @@ ready set through the vortex universal surface. Supersedes the v107
 single-model oracle (AC-170..AC-174, retired by ERD-DELTA v115). Observes
 ONLY contracts.entry_points (src.main:app, src.services.models module + the
 router seams, src.services.llm:stream_reply) and contracts.routes
-(POST /api/v1/chat, GET /api/v1/models, GET /api/v1/models/catalog). The
+(POST /api/v1/chat, GET /api/v1/models). The
 router endpoint is simulated with pytest-httpserver; no live vortex
 required.
 
 AC-175: GET /api/v1/models lists every ready router model (full set, probe
         order, deduplicated), each with source "router".
-AC-176: probe failure / empty ready set -> no router models in the list;
-        router models never in the catalog.
+AC-176: probe failure / empty ready set -> no router models in the list.
+        (The catalog half retired with the catalog route in v129.)
 AC-177: chat naming any ready router model streams from
         {VORTEX_URL}/v1/chat/completions with the id passed through.
 AC-178: chat naming a model not in the ready set falls through to the local
@@ -214,15 +214,12 @@ def test_router_chat_endpoint_uses_vortex_url(monkeypatch):
     )
 
 
-# --- list_models() / list_model_catalog() (AC-175/AC-176) --------------------
+# --- list_models() (AC-175/AC-176) -------------------------------------------
 
 
 def test_router_models_included_in_list_models(monkeypatch, httpserver):
     _serve_router_models(httpserver, ["m1", "m2"])
     monkeypatch.setenv("VORTEX_URL", _router_base(httpserver))
-    monkeypatch.setattr(
-        models_mod, "is_script_model_loaded", lambda model_id: False
-    )
 
     result = models_mod.list_models()
 
@@ -240,17 +237,6 @@ def test_get_models_includes_router_when_ready(client, monkeypatch, httpserver):
     entries = {(m["id"], m["source"]) for m in resp.json()["models"]}
     assert ("m1", "router") in entries
     assert ("m2", "router") in entries
-
-
-def test_router_model_never_in_catalog(client, monkeypatch, httpserver):
-    _serve_router_models(httpserver, ["m1"])
-    monkeypatch.setenv("VORTEX_URL", _router_base(httpserver))
-
-    resp = client.get("/api/v1/models/catalog")
-
-    assert resp.status_code == 200
-    entries = {(m["id"], m["source"]) for m in resp.json()["models"]}
-    assert ("m1", "router") not in entries
 
 
 # --- ROUTER_MODEL_ID retirement (AC-181) --------------------------------------

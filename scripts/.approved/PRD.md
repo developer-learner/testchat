@@ -601,6 +601,51 @@ acceptance-only. Expected time band: 40–80 minutes of pipeline time.
   URL and never by process-name match, such that the reported RSS belongs to
   the process listening on that port.
 
+### Local model loader retired (v129)
+
+Vortex owns model lifecycle — load, unload, eviction and RAM headroom. Since
+T9 (v126) testchat's UI exposes no lifecycle control; this milestone removes
+the backend that still could start and stop model servers (the script-model
+registry, process loader, sidecars, port-based process discovery, the
+load/unload and catalog routes, and the script-model rows of the status
+payload). Testchat keeps model discovery (the LM Studio list and the Vortex
+ready set) and chat routing. CEO decision 2026-12-02: delete, and keep the
+last loader-bearing commit as the git tag `archive/local-loader`; no in-app
+fallback model source is added.
+
+Scope brief: outcome — one owner of model processes (Vortex). Essential
+scope — remove the loader surface from the five files that carry it.
+Deferred — the LM Studio discovery path itself (it is empty in the normal
+Vortex deployment, and the browser suite is built on it); the status strip's
+RAM readout stays. Expected time band — one session (direct deletion, D-132).
+
+* **AC-208:** THE SYSTEM SHALL NOT serve any model-lifecycle or catalog
+  route — `GET /api/v1/models/catalog`,
+  `POST /api/v1/script-models/{model_id}/load`,
+  `POST /api/v1/script-models/{model_id}/unload`,
+  `POST /api/v1/nemotron/load`, `POST /api/v1/nemotron/unload` — such that
+  none of those paths appears in the app's OpenAPI path table.
+* **AC-209:** THE model list SHALL contain only models whose `source` is
+  `lmstudio` or `router`, and the `ModelInfo` schema SHALL reject any other
+  source value, such that `list_models()` returns no script-model entry even
+  when every probe the app makes answers 200.
+* **AC-210:** WHEN a chat request names a model id that was formerly a
+  script model (e.g. `nemotron`) and the router does not list it, THE SYSTEM
+  SHALL route it like any other model id, such that the request streams with
+  status 200 on the default chat path and is never rejected with 422 for
+  being "not loaded".
+* **AC-211:** THE `GET /api/v1/status` payload SHALL report the RAM readout
+  (`ram_used_gb`, `ram_total_gb`) and `web_configured`, and SHALL NOT report
+  `nemotron_loaded`, `nemotron_rss_gb`, `models` or `loadable_gb`, such that
+  the status strip shows no script-model rows.
+* **AC-212:** THE model service SHALL expose no process-lifecycle surface,
+  such that `src.services.models` has none of `SCRIPT_MODELS`,
+  `get_script_model`, `is_script_model_loaded`, `load_script_model`,
+  `unload_script_model`, `list_model_catalog`, `is_nemotron_loaded`,
+  `load_nemotron`, `unload_nemotron`.
+The AC-205 non-blocking pre-stream guarantee stands; its check is now the
+router readiness probe (recorded in ERD-DELTA v129).
+
 ## Out of scope
 
 * **Clear-all redesign or removal.** DELETE `/api/v1/threads` retains its
