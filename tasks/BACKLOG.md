@@ -63,6 +63,17 @@ the swap, flush `data/` after it, and route both writers through
 pass the suite. TPM to add a test that observes each save reaching the disk
 before `os.replace`, for both the per-thread and whole-snapshot writers.
 
+**PR #7 is held (draft) until this refreeze lands.** The flush adds ~4 ms per
+save (14 ms on a 1.4 MB file) and that widens timing races in frozen browser
+tests that act on the page without waiting for a save: local full-suite runs
+failed 3/26 on the branch vs 0/13 on `main`
+(`test_two_tabs_editing_different_chats_both_persist` ×2 — it reads
+`thread-item` text right after `reload()` at `test_ui_thread_saves.py:171`;
+`test_thinking_placeholder_shows_then_clears` ×2;
+`test_enter_commits_header_title_edit` ×1). The same refreeze should make
+those tests (and the two reload tests above) wait for what they assert, then
+merge PR #7 with it.
+
 ### ~~Vortex deployment rollout — T9 UI complete (v126)~~ — DONE 2026-12-02
 **Priority:** ~~P1~~ — live verification passed 2026-12-02 (streaming,
 reasoning, generic failure copy, ready-set discovery) and the rollback is
