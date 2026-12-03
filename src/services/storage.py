@@ -1,3 +1,4 @@
+import fcntl
 import json
 import logging
 import os
@@ -154,6 +155,42 @@ def _read_threads_for_write(path: str) -> tuple[list[dict], int]:
     raise SnapshotUnavailableError()
 
 
+def _flush_to_disk(fd: int, *, drive: bool = False) -> None:
+    """Push a file's written bytes to the drive.
+
+    Plain fsync reaches the drive. On macOS that is only the drive's volatile
+    cache; with `drive=True`, F_FULLFSYNC then commits the drive's whole cache,
+    which is what survives a power cut. It covers every file already fsynced,
+    so one full flush per save is enough. Falls back to fsync where
+    F_FULLFSYNC is missing (Linux) or refused by the filesystem.
+    """
+    full_fsync = getattr(fcntl, "F_FULLFSYNC", None) if drive else None
+    if full_fsync is not None:
+        try:
+            fcntl.fcntl(fd, full_fsync)
+            return
+        except OSError:
+            pass
+    os.fsync(fd)
+
+
+def _flush_path_to_disk(path: str) -> None:
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        _flush_to_disk(fd)
+    finally:
+        os.close(fd)
+
+
+def _flush_dir_to_disk(directory: str) -> None:
+    """Make a rename inside `directory` durable. The new contents are already
+    on disk, so a failure here is logged rather than reported as a failed save."""
+    try:
+        _flush_path_to_disk(directory or ".")
+    except OSError as exc:
+        logger.warning("Could not flush directory: dir=%s error=%s", directory, exc)
+
+
 def _thread_revision(thread: dict) -> int:
     rev = thread.get("revision")
     if isinstance(rev, int) and rev >= 0:
@@ -170,18 +207,23 @@ def _write_threads_locked(path: str, threads: list[dict], revision: int) -> None
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(payload, f, ensure_ascii=False, indent=2)
-        bak_path = f"{path}.bak"
-        if os.path.exists(path):
-            try:
-                shutil.copy2(path, bak_path)
-            except OSError as exc:
-                logger.warning(
-                    "Could not back up snapshot: primary=%s backup=%s error=%s",
-                    path,
-                    bak_path,
-                    exc,
-                )
-                raise
+            f.flush()
+            bak_path = f"{path}.bak"
+            if os.path.exists(path):
+                try:
+                    shutil.copy2(path, bak_path)
+                    _flush_path_to_disk(bak_path)
+                except OSError as exc:
+                    logger.warning(
+                        "Could not back up snapshot: primary=%s backup=%s error=%s",
+                        path,
+                        bak_path,
+                        exc,
+                    )
+                    raise
+            # One drive-level flush, last: it commits the new snapshot and the
+            # backup fsynced above before the rename can expose either.
+            _flush_to_disk(f.fileno(), drive=True)
         os.replace(tmp_path, path)
     except BaseException:
         try:
@@ -193,6 +235,7 @@ def _write_threads_locked(path: str, threads: list[dict], revision: int) -> None
                 cleanup_exc,
             )
         raise
+    _flush_dir_to_disk(parent)
 
 
 def _save_versioned_snapshot_locked(threads: list[dict], expected_revision: int) -> int:
@@ -209,34 +252,7 @@ def _save_versioned_snapshot_locked(threads: list[dict], expected_revision: int)
     if current_revision != expected_revision:
         raise SnapshotConflict(current_revision)
     new_revision = current_revision + 1
-    payload = {"revision": new_revision, "threads": threads}
-    fd, tmp_path = tempfile.mkstemp(dir=parent, suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=2)
-        bak_path = f"{path}.bak"
-        if os.path.exists(path):
-            try:
-                shutil.copy2(path, bak_path)
-            except OSError as exc:
-                logger.warning(
-                    "Could not back up snapshot: primary=%s backup=%s error=%s",
-                    path,
-                    bak_path,
-                    exc,
-                )
-                raise
-        os.replace(tmp_path, path)
-    except BaseException:
-        try:
-            os.unlink(tmp_path)
-        except OSError as cleanup_exc:
-            logger.warning(
-                "temp cleanup failed: temp=%s error=%s",
-                tmp_path,
-                cleanup_exc,
-            )
-        raise
+    _write_threads_locked(path, threads, new_revision)
     return new_revision
 
 
