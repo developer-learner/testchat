@@ -659,51 +659,6 @@
       background: var(--danger-hover);
     }
 
-    .nemotron-btn {
-      padding: 0.45rem 0.9rem;
-      border: 1px solid transparent;
-      border-radius: 0.5rem;
-      font-size: 0.85rem;
-      font-family: inherit;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.15s, opacity 0.15s, box-shadow 0.15s;
-    }
-
-    .nemotron-btn.load {
-      background: var(--accent);
-      color: var(--accent-contrast);
-    }
-
-    .nemotron-btn.load:hover {
-      background: var(--accent-hover);
-      box-shadow: 0 0 0 3px var(--focus-ring);
-    }
-
-    .nemotron-btn.load:disabled {
-      background: var(--accent-disabled);
-      cursor: not-allowed;
-      box-shadow: none;
-    }
-
-    .nemotron-btn.unload {
-      background: transparent;
-      color: var(--danger);
-      border-color: var(--danger);
-    }
-
-    .nemotron-btn.unload:hover {
-      background: var(--danger);
-      color: var(--accent-contrast);
-    }
-
-    .nemotron-btn.unload:disabled {
-      color: var(--danger-disabled);
-      border-color: var(--danger-disabled);
-      background: transparent;
-      cursor: not-allowed;
-    }
-
     /* messages live in a centered reading column; the scroll container
        stays full-width so the scrollbar sits at the window edge */
     .chat-container {
