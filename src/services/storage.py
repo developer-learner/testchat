@@ -155,14 +155,16 @@ def _read_threads_for_write(path: str) -> tuple[list[dict], int]:
     raise SnapshotUnavailableError()
 
 
-def _flush_to_disk(fd: int) -> None:
-    """Force a file's written bytes onto the disk itself.
+def _flush_to_disk(fd: int, *, drive: bool = False) -> None:
+    """Push a file's written bytes to the drive.
 
-    On macOS plain fsync only reaches the drive's cache; F_FULLFSYNC asks the
-    drive to commit it, which is what survives a power cut. Fall back to fsync
-    where F_FULLFSYNC is missing (Linux) or refused by the filesystem.
+    Plain fsync reaches the drive. On macOS that is only the drive's volatile
+    cache; with `drive=True`, F_FULLFSYNC then commits the drive's whole cache,
+    which is what survives a power cut. It covers every file already fsynced,
+    so one full flush per save is enough. Falls back to fsync where
+    F_FULLFSYNC is missing (Linux) or refused by the filesystem.
     """
-    full_fsync = getattr(fcntl, "F_FULLFSYNC", None)
+    full_fsync = getattr(fcntl, "F_FULLFSYNC", None) if drive else None
     if full_fsync is not None:
         try:
             fcntl.fcntl(fd, full_fsync)
@@ -206,20 +208,22 @@ def _write_threads_locked(path: str, threads: list[dict], revision: int) -> None
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(payload, f, ensure_ascii=False, indent=2)
             f.flush()
-            _flush_to_disk(f.fileno())
-        bak_path = f"{path}.bak"
-        if os.path.exists(path):
-            try:
-                shutil.copy2(path, bak_path)
-                _flush_path_to_disk(bak_path)
-            except OSError as exc:
-                logger.warning(
-                    "Could not back up snapshot: primary=%s backup=%s error=%s",
-                    path,
-                    bak_path,
-                    exc,
-                )
-                raise
+            bak_path = f"{path}.bak"
+            if os.path.exists(path):
+                try:
+                    shutil.copy2(path, bak_path)
+                    _flush_path_to_disk(bak_path)
+                except OSError as exc:
+                    logger.warning(
+                        "Could not back up snapshot: primary=%s backup=%s error=%s",
+                        path,
+                        bak_path,
+                        exc,
+                    )
+                    raise
+            # One drive-level flush, last: it commits the new snapshot and the
+            # backup fsynced above before the rename can expose either.
+            _flush_to_disk(f.fileno(), drive=True)
         os.replace(tmp_path, path)
     except BaseException:
         try:
