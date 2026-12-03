@@ -53,6 +53,16 @@ reloads before the per-thread DELETE settles; failed once on `main` CI at
 `c6b9185` (passed on the PR, 12/12 locally). Add a wait for the save to settle
 before `page.reload()`. Details: `tasks/CURRENT.md` 2026-12-02.
 
+### Pin durable thread saves with a frozen test
+**Priority:** P2 — rides the next refreeze
+
+PR #7 (D-132 direct, 2026-12-03) made `src/services/storage.py` flush the
+temp file and `.bak` to disk (`F_FULLFSYNC` on macOS, `fsync` fallback) before
+the swap, flush `data/` after it, and route both writers through
+`_write_threads_locked`. No frozen test pins the flush, so removing it would
+pass the suite. TPM to add a test that observes each save reaching the disk
+before `os.replace`, for both the per-thread and whole-snapshot writers.
+
 ### ~~Vortex deployment rollout — T9 UI complete (v126)~~ — DONE 2026-12-02
 **Priority:** ~~P1~~ — live verification passed 2026-12-02 (streaming,
 reasoning, generic failure copy, ready-set discovery) and the rollback is
