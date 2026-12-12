@@ -295,6 +295,81 @@
       z-index: 9999;
     }
 
+    /* matrix: the rain canvas (z-index 0, see rain.js) sits BEHIND the UI.
+       Panels go translucent so the rain reads around the content and is
+       blurred under it, never drawn over text. */
+    :root[data-theme="matrix"] .app-wrapper {
+      position: relative;
+      z-index: 1;
+    }
+    :root[data-theme="matrix"] .sidebar {
+      background: rgba(0, 0, 0, 0.74);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+    }
+    :root[data-theme="matrix"] .top-bar,
+    :root[data-theme="matrix"] .input-area,
+    :root[data-theme="matrix"] .status-strip {
+      background: rgba(1, 6, 2, 0.8);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+    :root[data-theme="matrix"] .chat-container {
+      background: transparent;
+    }
+    :root[data-theme="matrix"] .chat-bubble.reply {
+      background: rgba(1, 10, 3, 0.86);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+    }
+    :root[data-theme="matrix"] .chat-bubble.user {
+      background: rgba(3, 36, 8, 0.88);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+    }
+
+    :root[data-theme="matrix"] #manage-in-vortex {
+      color: var(--think-color);
+      text-decoration: none;
+      white-space: nowrap;
+      font-size: 0.8rem;
+      margin-left: 0.6rem;
+    }
+    :root[data-theme="matrix"] #manage-in-vortex:hover {
+      color: var(--accent);
+      text-shadow: 0 0 6px rgba(0, 255, 65, 0.5);
+    }
+
+    /* toggles: outline when off, glowing when on (the generic
+       `.input-area button` fill made OFF look like ON); emoji tinted green */
+    :root[data-theme="matrix"] .input-area .think-toggle {
+      background: transparent;
+      border: 1px solid var(--input-border);
+      filter: grayscale(1) sepia(1) hue-rotate(70deg) saturate(3) brightness(0.9);
+    }
+    :root[data-theme="matrix"] .input-area .think-toggle:hover {
+      border-color: var(--accent);
+    }
+    :root[data-theme="matrix"] .input-area .think-toggle.on {
+      background: var(--toggle-on-bg);
+      border-color: var(--accent);
+      box-shadow: 0 0 10px rgba(0, 255, 65, 0.35);
+      filter: grayscale(1) sepia(1) hue-rotate(70deg) saturate(5) brightness(1.2);
+    }
+
+    /* the theme button shows a drawn red pill instead of the 💊 emoji */
+    :root[data-theme="matrix"] #theme-toggle::before {
+      content: '';
+      display: inline-block;
+      width: 1.05rem;
+      height: 0.48rem;
+      border-radius: 0.24rem;
+      background: linear-gradient(to bottom, #ff8a8a 0%, #ff1f1f 45%, #a00000 100%);
+      box-shadow: 0 0 6px rgba(255, 40, 40, 0.75);
+      transform: rotate(-35deg);
+      vertical-align: middle;
+    }
+
     ::-webkit-scrollbar {
       width: 8px;
     }
