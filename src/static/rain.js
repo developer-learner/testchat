@@ -17,8 +17,8 @@
   var FOCAL = 26;          // css px of one world glyph at depth z = 1
   var Z_FAR = 6;           // columns spawn here (fade in) ...
   var Z_NEAR = 0.55;       // ... and are recycled once the camera passes them
-  var FLY_SPEED = 0.38;    // world units / s the camera moves forward
-  var FALL = [7, 15];      // glyph rows / s a head falls
+  var FLY_SPEED = 0.12;    // world units / s the camera moves forward
+  var FALL = [5, 11];      // glyph rows / s a head falls
   var TRAIL = [10, 30];    // glyphs per trail
   var DENSITY = 1400;      // one column per this many css px² of viewport
 
