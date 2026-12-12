@@ -91,7 +91,8 @@
     col.glyphs = col.glyphs || new Array(64);
     for (var i = 0; i < col.glyphs.length; i++) col.glyphs[i] = randChar();
     resetHead(col);
-    // initial fill: heads anywhere in the column, not all at the top
+    // heads start anywhere in the column, not all at the top: with the slow
+    // fall a top-only start leaves the bottom of the screen thin
     col.head = rand(-halfH(z), halfH(z) + col.len);
     return col;
   }
@@ -137,8 +138,7 @@
   function step(col, dt) {
     col.z -= FLY_SPEED * dt;
     if (col.z < Z_NEAR) {
-      spawn(col, Z_FAR);
-      resetHead(col);
+      spawn(col, Z_FAR); // keeps spawn's random head height: even top-to-bottom density
       return;
     }
     col.head += col.fall * dt;

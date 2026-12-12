@@ -302,6 +302,8 @@
     :root[data-theme="matrix"][data-rain="3d"] .app-wrapper {
       position: relative;
       z-index: 1;
+      /* beats the :fullscreen solid --bg fill, which would hide the rain */
+      background: transparent;
     }
     :root[data-theme="matrix"][data-rain="3d"] .sidebar {
       background: rgba(0, 0, 0, 0.74);
