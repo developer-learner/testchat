@@ -19,6 +19,7 @@ A minimal browser-based chat UI for local LLMs. FastAPI backend serves a chat pa
 | T9 | Vortex cutover UI: ready-only Vortex/Local picker, lifecycle controls removed | done (spec v126) |
 | v128 | Per-thread revisioned saves (PUT/DELETE one thread instead of the whole history) | done |
 | v129 | Local model loader retired — Vortex owns model lifecycle (archived: tag `archive/local-loader`, `docs/archive/local-loader.md`) | done |
+| v134 | Vortex model identity per conversation | implemented |
 
 Frozen spec history lives in `scripts/.approved/`; session notes in `tasks/CURRENT.md`.
 
@@ -39,6 +40,19 @@ Models come from **Vortex** (`VORTEX_URL`, default `http://127.0.0.1:9000`):
 load a model in Vortex and it appears in the picker. Testchat does not
 load or unload models itself. To fall back to LM Studio, see the rollback
 note in `.env.example`.
+
+### Choosing a model
+
+Start Testchat with the launcher after loading a model in Vortex. A new
+conversation selects a sole ready Vortex model automatically. With multiple
+choices, pick one in the dropdown. The model name, quantization and engine
+help distinguish variants. Reload the page to refresh the list.
+
+This browser remembers the exact Vortex selection for each conversation.
+If it disappears or changes, sending pauses. Load the original model and
+refresh, or explicitly choose a replacement. The same name or port does
+not authorize a switch. Older conversations may require one confirmation.
+Legacy endpoints without model identity cannot provide this protection.
 
 - dev venv: pin 3.12 via `.python-version`
 

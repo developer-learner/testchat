@@ -1,5 +1,14 @@
 # DECISIONS.md — Architectural Decision Log
 
+## 2026-12-12 — Vortex model selection belongs to the conversation
+
+The launcher supplies the Vortex address. Testchat stores the model ID and
+opaque identity per conversation in this browser. It verifies both before
+inference and passes X-Vortex-Model-Identity to Vortex so a replacement
+between discovery and dispatch can also be rejected. A missing or changed
+pair pauses the chat. Only the exact pair can resume on refresh without a
+new selection. Legacy requests without identity retain the earlier route.
+
 ## T9 execution note — 2026-09-09 (applies existing D-132; no new rule)
 
 After the bounded local-coder attempt failed, the remaining identified frontend
