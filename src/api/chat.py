@@ -1,7 +1,7 @@
 import json
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, StrictStr
 
@@ -20,6 +20,7 @@ class ChatRequest(BaseModel):
     model: StrictStr | None = None
     history: list[HistoryEntry] = Field(default_factory=list, max_length=100)
     web: bool = False
+    model_identity: StrictStr | None = None
 
 
 router = APIRouter()
@@ -30,9 +31,22 @@ router = APIRouter()
 @router.post("/api/v1/chat")
 def chat(request: ChatRequest) -> StreamingResponse:
     endpoint_override = None
-    # A model Vortex reports ready streams through Vortex; anything else takes
-    # the default LLM_ENDPOINT path.
-    if (
+    pinned_identity: str | None = None
+    pinned_error: str | None = None
+
+    if request.model_identity is not None:
+        if not request.model or not request.model_identity:
+            raise HTTPException(status_code=409, detail="model_changed")
+        matched = False
+        for m in models_mod.router_models():
+            if m.get("id") == request.model and m.get("identity") == request.model_identity:
+                matched = True
+                break
+        if not matched:
+            raise HTTPException(status_code=409, detail="model_changed")
+        endpoint_override = models_mod.router_chat_endpoint()
+        pinned_identity = request.model_identity
+    elif (
         request.model
         and models_mod.is_router_configured()
         and models_mod.is_router_model(request.model)
@@ -43,6 +57,10 @@ def chat(request: ChatRequest) -> StreamingResponse:
     # blocking urllib reads in stream_reply/search_web can't stall the event
     # loop (status polls and thread saves kept freezing during think gaps).
     def event_generator():
+        if pinned_error is not None:
+            msg = json.dumps(pinned_error)
+            yield f'event: error\ndata: {{"message": {msg}}}\n\n'.encode()
+            return
         def _messageless_error() -> str:
             # Every message-less failure — router-routed or not, model still
             # ready or gone — shows the one generic retry line (AC-182). No
@@ -67,8 +85,11 @@ def chat(request: ChatRequest) -> StreamingResponse:
             except websearch.WebSearchError:
                 yield b'event: sources\ndata: {"sources": [], "notice": "web search unavailable"}\n\n'
         try:
+            kwargs: dict = {"model": request.model}
+            if pinned_identity is not None:
+                kwargs["model_identity"] = pinned_identity
             for item in llm_mod.stream_reply(
-                prompt_message, history_dicts, endpoint_override, model=request.model
+                prompt_message, history_dicts, endpoint_override, **kwargs
             ):
                 if item[0] == "token":
                     content = json.dumps(item[1])
