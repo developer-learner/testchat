@@ -1,4 +1,4 @@
-# ERD-DELTA v133 — Vortex client identity
+# ERD-DELTA v134 — Vortex client identity
 
 ## Changed acceptance criteria
 
@@ -71,7 +71,7 @@ In src/api/models.py extend ModelInfo with nullable string fields identity, disp
 
 ### T3 — src/services/llm.py (replaces)
 
-In src/services/llm.py append optional keyword parameter model_identity: str | None = None to stream_reply. If supplied, set X-Vortex-Model-Identity in the outgoing HTTP request headers to this raw string. The JSON body stays unchanged. When this pinned request receives HTTP 409 or 404, emit the existing error tuple with the explicit message "Model unavailable. Reload it or select another model." and end the generator. Keep existing handling for unpinned calls and other failures. Self-review existing HTTP transport call, payload, header placement and error handling.
+In src/services/llm.py the identity header, signature and HTTP error handling are already complete. Fix only the duplicated tail causing invalid indentation. Keep lines 1 through 118 unchanged. Delete lines 119 through 163 inclusive (second buf initialization, second read loop and repeated error handling). Preserve __all__. Use one edit block with the entire duplicate including its final except and trailing __all__ in SEARCH to uniquely anchor it, retaining __all__ in REPLACE. Do not search for an except alone as it occurs twice. Check there is just one loop left.
 
 ### T4 — src/api/chat.py (replaces)
 
