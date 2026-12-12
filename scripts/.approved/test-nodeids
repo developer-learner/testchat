@@ -81,6 +81,11 @@ tests/test_ui_persistence_conflicts.py::test_reload_after_conflict_hydrates_and_
 tests/test_ui_settings.py::test_settings_save_failure_keeps_the_modal_open_and_is_visible[chromium]
 tests/test_ui_thread_saves.py::test_editing_one_chat_saves_only_that_chat[chromium]
 tests/test_ui_thread_saves.py::test_two_tabs_editing_different_chats_both_persist[chromium]
+tests/test_ui_vortex_identity.py::test_show_identity_and_require_choice[chromium]
+tests/test_ui_vortex_identity.py::test_disappears_and_returns[chromium]
+tests/test_ui_vortex_identity.py::test_same_name_new_variant_is_not_consent[chromium]
+tests/test_ui_vortex_identity.py::test_switch_threads_restores_pin[chromium]
+tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict[chromium]
 tests/test_ui_websearch.py::test_web_toggle_present_default_off[chromium]
 tests/test_ui_websearch.py::test_web_reply_shows_source_links_and_toggle_resets[chromium]
 tests/test_ui_websearch.py::test_sources_persist_across_reload[chromium]
@@ -215,6 +220,12 @@ tests/test_threads_api.py::test_put_invalid_role_rejected
 tests/test_threads_api.py::test_get_reports_quarantine_after_corrupt_snapshot
 tests/test_vortex_cutover.py::test_router_status_reflects_configured_and_reachable
 tests/test_vortex_cutover.py::test_get_models_includes_router_object
+tests/test_vortex_identity.py::test_discover_descriptor
+tests/test_vortex_identity.py::test_public_model_response
+tests/test_vortex_identity.py::test_stream_sends_identity_header
+tests/test_vortex_identity.py::test_chat_matching_pin
+tests/test_vortex_identity.py::test_never_fall_back_or_send_stale_selection
+tests/test_vortex_identity.py::test_changed_after_probe
 tests/test_websearch_api.py::test_status_reports_web_configured
 tests/test_websearch_api.py::test_web_false_issues_no_search
 tests/test_websearch_api.py::test_web_true_emits_sources_before_tokens

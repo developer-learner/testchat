@@ -762,3 +762,23 @@ router readiness probe (recorded in ERD-DELTA v129).
 12. Open the app in two tabs. In tab A rename one chat; in tab B rename a
     different chat. Neither tab shows a warning. Reload either tab: both new
     names are there.
+
+## Vortex client identity (v130)
+
+* **AC-213:** WHEN Vortex reports models, discovery SHALL preserve identity, display name, quantization, engine and runtime in the deduplicated ready list.
+* **AC-214:** WHEN a client lists models, the API SHALL expose the supplied model details and preserve legacy entries.
+* **AC-215:** WHEN calling Vortex with a selected identity, the stream service SHALL send its raw value in the X-Vortex-Model-Identity header only.
+* **AC-216:** WHEN an identity matches a ready model, chat SHALL use that exact Vortex model with the same identity.
+* **AC-217:** IF a supplied identity is empty, stale or unavailable, chat SHALL reject the request with 409 model_changed before any inference, with no fallback.
+* **AC-218:** IF Vortex rejects a pinned request with 404 or 409 after discovery, Testchat SHALL emit a single Model unavailable error without retrying.
+* **AC-219:** WHEN there are multiple ready choices including an identified Vortex model on a fresh conversation, the picker SHALL present model details and wait for explicit choice.
+* **AC-220:** WHEN a selected model disappears, the conversation SHALL remain paused across refresh and reload until the original selection returns or the user chooses another model.
+* **AC-221:** IF the same public id now points to another identity, the picker SHALL require a deliberate fresh selection even across page reload.
+* **AC-222:** WHEN switching between conversations, Testchat SHALL restore each conversation’s own identity or its paused state independently.
+* **AC-223:** WHEN sending, the browser SHALL supply the selected identity and pause with an actionable message on a stale selection.
+
+Scope: the per-conversation choice persists in this browser. New conversations
+with exactly one ready identified choice may bind automatically. A saved
+conversation without a verifiable identity must confirm the model once.
+AC-178 and AC-182 retain their legacy unpinned behavior. Existing local
+defaults, management links, message history and the enabled picker stay.
