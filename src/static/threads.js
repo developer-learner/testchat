@@ -618,7 +618,7 @@ function addSources(bubble, sources, notice) {
       id: TC.threadCounter,
       title: 'New Chat',
       messages: [],
-      model: picked,
+      model: '',
       locked: false
     };
     TC.threads.push(thread);
@@ -629,8 +629,9 @@ function addSources(bubble, sources, notice) {
     modelSelect.disabled = false;
     // Push the chosen (or empty) value to the field so a lingering selection
     // from the prior thread doesn't visually contradict the new thread.model.
-    modelSelect.value = picked;
-    modelSelect.classList.toggle('select-empty', !picked);
+    modelSelect.value = '';
+    modelSelect.classList.toggle('select-empty', true);
+    if (window.Catalog && window.Catalog.restoreSelection) window.Catalog.restoreSelection(thread.id);
     renderSidebar();
     el('message-input').focus();
     persistThreads();
@@ -649,6 +650,7 @@ function addSources(bubble, sources, notice) {
     if (thread) {
       renderThreadMessages(thread);
       restoreThreadModelState(thread);
+      if (window.Catalog && window.Catalog.restoreSelection) window.Catalog.restoreSelection(id);
       highlightSearchHits();
     }
     renderSidebar();

@@ -1,0 +1,53 @@
+<<<<<<< SEARCH
+    var thread = {
+      id: TC.threadCounter,
+      title: 'New Chat',
+      messages: [],
+      model: picked,
+      locked: false
+    };
+=======
+    var thread = {
+      id: TC.threadCounter,
+      title: 'New Chat',
+      messages: [],
+      model: '',
+      locked: false
+    };
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    // Push the chosen (or empty) value to the field so a lingering selection
+    // from the prior thread doesn't visually contradict the new thread.model.
+    modelSelect.value = picked;
+    modelSelect.classList.toggle('select-empty', !picked);
+    renderSidebar();
+    el('message-input').focus();
+    persistThreads();
+  }
+=======
+    // Push the chosen (or empty) value to the field so a lingering selection
+    // from the prior thread doesn't visually contradict the new thread.model.
+    modelSelect.value = '';
+    modelSelect.classList.toggle('select-empty', true);
+    if (window.Catalog && window.Catalog.restoreSelection) window.Catalog.restoreSelection(thread.id);
+    renderSidebar();
+    el('message-input').focus();
+    persistThreads();
+  }
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    if (thread) {
+      renderThreadMessages(thread);
+      restoreThreadModelState(thread);
+      highlightSearchHits();
+    }
+=======
+    if (thread) {
+      renderThreadMessages(thread);
+      restoreThreadModelState(thread);
+      if (window.Catalog && window.Catalog.restoreSelection) window.Catalog.restoreSelection(id);
+      highlightSearchHits();
+    }
+>>>>>>> REPLACE
