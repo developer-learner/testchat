@@ -37,6 +37,7 @@
         <input type="text" class="current-chat-title-input" id="current-thread-title-input" data-testid="current-thread-title-input" autocomplete="off" hidden>
         <button type="button" class="theme-toggle" id="settings-toggle" data-testid="settings-toggle" title="System prompt">⚙</button>
         <button type="button" class="theme-toggle no-auto-margin" id="theme-toggle" data-testid="theme-toggle" title="Switch theme">☀️</button>
+        <button type="button" class="theme-toggle no-auto-margin rain-toggle" id="rain-toggle" data-testid="rain-toggle" title="3D rain (matrix only)" aria-pressed="false" hidden>3D</button>
         <button type="button" class="theme-toggle no-auto-margin" id="fullscreen-toggle" data-testid="fullscreen-toggle" title="Focus mode (Esc to exit)">⛶</button>
       </div>
       <div class="chat-container" id="chat-container"></div>
@@ -83,6 +84,7 @@
   </div>
 
   <script src="/static/rain.js"></script>
+  <script src="/static/rain3d.js"></script>
   <script src="/static/markdown.js"></script>
   <script src="/static/threads.js"></script>
   <script src="/static/current-chat.js"></script>

@@ -9,16 +9,40 @@ window.Chrome = (function () {
   var themeToggle = document.getElementById('theme-toggle');
 
   var THEMES = ['light', 'dark', 'matrix', 'phosphor', 'midnight', 'neon', 'crisp', 'ember', 'graphite-amber', 'graphite-forest'];
-  var THEME_ICONS = { light: '☀️', dark: '🌙', matrix: '', phosphor: '>_ ', midnight: '🌃', neon: '⚡', crisp: '🌤', ember: '🔥', 'graphite-amber': '🔶', 'graphite-forest': '🌲' };
+  var THEME_ICONS = { light: '☀️', dark: '🌙', matrix: '💊', phosphor: '>_ ', midnight: '🌃', neon: '⚡', crisp: '🌤', ember: '🔥', 'graphite-amber': '🔶', 'graphite-forest': '🌲' };
+
+  // Matrix sub-mode: 'classic' rain (default) or the '3d' fly-through
+  // (rain3d.js). Not a separate theme, so the ten-theme cycle is unchanged.
+  var rainToggle = document.getElementById('rain-toggle');
+  var rainMode = 'classic';
+  try { if (localStorage.getItem('testchat-matrix-rain') === '3d') rainMode = '3d'; } catch (e) { /* private mode */ }
+
+  function applyRain(theme) {
+    var root = document.documentElement;
+    var classic = theme === 'matrix' && rainMode === 'classic';
+    var threeD = theme === 'matrix' && rainMode === '3d';
+    if (typeof window.MatrixRain !== 'undefined') { classic ? window.MatrixRain.start() : window.MatrixRain.stop(); }
+    if (typeof window.MatrixRain3D !== 'undefined') { threeD ? window.MatrixRain3D.start() : window.MatrixRain3D.stop(); }
+    if (threeD) { root.setAttribute('data-rain', '3d'); } else { root.removeAttribute('data-rain'); }
+    if (rainToggle) {
+      rainToggle.hidden = theme !== 'matrix';
+      rainToggle.classList.toggle('on', threeD);
+      rainToggle.setAttribute('aria-pressed', threeD ? 'true' : 'false');
+    }
+  }
+
+  if (rainToggle) {
+    rainToggle.addEventListener('click', function () {
+      rainMode = rainMode === '3d' ? 'classic' : '3d';
+      try { localStorage.setItem('testchat-matrix-rain', rainMode); } catch (e) { /* private mode */ }
+      applyRain(document.documentElement.getAttribute('data-theme'));
+    });
+  }
 
   function applyTheme(theme) {
     if (THEMES.indexOf(theme) === -1) theme = 'light';
     document.documentElement.setAttribute('data-theme', theme);
-    if (theme === 'matrix') {
-      if (typeof window.MatrixRain !== 'undefined') { window.MatrixRain.start(); }
-    } else {
-      if (typeof window.MatrixRain !== 'undefined') { window.MatrixRain.stop(); }
-    }
+    applyRain(theme);
     var titlebar = document.querySelector('[data-testid="terminal-titlebar"]');
     if (titlebar) {
       titlebar.style.display = theme === 'phosphor' ? 'flex' : 'none';
