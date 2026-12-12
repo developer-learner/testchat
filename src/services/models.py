@@ -49,7 +49,7 @@ def router_chat_endpoint() -> str:
     return base + "/v1/chat/completions"
 
 
-def _router_probe() -> list[str] | None:
+def _router_probe() -> list[dict] | None:
     base = _router_base_url()
     if base is None:
         return None
@@ -65,25 +65,34 @@ def _router_probe() -> list[str] | None:
     except (httpx.HTTPError, OSError, ValueError) as exc:
         logger.warning("Router model probe JSON parse failed: %s", exc)
         return None
-    ids: list[str] = []
+    entries: list[dict] = []
     for entry in data:
         if isinstance(entry, dict):
             model_id = entry.get("id")
             if isinstance(model_id, str):
-                ids.append(model_id)
-    return ids
+                result: dict = {"id": model_id}
+                for key in ("display_name", "quant", "engine", "runtime"):
+                    if key in entry:
+                        result[key] = entry[key]
+                entries.append(result)
+    return entries
 
 
 def router_models() -> list[dict]:
-    ids = _router_probe()
-    if ids is None:
+    probe = _router_probe()
+    if probe is None:
         return []
     seen: set[str] = set()
     models: list[dict] = []
-    for model_id in ids:
+    for entry in probe:
+        model_id = entry["id"]
         if model_id not in seen:
             seen.add(model_id)
-            models.append({"id": model_id, "source": "router"})
+            row: dict = {"id": model_id, "source": "router"}
+            for key in ("display_name", "quant", "engine", "runtime"):
+                if key in entry:
+                    row[key] = entry[key]
+            models.append(row)
     return models
 
 
