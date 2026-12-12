@@ -1,0 +1,363 @@
+
+### existing (src/static/catalog.js)
+```
+// Catalog — T9 ready-only grouped model picker. Fetches /api/v1/models,
+// populates a grouped <select> (Vortex shared primary / Local fallback),
+// and persists per-thread model selection.
+//
+// Kept out of app.js so app.js can stay focused on chat/streaming. Depends
+// on window.TC (from threads.js), calls window.App.pollStatus and
+// window.App.appendBubble lazily (defined in app.js, which loads AFTER).
+window.Catalog = (function () {
+  var TC = window.TC;
+
+  // P2-8: per-thread model selection, persisted client-side. The server also
+  // stores thread.model, but only once a send/create/rename/delete PUTs the
+  // thread — a bare model switch (no send) was lost on reload. This
+  // localStorage map (threadId -> modelId) records every selection immediately
+  // and is the authority when restoring the active thread's model on reload.
+  var THREAD_MODEL_STORE_KEY = 'testchat-thread-models';
+
+  function readThreadModelStore() {
+    try { return JSON.parse(localStorage.getItem(THREAD_MODEL_STORE_KEY)) || {}; }
+    catch (e) { return {}; }
+  }
+
+  function storeThreadModel(threadId, model) {
+    if (threadId == null) return;
+    try {
+      var map = readThreadModelStore();
+      if (model) { map[String(threadId)] = model; } else { delete map[String(threadId)]; }
+      localStorage.setItem(THREAD_MODEL_STORE_KEY, JSON.stringify(map));
+    } catch (e) { /* private mode / quota — best-effort; server persistence still applies */ }
+  }
+
+  function storedThreadModel(threadId) {
+    if (threadId == null) return '';
+    return readThreadModelStore()[String(threadId)] || '';
+  }
+
+  var modelSelect = document.getElementById('model-select');
+  var manageInVortex = document.getElementById('manage-in-vortex');
+
+  function appendBubble(text, type) {
+    if (window.App && window.App.appendBubble) {
+      window.App.appendBubble(text, type);
+    }
+  }
+
+  function pollStatus() {
+    if (window.App && window.App.pollStatus) window.App.pollStatus();
+  }
+
+  function fetchModels() {
+    return fetch('/api/v1/models')
+      .then(function (r) {
+        if (!r.ok) throw new Error('Failed to fetch models');
+        return r.json();
+      })
+      .then(function (data) {
+        var models = data.models || [];
+        var router = data.router || { configured: false, reachable: false };
+        populateModelOptions(models, router);
+        return models;
+      })
+      .catch(function () {
+        modelSelect.innerHTML = '<option value="">Failed to load models</option>';
+        if (manageInVortex) manageInVortex.setAttribute('aria-disabled', 'true');
+        pollStatus();
+        return [];
+      });
+  }
+
+  function populateModelOptions(models, router) {
+    // Capture the old selection BEFORE clearing the select.
+    var previous = modelSelect.value;
+    if (!previous) {
+      var activeThread = TC.threads.find(function (t) { return t.id === TC.activeThreadId; });
+      var stored = storedThreadModel(TC.activeThreadId);
+      if (stored) {
+        previous = stored;
+        if (activeThread) activeThread.model = stored;
+      } else if (activeThread && activeThread.model) {
+        previous = activeThread.model;
+      }
+    }
+
+    modelSelect.innerHTML = '';
+
+    // Partition by source === 'router'.
+    var routerModels = [];
+    var localModels = [];
+    for (var i = 0; i < models.length; i++) {
+      if (models[i].source === 'router') {
+        routerModels.push(models[i]);
+      } else {
+        localModels.push(models[i]);
+      }
+    }
+
+    // Vortex group: 'Vortex · shared · primary' first.
+    var vortexGroup = document.createElement('optgroup');
+    vortexGroup.label = 'Vortex · shared · primary';
+    if (router.configured || routerModels.length) {
+      if (!router.reachable) {
+        vortexGroup.disabled = true;
+      }
+      for (var r = 0; r < routerModels.length; r++) {
+        var ro = document.createElement('option');
+        ro.value = routerModels[r].id;
+        ro.textContent = '🟢 ' + routerModels[r].id;
+        ro.dataset.loaded = router.reachable ? 'true' : 'false';
+        vortexGroup.appendChild(ro);
+      }
+      modelSelect.appendChild(vortexGroup);
+    }
+
+    // Local group: 'Local · this machine · fallback' second, always enabled.
+    var localGroup = document.createElement('optgroup');
+    localGroup.label = 'Local · this machine · fallback';
+    for (var l = 0; l < localModels.length; l++) {
+      var lo = document.createElement('option');
+      lo.value = localModels[l].id;
+      lo.textContent = '🟢 ' + localModels[l].id;
+      lo.dataset.loaded = 'true';
+      localGroup.appendChild(lo);
+    }
+    modelSelect.appendChild(localGroup);
+
+    // Determine if the previous selection's group is enabled.
+    var previousEnabled = false;
+    if (previous) {
+      var prevOpt = Array.from(modelSelect.options).find(function (option) {
+        return option.value === previous;
+      });
+      if (prevOpt) {
+        var prevGroup = prevOpt.parentElement;
+        if (prevGroup && prevGroup.tagName === 'OPTGROUP') {
+          previousEnabled = !prevGroup.disabled;
+        } else {
+          previousEnabled = true;
+        }
+      }
+    }
+
+    // Choose the selection.
+    var chosen = '';
+    if (previous && previousEnabled) {
+      chosen = previous;
+    } else {
+      // First enabled option.
+      var allOpts = modelSelect.querySelectorAll('option');
+      for (var a = 0; a < allOpts.length; a++) {
+        var grp = allOpts[a].parentElement;
+        if (grp && grp.tagName === 'OPTGROUP' && grp.disabled) continue;
+        chosen = allOpts[a].value;
+        break;
+      }
+    }
+
+    if (!chosen) {
+      var ph = document.createElement('option');
+      ph.value = '';
+      ph.textContent = 'Select model...';
+      modelSelect.insertBefore(ph, modelSelect.firstChild);
+      modelSelect.value = '';
+    } else {
+      modelSelect.value = chosen;
+    }
+
+    // Synchronize the active thread.model to the chosen value.
+    var activeThread2 = TC.threads.find(function (t) { return t.id === TC.activeThreadId; });
+    if (activeThread2) activeThread2.model = modelSelect.value || '';
+
+    modelSelect.classList.toggle('select-empty', !modelSelect.value);
+
+    // Synchronize manage-in-vortex reachability.
+    if (manageInVortex) {
+      if (router && router.reachable) {
+        manageInVortex.removeAttribute('aria-disabled');
+      } else {
+        manageInVortex.setAttribute('aria-disabled', 'true');
+      }
+    }
+
+    // Poll status so status/source/Send state updates immediately.
+    pollStatus();
+  }
+
+  function refreshModels() {
+    return fetchModels();
+  }
+
+  // Manage-in-vortex link: prevent navigation while disabled.
+  if (manageInVortex) {
+    manageInVortex.addEventListener('click', function (e) {
+      if (manageInVortex.getAttribute('aria-disabled') === 'true') {
+        e.preventDefault();
+      }
+    });
+  }
+
+  modelSelect.addEventListener('change', function () {
+    modelSelect.classList.toggle('select-empty', !modelSelect.value);
+    var thread = TC.threads.find(function (t) { return t.id === TC.activeThreadId; });
+    if (thread) thread.model = modelSelect.value;
+    storeThreadModel(TC.activeThreadId, modelSelect.value);
+    pollStatus();
+  });
+
+  return {
+    fetchModels: fetchModels,
+    refreshModels: refreshModels,
+    storedThreadModel: storedThreadModel,
+    storeThreadModel: storeThreadModel
+  };
+})();
+
+```
+
+### interface (src/api/chat.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+import json
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field, StrictStr
+
+import src.services.llm as llm_mod
+import src.services.models as models_mod
+from src.services import websearch
+
+
+class HistoryEntry(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(..., max_length=32_000)
+    model: StrictStr | None = None
+    history: list[HistoryEntry] = Field(default_factory=list, max_length=100)
+    web: bool = False
+    model_identity: StrictStr | None = None
+
+
+router = APIRouter()
+
+
+# Sync handler on purpose: the router readiness probe below is a blocking
+# httpx call, and must not run on the event loop.
+@router.post("/api/v1/chat")
+def chat(request: ChatRequest) -> StreamingResponse:
+    endpoint_override = None
+    pinned_identity: str | None = None
+    pinned_error: str | None = None
+
+    if request.model_identity is not None:
+        if not request.model or not request.model_identity:
+            raise HTTPException(status_code=409, detail="model_changed")
+        matched = False
+        for m in models_mod.router_models():
+            if m.get("id") == request.model and m.get("identity") == request.model_identity:
+                matched = True
+                break
+        if not matched:
+            raise HTTPException(status_code=409, detail="model_changed")
+        endpoint_override = models_mod.router_chat_endpoint()
+        pinned_identity = request.model_identity
+    elif (
+        request.model
+        and models_mod.is_router_configured()
+        and models_mod.is_router_model(request.model)
+    ):
+        endpoint_override = models_mod.router_chat_endpoint()
+
+    # Sync generator on purpose: Starlette iterates it in a threadpool, so the
+    # blocking urllib reads in stream_reply/search_web can't stall the event
+    # loop (status polls and thread saves kept freezing during think gaps).
+    def event_generator():
+        if pinned_error is not None:
+            msg = json.dumps(pinned_error)
+            yield f'event: error\ndata: {{"message": {msg}}}\n\n'.encode()
+            return
+        def _messageless_error() -> str:
+            # Every message-less failure — router-routed or not, model still
+            # ready or gone — shows the one generic retry line (AC-182). No
+            # model-switch suggestion: testchat delegates model management to
+            # Vortex, so "pick a local model" is obsolete.
+            return llm_mod.FALLBACK_REPLY
+
+        history_dicts = [
+            {"role": e.role, "content": e.content} for e in request.history
+        ]
+        prompt_message = request.message
+        if request.web:
+            try:
+                sources = websearch.search_web(request.message)
+                numbered = [
+                    {"n": i + 1, "title": s["title"], "url": s["url"]}
+                    for i, s in enumerate(sources)
+                ]
+                payload = json.dumps({"sources": numbered})
+                yield f"event: sources\ndata: {payload}\n\n".encode()
+                prompt_message = websearch.build_prompt(request.message, sources)
+            except websearch.WebSearchError:
+                yield b'event: sources\ndata: {"sources": [], "notice": "web search unavailable"}\n\n'
+        try:
+            kwargs: dict = {"model": request.model}
+            if pinned_identity is not None:
+                kwargs["model_identity"] = pinned_identity
+            for item in llm_mod.stream_reply(
+                prompt_message, history_dicts, endpoint_override, **kwargs
+            ):
+                if item[0] == "token":
+                    content = json.dumps(item[1])
+                    yield f'event: token\ndata: {{"content": {content}}}\n\n'.encode()
+                elif item[0] == "think":
+                    content = json.dumps(item[1])
+                    yield f'event: think\ndata: {{"content": {content}}}\n\n'.encode()
+                elif item[0] == "done":
+                    yield b"event: done\ndata: {}\n\n"
+                elif item[0] == "error":
+                    msg = (
+                        json.dumps(item[1])
+                        if len(item) > 1
+                        else json.dumps(_messageless_error())
+                    )
+                    yield f'event: error\ndata: {{"message": {msg}}}\n\n'.encode()
+        except (ConnectionError, TimeoutError, OSError) as e:
+            if str(e):
+                msg = json.dumps(str(e))
+            else:
+                msg = json.dumps(_messageless_error())
+            yield f'event: error\ndata: {{"message": {msg}}}\n\n'.encode()
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+```
+In src/static/catalog.js keep both groups and exact model option values. Label identity-bearing router options with display_name (fallback id), quant, engine and runtime, set option.dataset.identity to the raw identity. Track {id,identity} per TC.activeThreadId in localStorage, separate from the legacy id map. Explicit selection updates both stores, clearing the identity pin on explicit local selection. Use the same restoration policy when populating, refreshing or switching: only restore a pinned pair when BOTH id and identity match a loaded option in an enabled group. Otherwise retain pin, leave an enabled picker on an empty-value placeholder saying "Model unavailable — select a model", never substitute another model or overwrite the thread choice. If the exact pair returns restore it. For a new unbound thread with identity-bearing models choose and persist a sole ready choice, or show Select model... if multiple options. Keep existing defaults for legacy lists. For a prior stored bare id that now has an identity require explicit confirmation. Expose window.Catalog.restoreSelection() to apply this policy to current options after thread changes. Ensure refreshModels returns its fetch promise. Keep pollStatus and disabled Send state in sync. Verify mentally selection after unload, variant change and reload. Never call restore recursively.
+
+Write EXACTLY one file: src/static/catalog.js — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this JavaScript file: ES modules — import only names the source file really exports and export what other files use; const/let, never var; no new dependencies or CDN scripts; no global variables beyond what the brief names; query each element by the exact id or data-* value the page and brief use, and handle a missing element instead of throwing at load (a load-time error breaks the whole page); never an empty catch or a swallowed promise rejection — show or rethrow the failure; no console.log left as application output.
+
+This file already defines and wires: function readThreadModelStore; function storeThreadModel; function storedThreadModel; function appendBubble; function pollStatus; function fetchModels; function populateModelOptions; function refreshModels; listener manageInVortex click; listener modelSelect change. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.
