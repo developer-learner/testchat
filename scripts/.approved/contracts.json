@@ -9,10 +9,16 @@
     "src/static/app.js"
   ],
   "changed_files": [
+    "src/services/models.py",
+    "src/api/models.py",
+    "src/services/llm.py",
+    "src/api/chat.py",
     "src/static/catalog.js",
     "src/static/threads.js",
     "src/static/app.js"
   ],
+  "no_edit_files": [],
+  "erd_version": 133,
   "entry_points": [
     "src.main:app",
     "src.services.llm",
@@ -48,21 +54,6 @@
     "src.services.storage:save_thread_snapshot",
     "src.services.storage:delete_thread_snapshot"
   ],
-  "erd_version": 132,
-  "test_mapping": {
-    "tests/test_live_fix_regressions.py::test_chat_precheck_does_not_stall_other_requests": "src/api/chat.py",
-    "tests/test_ui_vortex_identity.py::test_show_identity_and_require_choice": "src/static/catalog.js",
-    "tests/test_ui_vortex_identity.py::test_disappears_and_returns": "src/static/catalog.js",
-    "tests/test_ui_vortex_identity.py::test_same_name_new_variant_is_not_consent": "src/static/catalog.js",
-    "tests/test_ui_vortex_identity.py::test_switch_threads_restores_pin": "src/static/threads.js",
-    "tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict": "src/static/app.js"
-  },
-  "no_edit_files": [
-    "src/services/models.py",
-    "src/api/models.py",
-    "src/services/llm.py",
-    "src/api/chat.py"
-  ],
   "externals": [
     {
       "id": "external:lmstudio-models",
@@ -94,6 +85,14 @@
       "notes": "HTTP 409"
     }
   ],
+  "test_mapping": {
+    "tests/test_live_fix_regressions.py::test_chat_precheck_does_not_stall_other_requests": "src/api/chat.py",
+    "tests/test_ui_vortex_identity.py::test_show_identity_and_require_choice": "src/static/catalog.js",
+    "tests/test_ui_vortex_identity.py::test_disappears_and_returns": "src/static/catalog.js",
+    "tests/test_ui_vortex_identity.py::test_same_name_new_variant_is_not_consent": "src/static/catalog.js",
+    "tests/test_ui_vortex_identity.py::test_switch_threads_restores_pin": "src/static/threads.js",
+    "tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict": "src/static/app.js"
+  },
   "smoke_checks": {
     "src/services/models.py": "! grep -q 'SCRIPT_MODELS' src/services/models.py",
     "src/api/models.py": "! grep -q 'script-models' src/api/models.py",
