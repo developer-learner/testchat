@@ -2,7 +2,7 @@
 // Rain columns live in 3D (x, z); the camera travels forward into them, so
 // distant columns are small, dim and soft, then grow, brighten and slide out
 // past the edges as we fly through. Within a column glyphs sit on a fixed
-// grid while a pure-white head falls and leaves a fading green trail.
+// grid while a bright green head falls and leaves a fading green trail.
 // Glyphs come from pre-rendered atlases, so each frame is drawImage calls.
 (function () {
   'use strict';
@@ -20,7 +20,7 @@
   var FLY_SPEED = 0.38;    // world units / s the camera moves forward
   var FALL = [7, 15];      // glyph rows / s a head falls
   var TRAIL = [10, 30];    // glyphs per trail
-  var DENSITY = 2600;      // one column per this many css px² of viewport
+  var DENSITY = 1400;      // one column per this many css px² of viewport
 
   var canvas = null;
   var ctx = null;
@@ -37,14 +37,13 @@
   function randChar() { return Math.floor(Math.random() * CHARS.length); }
 
   // Glyph sheet laid out as a grid (a single long strip can exceed the GPU
-  // texture limit). Variants: 0 trail green, 1 near-head pale green,
-  // 2 head pure white. Cell for (glyph g, variant v) = index v * N + g.
+  // texture limit). All glyphs are green; the head is just drawn brighter.
   var GRID_COLS = 16;
   function buildAtlas(px, blurPx) {
     var pad = Math.ceil(px * 0.35);
     var cssCell = px + pad * 2;
     var cell = Math.ceil(cssCell * dpr);
-    var total = CHARS.length * 3;
+    var total = CHARS.length;
     var c = document.createElement('canvas');
     c.width = cell * GRID_COLS;
     c.height = cell * Math.ceil(total / GRID_COLS);
@@ -56,11 +55,9 @@
     var glow = px / 40;
     var styles = [
       { fill: 'rgb(0, 255, 70)', glow: 'rgba(0, 255, 70, 0.55)', blur: 6 * glow },
-      { fill: 'rgb(170, 255, 190)', glow: 'rgba(120, 255, 150, 0.8)', blur: 10 * glow },
-      { fill: '#ffffff', glow: 'rgba(255, 255, 255, 0.95)', blur: 14 * glow },
     ];
     var pos = [];
-    for (var v = 0; v < 3; v++) {
+    for (var v = 0; v < styles.length; v++) {
       a.fillStyle = styles[v].fill;
       a.shadowColor = styles[v].glow;
       a.shadowBlur = styles[v].blur * dpr;
@@ -73,7 +70,6 @@
         a.translate(x + cell / 2, y + cell / 2);
         if (i < MIRROR_FROM) a.scale(-1, 1);
         a.fillText(CHARS[i], 0, 0);
-        if (v === 2) a.fillText(CHARS[i], 0, 0); // double-strike: solid white core
         a.restore();
       }
     }
@@ -158,7 +154,7 @@
     // depth brightness: dim far away, fade in right after spawning
     var depth = Math.min(1, Math.max(0, 1.12 - z / (Z_FAR * 0.95)));
     var spawnFade = Math.min(1, (Z_FAR - z) / 0.8);
-    var base = (0.18 + 0.82 * depth) * spawnFade;
+    var base = (0.4 + 0.6 * depth) * spawnFade;
     if (base < 0.02) return;
     // pick the sheet closest to the drawn size (cheap downscale, far = soft)
     var at = k > 20 ? atlases.big : (k > 11 ? atlases.mid : atlases.small);
@@ -172,11 +168,10 @@
       var sy = cy + (row + 0.5) * k;
       if (sy - half > H) continue;
       if (sy + half < 0) break;
-      var tint = i === 0 ? 2 : (i === 1 ? 1 : 0);
       var fade = 1 - i / col.len;
-      var alpha = i === 0 ? Math.min(1, base * 1.6) : base * fade * fade;
+      var alpha = i === 0 ? Math.min(1, base * 1.5) : base * (0.15 + 0.85 * fade * fade);
       if (alpha < 0.015) continue;
-      var p = at.pos[tint * CHARS.length + col.glyphs[((row % 64) + 64) % 64]];
+      var p = at.pos[col.glyphs[((row % 64) + 64) % 64]];
       ctx.globalAlpha = alpha;
       ctx.drawImage(at.canvas, p[0], p[1], cell, cell, sx - half, sy - half, dsz, dsz);
     }
