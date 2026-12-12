@@ -71,7 +71,7 @@ def _router_probe() -> list[dict] | None:
             model_id = entry.get("id")
             if isinstance(model_id, str):
                 result: dict = {"id": model_id}
-                for key in ("display_name", "quant", "engine", "runtime"):
+                for key in ("identity", "display_name", "quant", "engine", "runtime"):
                     if key in entry:
                         result[key] = entry[key]
                 entries.append(result)
@@ -89,7 +89,7 @@ def router_models() -> list[dict]:
         if model_id not in seen:
             seen.add(model_id)
             row: dict = {"id": model_id, "source": "router"}
-            for key in ("display_name", "quant", "engine", "runtime"):
+            for key in ("identity", "display_name", "quant", "engine", "runtime"):
                 if key in entry:
                     row[key] = entry[key]
             models.append(row)
