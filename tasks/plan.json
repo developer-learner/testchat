@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "erd_version": 133,
+  "erd_version": 134,
   "tasks": [
     {
       "id": "T1",
@@ -10,15 +10,7 @@
       "contracts": [],
       "tests": [
         "tests/test_loader_retired.py::test_list_models_never_lists_a_script_model",
-        "tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol[SCRIPT_MODELS]",
-        "tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol[get_script_model]",
-        "tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol[is_nemotron_loaded]",
-        "tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol[is_script_model_loaded]",
-        "tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol[list_model_catalog]",
-        "tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol[load_nemotron]",
-        "tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol[load_script_model]",
-        "tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol[unload_nemotron]",
-        "tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol[unload_script_model]",
+        "tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol",
         "tests/test_models_service.py::test_list_models_includes_lmstudio_loaded_instances",
         "tests/test_models_service.py::test_list_models_returns_empty_on_exception",
         "tests/test_models_service.py::test_list_models_returns_empty_on_non_2xx",
@@ -38,15 +30,8 @@
       ],
       "tests": [
         "tests/test_loader_retired.py::test_model_info_accepts_lmstudio_and_router_sources",
-        "tests/test_loader_retired.py::test_model_info_rejects_a_script_model_source[Flash_IQ3XXS]",
-        "tests/test_loader_retired.py::test_model_info_rejects_a_script_model_source[Flash_Q2KXL]",
-        "tests/test_loader_retired.py::test_model_info_rejects_a_script_model_source[deepseek-v4-flash-0731]",
-        "tests/test_loader_retired.py::test_model_info_rejects_a_script_model_source[nemotron]",
-        "tests/test_loader_retired.py::test_retired_lifecycle_route_is_not_served[/api/v1/models/catalog]",
-        "tests/test_loader_retired.py::test_retired_lifecycle_route_is_not_served[/api/v1/nemotron/load]",
-        "tests/test_loader_retired.py::test_retired_lifecycle_route_is_not_served[/api/v1/nemotron/unload]",
-        "tests/test_loader_retired.py::test_retired_lifecycle_route_is_not_served[/api/v1/script-models/{model_id}/load]",
-        "tests/test_loader_retired.py::test_retired_lifecycle_route_is_not_served[/api/v1/script-models/{model_id}/unload]",
+        "tests/test_loader_retired.py::test_model_info_rejects_a_script_model_source",
+        "tests/test_loader_retired.py::test_retired_lifecycle_route_is_not_served",
         "tests/test_models_api.py::test_list_models_degrades_when_lmstudio_unreachable",
         "tests/test_models_api.py::test_list_models_includes_lmstudio_loaded_instances",
         "tests/test_vortex_identity.py::test_public_model_response"
@@ -100,7 +85,7 @@
       "brief": "In src/static/app.js when sending with a selected option whose dataset.identity is present, add that exact raw string as bodyObj.model_identity alongside bodyObj.model. For HTTP 409 model_changed show a visible error bubble \"Model unavailable. Reload it or select another model.\" and refresh via window.Catalog.refreshModels(), keeping the transcript and ending the send cleanly. Also refresh on SSE errors reporting Model unavailable. While the picker has empty value Send stays disabled and Enter preserves the draft, including after error cleanup. Keep existing unpinned send and Stop behavior. Check mentally the outgoing JSON, refresh and error path. Ensure the status bar uses the selected model's visible description for a pinned choice.",
       "contracts": [],
       "tests": [
-        "tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict[chromium]"
+        "tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict"
       ]
     },
     {
@@ -109,7 +94,7 @@
       "depends_on": [
         "T2"
       ],
-      "brief": "In src/services/llm.py append optional keyword parameter model_identity: str | None = None to stream_reply. If supplied, set X-Vortex-Model-Identity in the outgoing HTTP request headers to this raw string. The JSON body stays unchanged. When this pinned request receives HTTP 409 or 404, emit the existing error tuple with the explicit message \"Model unavailable. Reload it or select another model.\" and end the generator. Keep existing handling for unpinned calls and other failures. Self-review existing HTTP transport call, payload, header placement and error handling.",
+      "brief": "In src/services/llm.py the identity header, signature and HTTP error handling are already complete. Fix only the duplicated tail causing invalid indentation. Keep lines 1 through 118 unchanged. Delete lines 119 through 163 inclusive (second buf initialization, second read loop and repeated error handling). Preserve __all__. Use one edit block with the entire duplicate including its final except and trailing __all__ in SEARCH to uniquely anchor it, retaining __all__ in REPLACE. Do not search for an except alone as it occurs twice. Check there is just one loop left.",
       "contracts": [],
       "tests": [
         "tests/test_live_fix_regressions.py::test_stream_skips_a_chunk_without_choices",
@@ -127,9 +112,9 @@
         "ui:model-select"
       ],
       "tests": [
-        "tests/test_ui_vortex_identity.py::test_disappears_and_returns[chromium]",
-        "tests/test_ui_vortex_identity.py::test_same_name_new_variant_is_not_consent[chromium]",
-        "tests/test_ui_vortex_identity.py::test_show_identity_and_require_choice[chromium]"
+        "tests/test_ui_vortex_identity.py::test_disappears_and_returns",
+        "tests/test_ui_vortex_identity.py::test_same_name_new_variant_is_not_consent",
+        "tests/test_ui_vortex_identity.py::test_show_identity_and_require_choice"
       ]
     },
     {
@@ -141,7 +126,7 @@
       "brief": "In src/static/threads.js make thread creation and switching honor the per-thread identity selection in window.Catalog.restoreSelection(). After setting the new active thread id and the existing picker synchronization, invoke that method when available so its decision is final. A new thread with multiple identity-bearing choices starts with an empty selection, not a copied model choice. Restore each returning thread's own selection even if a replacement reused the same id. Preserve the existing behavior for legacy options, persistence and the draft. Verify mentally choosing different models in two threads and switching back when the first model changed.",
       "contracts": [],
       "tests": [
-        "tests/test_ui_vortex_identity.py::test_switch_threads_restores_pin[chromium]"
+        "tests/test_ui_vortex_identity.py::test_switch_threads_restores_pin"
       ]
     }
   ]
