@@ -1,109 +1,146 @@
 {
-  "version": 3,
-  "erd_version": 128,
+  "version": 1,
+  "erd_version": 131,
   "tasks": [
     {
       "id": "T1",
-      "file": "src/services/storage.py",
+      "file": "src/services/models.py",
       "depends_on": [],
-      "brief": "Add three private helpers and two public functions to `src/services/storage.py`, placed directly above `def save_versioned_snapshot`.\n\n1. `def _read_threads_for_write(path: str) -> tuple[list[dict], int]:` — if `os.path.exists(path)` is False, return `([], 0)`. Otherwise `data = _read_any(path)`. If `data` is a list, return `(list(data), 0)`. If `data` is a dict whose `\"threads\"` value is a list, return `(list(data[\"threads\"]), rev)` where `rev` is `data.get(\"revision\")` when it is an int >= 0, else 0. In every other case `raise SnapshotUnavailableError()`.\n2. `def _thread_revision(thread: dict) -> int:` — return `thread.get(\"revision\")` when it is an int >= 0, else 0.\n3. `def _write_threads_locked(path: str, threads: list[dict], revision: int) -> None:` — make the parent directory exactly as `_save_versioned_snapshot_locked` does, then write `{\"revision\": revision, \"threads\": threads}` with the same `tempfile.mkstemp` write, `shutil.copy2` to `f\"{path}.bak\"` when the primary exists, `os.replace`, and the same temp-file cleanup and re-raise on error.\n4. `def save_thread_snapshot(thread: dict, expected_revision: int) -> int:` — inside `with _lock:`, set `path = _data_path()` and `threads, envelope = _read_threads_for_write(path)`. Find the index of the stored thread whose `\"id\"` equals `thread[\"id\"]`. `current = _thread_revision(threads[index])` when found, else 0. If `current != expected_revision`, `raise SnapshotConflict(current)`. Otherwise build `stored = {**thread, \"revision\": current + 1}`, replace it at that index (or append it when not found), call `_write_threads_locked(path, threads, envelope + 1)`, and return `current + 1`.\n5. `def delete_thread_snapshot(thread_id: int, expected_revision: int) -> bool:` — inside `with _lock:`, read the same way. When no stored thread has `\"id\" == thread_id`, return False without writing. Otherwise `current = _thread_revision(that thread)`; if it differs from `expected_revision`, `raise SnapshotConflict(current)`; else remove that thread, call `_write_threads_locked(path, threads, envelope + 1)`, and return True.\n\nSelf-verify: the existing functions are untouched; `save_thread_snapshot(new_thread, 0)` on an empty store returns 1; `SnapshotUnavailableError` propagates to the caller.",
-      "contracts": [
-        "src.services.storage:delete_thread_snapshot",
-        "src.services.storage:save_thread_snapshot"
-      ],
+      "brief": "Update router_models in src/services/models.py. Keep id-based deduplication and order. For each Vortex row include identity, display_name, quant, engine and runtime when present alongside id and source router. Retain the exact two-key shape for old rows. Keep all LM Studio and reachability behavior. Verify mentally one row with metadata followed by an old id-only row.",
+      "contracts": [],
       "tests": [
-        "tests/test_storage_service.py::test_roundtrip_preserves_snapshot",
-        "tests/test_thread_saves_api.py::test_storage_deletes_only_the_named_thread",
-        "tests/test_thread_saves_api.py::test_storage_refuses_to_save_over_an_unreadable_primary",
-        "tests/test_thread_saves_api.py::test_storage_saves_a_new_thread_at_revision_one",
-        "tests/test_thread_saves_api.py::test_storage_stale_thread_revision_raises_conflict"
+        "tests/test_loader_retired.py::test_list_models_never_lists_a_script_model",
+        "tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol[SCRIPT_MODELS]",
+        "tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol[get_script_model]",
+        "tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol[is_nemotron_loaded]",
+        "tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol[is_script_model_loaded]",
+        "tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol[list_model_catalog]",
+        "tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol[load_nemotron]",
+        "tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol[load_script_model]",
+        "tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol[unload_nemotron]",
+        "tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol[unload_script_model]",
+        "tests/test_models_service.py::test_list_models_includes_lmstudio_loaded_instances",
+        "tests/test_models_service.py::test_list_models_returns_empty_on_exception",
+        "tests/test_models_service.py::test_list_models_returns_empty_on_non_2xx",
+        "tests/test_router_route.py::test_router_models_included_in_list_models",
+        "tests/test_vortex_identity.py::test_discover_descriptor"
       ]
     },
     {
       "id": "T2",
-      "file": "src/api/threads.py",
+      "file": "src/api/models.py",
       "depends_on": [
         "T1"
       ],
-      "brief": "1. Add `delete_thread_snapshot` and `save_thread_snapshot` to the existing `from src.services.storage import (...)` list.\n2. In `class ThreadSnapshot`, add the field `revision: int | None = Field(default=None, ge=0)` after `locked`.\n3. Add `class ThreadSavePayload(BaseModel):` with fields `revision: int = Field(ge=0)` and `thread: ThreadSnapshot`.\n4. At the end of the file add `@router.put(\"/api/v1/threads/{thread_id}\")` on `def put_thread(thread_id: int, payload: ThreadSavePayload):`. When `payload.thread.id != thread_id`, return `JSONResponse(status_code=422, content={\"detail\": \"thread id mismatch\"})`. Build `thread = payload.thread.model_dump(exclude_none=True)` then `thread.pop(\"revision\", None)`, and call `new_revision = save_thread_snapshot(thread, payload.revision)`. On `except SnapshotConflict as exc:` return `JSONResponse(status_code=409, content={\"error\": \"revision_conflict\", \"current_revision\": exc.current_revision})`. On `except SnapshotUnavailableError:` return `JSONResponse({\"detail\": \"snapshot unavailable\"}, status_code=503)`. On success return `{\"status\": \"ok\", \"revision\": new_revision}`.\n5. Then add `@router.delete(\"/api/v1/threads/{thread_id}\")` on `def delete_thread(thread_id: int, body: ThreadsRevisionPrecondition | None = None):`. When `body is None`, return `JSONResponse(status_code=422, content={\"detail\": \"Missing required field: revision\"})`. Call `delete_thread_snapshot(thread_id, body.revision)` with the same 409 and 503 handling, and return `{\"status\": \"ok\"}` on success.\n\nSelf-verify: `get_threads`, `put_threads` and `delete_threads` are unchanged; a PUT to `/api/v1/threads/1` with `{\"revision\": 0, \"thread\": {...id 1...}}` on an empty store returns `{\"status\": \"ok\", \"revision\": 1}`.",
+      "brief": "In src/api/models.py extend ModelInfo with nullable string fields identity, display_name, quant, engine, runtime each defaulting to None. Pass discovery metadata through GET /api/v1/models for router entries, preserving id, source and the existing router status. Keep legacy responses compatible. Check mentally that each of the five supplied fields survives serialization.",
       "contracts": [
-        "route:DELETE /api/v1/threads/{thread_id}",
-        "route:PUT /api/v1/threads/{thread_id}",
-        "schema:ThreadDeleteResponse",
-        "schema:ThreadSavePayload",
-        "schema:ThreadSaveResponse",
-        "schema:ThreadSnapshot"
+        "schema:ModelInfo"
       ],
       "tests": [
-        "tests/test_data_safety_storage.py::test_valid_json_with_invalid_thread_schema_is_quarantined",
-        "tests/test_thread_saves_api.py::test_concurrent_saves_of_one_thread_accept_exactly_one",
-        "tests/test_thread_saves_api.py::test_delete_thread_already_gone_is_ok_and_changes_nothing",
-        "tests/test_thread_saves_api.py::test_delete_thread_with_current_revision_removes_only_it",
-        "tests/test_thread_saves_api.py::test_delete_thread_with_stale_revision_conflicts",
-        "tests/test_thread_saves_api.py::test_edits_to_different_threads_from_the_same_state_both_persist",
-        "tests/test_thread_saves_api.py::test_put_thread_over_unreadable_primary_returns_503",
-        "tests/test_thread_saves_api.py::test_put_thread_that_was_deleted_elsewhere_conflicts",
-        "tests/test_thread_saves_api.py::test_put_thread_treats_a_legacy_thread_as_revision_zero",
-        "tests/test_thread_saves_api.py::test_put_thread_with_current_revision_is_accepted",
-        "tests/test_thread_saves_api.py::test_put_thread_with_mismatched_id_is_rejected",
-        "tests/test_thread_saves_api.py::test_put_thread_with_stale_revision_conflicts",
-        "tests/test_thread_saves_api.py::test_put_thread_without_revision_is_rejected"
+        "tests/test_loader_retired.py::test_model_info_accepts_lmstudio_and_router_sources",
+        "tests/test_loader_retired.py::test_model_info_rejects_a_script_model_source[Flash_IQ3XXS]",
+        "tests/test_loader_retired.py::test_model_info_rejects_a_script_model_source[Flash_Q2KXL]",
+        "tests/test_loader_retired.py::test_model_info_rejects_a_script_model_source[deepseek-v4-flash-0731]",
+        "tests/test_loader_retired.py::test_model_info_rejects_a_script_model_source[nemotron]",
+        "tests/test_loader_retired.py::test_retired_lifecycle_route_is_not_served[/api/v1/models/catalog]",
+        "tests/test_loader_retired.py::test_retired_lifecycle_route_is_not_served[/api/v1/nemotron/load]",
+        "tests/test_loader_retired.py::test_retired_lifecycle_route_is_not_served[/api/v1/nemotron/unload]",
+        "tests/test_loader_retired.py::test_retired_lifecycle_route_is_not_served[/api/v1/script-models/{model_id}/load]",
+        "tests/test_loader_retired.py::test_retired_lifecycle_route_is_not_served[/api/v1/script-models/{model_id}/unload]",
+        "tests/test_models_api.py::test_list_models_degrades_when_lmstudio_unreachable",
+        "tests/test_models_api.py::test_list_models_includes_lmstudio_loaded_instances",
+        "tests/test_vortex_identity.py::test_public_model_response"
       ]
     },
     {
       "id": "T3",
-      "file": "src/static/app.js",
+      "file": "src/api/chat.py",
       "depends_on": [
-        "T2"
+        "T1",
+        "T2",
+        "T6"
       ],
-      "brief": "In the startup hydration success handler, inside `if (data.threads && data.threads.length > 0) {`, directly after the `for` loop that sets `TC.threadCounter`, add exactly this line:\n\n`if (Threads.markHydrated) Threads.markHydrated(TC.threads);`\n\nSelf-verify: one line added, at that position; the rest of the file is byte-identical.",
-      "contracts": [],
+      "brief": "In src/api/chat.py add optional model_identity (StrictStr or None, default None) to ChatRequest. For any non-None identity (even empty), require a nonempty identity and a current router_models() row from models_mod matching both the requested model id and identical identity string, else raise HTTPException 409 detail model_changed before starting a stream, searching or calling an engine. Always use the router chat endpoint for matches. Pass the exact raw string as model_identity keyword to stream_reply only for a pinned request. Preserve existing call signature when absent for legacy clients. Forward the explicit error tuple message for a pinned model change as a single SSE error. Preserve streaming and existing nonblocking preflight execution. Verify imports are sorted and there is no fallback from a pinned request.",
+      "contracts": [
+        "schema:ChatRequest"
+      ],
       "tests": [
-        "tests/test_vortex_cutover.py::test_active_model_source_indicator[chromium]"
+        "tests/test_chat_model_routing.py::test_chat_invalid_model_type_is_422",
+        "tests/test_chat_model_routing.py::test_chat_routes_to_lmstudio_and_passes_model",
+        "tests/test_live_fix_regressions.py::test_chat_precheck_does_not_stall_other_requests",
+        "tests/test_loader_retired.py::test_chat_with_a_former_script_model_id_takes_the_default_path",
+        "tests/test_vortex_identity.py::test_changed_after_probe",
+        "tests/test_vortex_identity.py::test_chat_matching_pin",
+        "tests/test_vortex_identity.py::test_never_fall_back_or_send_stale_selection"
       ]
     },
     {
       "id": "T4",
-      "file": "src/static/threads.js",
+      "file": "src/api/status.py",
       "depends_on": [
-        "T3",
-        "T5",
-        "T6",
-        "T7"
+        "T1",
+        "T3"
       ],
-      "brief": "The per-chat pieces are already in the file: `_savedThreads`, `_threadRevisions`, `_fingerprint`, `_threadPayload`, `markHydrated`, the `THREAD_PUT`/`THREAD_DELETE` dispatch in `_drainPersistQueue`, `persistThreads`, the `deleteThread` call and the `markHydrated` export. Only `_doThreadMutation` is wrong: it posts the whole history. Replace the entire `function _doThreadMutation(entry) { ... }` with exactly this code, which also adds `_threadSaveFailed` right after it:\n\n```\n  function _doThreadMutation(entry) {\n    var id = entry.payload.id;\n    var isPut = entry.type === 'THREAD_PUT';\n    var body = { revision: _threadRevisions[id] || 0 };\n    if (isPut) body.thread = entry.payload.thread;\n    fetch('/api/v1/threads/' + id, {\n      method: isPut ? 'PUT' : 'DELETE',\n      headers: { 'Content-Type': 'application/json' },\n      body: JSON.stringify(body)\n    }).then(function (res) {\n      if (res.status === 409) {\n        return res.json().then(function () { _handleConflict(); });\n      }\n      if (!res.ok) { _threadSaveFailed(id); return; }\n      return res.json().then(function (data) {\n        if (isPut) { _threadRevisions[id] = data.revision; } else { delete _threadRevisions[id]; }\n        el('status-save').textContent = '';\n        _persistQueue.shift();\n        _persistRunning = false;\n        _drainPersistQueue();\n      });\n    }).catch(function () { _threadSaveFailed(id); });\n  }\n\n  function _threadSaveFailed(id) {\n    el('status-save').textContent = 'not saved';\n    delete _savedThreads[id];\n    _persistQueue.shift();\n    _persistRunning = false;\n    _drainPersistQueue();\n  }\n```\n\nSelf-verify: `_doThreadMutation` fetches `'/api/v1/threads/' + id`, sends `revision: _threadRevisions[id] || 0`, and reads neither `_hydratedRevision` nor `_captureSnapshot`.",
-      "contracts": [],
-      "tests": []
+      "brief": "Edit only `src/api/status.py`. Delete `_script_model_rss_gb`, `_nemotron_rss_gb`, `_loadable_gb` and the `models_service` import. `get_status()` returns exactly `{\"ram_used_gb\": ..., \"ram_total_gb\": ..., \"web_configured\": websearch.is_configured()}` with the existing rounding. Keep `_ram_totals` unchanged. Self-verify: no `nemotron`, `loadable` or `rss` remains; ruff and mypy pass.",
+      "contracts": [
+        "schema:StatusResponse"
+      ],
+      "tests": [
+        "tests/test_loader_retired.py::test_status_has_no_script_model_fields",
+        "tests/test_status_api.py::test_status_existing_fields_survive"
+      ]
     },
     {
       "id": "T5",
-      "file": "src/api/chat.py",
-      "depends_on": [],
-      "brief": "No code change. The 2026-09-23 fix (sync `chat` handler) is in place. Preserve the file byte-for-byte and run its mapped tests.",
+      "file": "src/static/app.js",
+      "depends_on": [
+        "T4",
+        "T8"
+      ],
+      "brief": "In src/static/app.js when sending with a selected option whose dataset.identity is present, add that exact raw string as bodyObj.model_identity alongside bodyObj.model. For HTTP 409 model_changed show a visible error bubble \"Model unavailable. Reload it or select another model.\" and refresh via window.Catalog.refreshModels(), keeping the transcript and ending the send cleanly. Also refresh on SSE errors reporting Model unavailable. While the picker has empty value Send stays disabled and Enter preserves the draft, including after error cleanup. Keep existing unpinned send and Stop behavior. Check mentally the outgoing JSON, refresh and error path. Ensure the status bar uses the selected model's visible description for a pinned choice.",
       "contracts": [],
       "tests": [
-        "tests/test_live_fix_regressions.py::test_chat_precheck_does_not_stall_other_requests"
+        "tests/test_ui_vortex_identity.py::test_disappears_and_returns[chromium]",
+        "tests/test_ui_vortex_identity.py::test_same_name_new_variant_is_not_consent[chromium]",
+        "tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict[chromium]",
+        "tests/test_ui_vortex_identity.py::test_show_identity_and_require_choice[chromium]",
+        "tests/test_ui_vortex_identity.py::test_switch_threads_restores_pin[chromium]"
       ]
     },
     {
       "id": "T6",
       "file": "src/services/llm.py",
-      "depends_on": [],
-      "brief": "No code change. The 2026-09-23 fix (skip chunks with no `choices`) is in place. Preserve the file byte-for-byte and run its mapped tests.",
+      "depends_on": [
+        "T2"
+      ],
+      "brief": "In src/services/llm.py append optional keyword parameter model_identity: str | None = None to stream_reply. If supplied, set X-Vortex-Model-Identity in the outgoing HTTP request headers to this raw string. The JSON body stays unchanged. When this pinned request receives HTTP 409 or 404, emit the existing error tuple with the explicit message \"Model unavailable. Reload it or select another model.\" and end the generator. Keep existing handling for unpinned calls and other failures. Self-review existing HTTP transport call, payload, header placement and error handling.",
       "contracts": [],
       "tests": [
-        "tests/test_live_fix_regressions.py::test_stream_skips_a_chunk_without_choices"
+        "tests/test_live_fix_regressions.py::test_stream_skips_a_chunk_without_choices",
+        "tests/test_vortex_identity.py::test_stream_sends_identity_header"
       ]
     },
     {
       "id": "T7",
-      "file": "src/api/status.py",
-      "depends_on": [],
-      "brief": "No code change. The 2026-09-23 fix (RAM readout by listening port) is in place. Preserve the file byte-for-byte and run its mapped tests.",
+      "file": "src/static/catalog.js",
+      "depends_on": [
+        "T3"
+      ],
+      "brief": "In src/static/catalog.js keep both groups and exact model option values. Label identity-bearing router options with display_name (fallback id), quant, engine and runtime, set option.dataset.identity to the raw identity. Track {id,identity} per TC.activeThreadId in localStorage, separate from the legacy id map. Explicit selection updates both stores, clearing the identity pin on explicit local selection. Use the same restoration policy when populating, refreshing or switching: only restore a pinned pair when BOTH id and identity match a loaded option in an enabled group. Otherwise retain pin, leave an enabled picker on an empty-value placeholder saying \"Model unavailable \u2014 select a model\", never substitute another model or overwrite the thread choice. If the exact pair returns restore it. For a new unbound thread with identity-bearing models choose and persist a sole ready choice, or show Select model... if multiple options. Keep existing defaults for legacy lists. For a prior stored bare id that now has an identity require explicit confirmation. Expose window.Catalog.restoreSelection() to apply this policy to current options after thread changes. Ensure refreshModels returns its fetch promise. Keep pollStatus and disabled Send state in sync. Verify mentally selection after unload, variant change and reload. Never call restore recursively.",
+      "contracts": [
+        "ui:model-select"
+      ],
+      "tests": []
+    },
+    {
+      "id": "T8",
+      "file": "src/static/threads.js",
+      "depends_on": [
+        "T7"
+      ],
+      "brief": "In src/static/threads.js make thread creation and switching honor the per-thread identity selection in window.Catalog.restoreSelection(). After setting the new active thread id and the existing picker synchronization, invoke that method when available so its decision is final. A new thread with multiple identity-bearing choices starts with an empty selection, not a copied model choice. Restore each returning thread's own selection even if a replacement reused the same id. Preserve the existing behavior for legacy options, persistence and the draft. Verify mentally choosing different models in two threads and switching back when the first model changed.",
       "contracts": [],
-      "tests": [
-        "tests/test_live_fix_regressions.py::test_ram_readout_finds_external_server_by_listening_port"
-      ]
+      "tests": []
     }
   ]
 }
