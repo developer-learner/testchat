@@ -97,8 +97,7 @@ def router_models() -> list[dict]:
 
 
 def is_router_model(model_id: str) -> bool:
-    ids = _router_probe()
-    return ids is not None and model_id in ids
+    return any(row["id"] == model_id for row in router_models())
 
 
 def router_status() -> dict[str, bool]:

@@ -5,30 +5,30 @@
 // Kept out of app.js so app.js can stay focused on chat/streaming. Depends
 // on window.TC (from threads.js), calls window.App.pollStatus and
 // window.App.appendBubble lazily (defined in app.js, which loads AFTER).
-const TC = window.TC;
-
-const IDENTITY_STORE_KEY = 'testchat-thread-model-identity';
-
-function readIdentityStore() {
-  try { return JSON.parse(localStorage.getItem(IDENTITY_STORE_KEY)) || {}; }
-  catch (e) { return {}; }
-}
-
-function storeIdentityModel(threadId, model, identity) {
-  if (threadId == null) return;
-  try {
-    const map = readIdentityStore();
-    if (model && identity) { map[String(threadId)] = { id: model, identity }; } else { delete map[String(threadId)]; }
-    localStorage.setItem(IDENTITY_STORE_KEY, JSON.stringify(map));
-  } catch (e) { /* private mode / quota */ }
-}
-
-function storedIdentityModel(threadId) {
-  if (threadId == null) return null;
-  return readIdentityStore()[String(threadId)] || null;
-}
-
 window.Catalog = (function () {
+  const TC = window.TC;
+
+  const IDENTITY_STORE_KEY = 'testchat-thread-model-identity';
+
+  function readIdentityStore() {
+    try { return JSON.parse(localStorage.getItem(IDENTITY_STORE_KEY)) || {}; }
+    catch (e) { return {}; }
+  }
+
+  function storeIdentityModel(threadId, model, identity) {
+    if (threadId == null) return;
+    try {
+      const map = readIdentityStore();
+      if (model && identity) { map[String(threadId)] = { id: model, identity }; } else { delete map[String(threadId)]; }
+      localStorage.setItem(IDENTITY_STORE_KEY, JSON.stringify(map));
+    } catch (e) { /* private mode / quota */ }
+  }
+
+  function storedIdentityModel(threadId) {
+    if (threadId == null) return null;
+    return readIdentityStore()[String(threadId)] || null;
+  }
+
 
   // P2-8: per-thread model selection, persisted client-side. The server also
   // stores thread.model, but only once a send/create/rename/delete PUTs the
@@ -119,7 +119,7 @@ window.Catalog = (function () {
     for (let o = 0; o < opts.length; o++) {
       const grp = opts[o].parentElement;
       if (grp && grp.tagName === 'OPTGROUP' && grp.disabled) continue;
-      result.push(opts[o]);
+      if (opts[o].value && opts[o].dataset.loaded === "true") result.push(opts[o]);
     }
     return result;
   }
@@ -128,6 +128,7 @@ window.Catalog = (function () {
     const existing = modelSelect.querySelector('option[value=""]');
     if (existing) existing.remove();
     const ph = document.createElement('option');
+    ph.disabled = true;
     ph.value = '';
     ph.textContent = text;
     modelSelect.insertBefore(ph, modelSelect.firstChild);
@@ -140,24 +141,11 @@ window.Catalog = (function () {
     parts.push(name);
     if (m.quant) parts.push(m.quant);
     if (m.engine) parts.push(m.engine);
-    if (m.runtime) parts.push(m.runtime);
+    if (m.runtime && m.runtime !== m.engine) parts.push(m.runtime);
     return parts.join(' \u00B7 ');
   }
 
   function populateModelOptions(models, router) {
-    // Capture the old selection BEFORE clearing the select.
-    let previous = modelSelect.value;
-    if (!previous) {
-      const activeThread = TC.threads.find(function (t) { return t.id === TC.activeThreadId; });
-      const stored = storedThreadModel(TC.activeThreadId);
-      if (stored) {
-        previous = stored;
-        if (activeThread) activeThread.model = stored;
-      } else if (activeThread && activeThread.model) {
-        previous = activeThread.model;
-      }
-    }
-
     modelSelect.innerHTML = '';
 
     // Partition by source === 'router'.
@@ -223,7 +211,12 @@ window.Catalog = (function () {
     const legacyStored = storedThreadModel(TC.activeThreadId);
     const activeThread = TC.threads.find(function (t) { return t.id === TC.activeThreadId; });
     const threadModel = activeThread ? (activeThread.model || '') : '';
-    const desired = threadModel || legacyStored;
+    const desired = legacyStored || threadModel;
+
+    if (!activeThread && getEnabledOptions().some(o => o.dataset.identity)) {
+      setPlaceholder('Select model...');
+      return;
+    }
 
     // Case 1: We have a pinned {id, identity} pair.
     if (pinned && pinned.id && pinned.identity) {
@@ -266,7 +259,7 @@ window.Catalog = (function () {
     const withIdentity = enabled.filter(function (o) { return !!o.dataset.identity; });
 
     if (withIdentity.length > 0) {
-      if (withIdentity.length === 1) {
+      if (enabled.length === 1 && activeThread && !activeThread.messages.length) {
         // Sole identity-bearing ready choice — choose and persist.
         modelSelect.value = withIdentity[0].value;
         modelSelect.classList.toggle('select-empty', !modelSelect.value);

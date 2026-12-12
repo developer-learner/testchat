@@ -32,7 +32,6 @@ router = APIRouter()
 def chat(request: ChatRequest) -> StreamingResponse:
     endpoint_override = None
     pinned_identity: str | None = None
-    pinned_error: str | None = None
 
     if request.model_identity is not None:
         if not request.model or not request.model_identity:
@@ -57,10 +56,6 @@ def chat(request: ChatRequest) -> StreamingResponse:
     # blocking urllib reads in stream_reply/search_web can't stall the event
     # loop (status polls and thread saves kept freezing during think gaps).
     def event_generator():
-        if pinned_error is not None:
-            msg = json.dumps(pinned_error)
-            yield f'event: error\ndata: {{"message": {msg}}}\n\n'.encode()
-            return
         def _messageless_error() -> str:
             # Every message-less failure — router-routed or not, model still
             # ready or gone — shows the one generic retry line (AC-182). No

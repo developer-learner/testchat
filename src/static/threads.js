@@ -224,16 +224,9 @@ window.Threads = (function () {
   }
 
   function restoreThreadModelState(thread) {
-    var ms = el('model-select');
-    // P2-8: prefer the client-side per-thread store — it captures bare model
-    // switches the server round-trip never persisted (a switch with no send).
-    // This restore point runs on reload AFTER hydration sets activeThreadId, so
-    // it wins the race against the catalog populate; fall back to the
-    // server-hydrated thread.model when the store has nothing for this thread.
-    var stored = (window.Catalog && window.Catalog.storedThreadModel)
-      ? window.Catalog.storedThreadModel(thread.id) : '';
-    ms.value = stored || thread.model || '';
-    ms.classList.toggle('select-empty', !ms.value);
+    // History and the model list may arrive in either order. A bare id
+    // must never override the identity check when history arrives last.
+    window.Catalog.restoreSelection();
   }
 
   function addBubbleChrome(bubble, raw, ts, model, idx) {
@@ -602,18 +595,6 @@ function addSources(bubble, sources, notice) {
   function createThread() {
     TC.threadCounter++;
     var modelSelect = el('model-select');
-    // Don't inherit the dropdown's current value unconditionally — with an
-    // unloaded model showing it produced new chats born pinned to something
-    // Send would 422 on. Prefer whichever option is actually loaded; leave
-    // model empty (placeholder) when nothing is loaded.
-    var picked = '';
-    for (var i = 0; i < modelSelect.options.length; i++) {
-      var o = modelSelect.options[i];
-      if (o.value && o.dataset.loaded === 'true') { picked = o.value; break; }
-    }
-    if (!picked && modelSelect.value && modelSelect.options[modelSelect.selectedIndex] && modelSelect.options[modelSelect.selectedIndex].dataset.loaded === 'true') {
-      picked = modelSelect.value;
-    }
     var thread = {
       id: TC.threadCounter,
       title: 'New Chat',
@@ -627,11 +608,7 @@ function addSources(bubble, sources, notice) {
     container.innerHTML = '';
     container.classList.toggle('show-thinking', TC.showThinking);
     modelSelect.disabled = false;
-    // Push the chosen (or empty) value to the field so a lingering selection
-    // from the prior thread doesn't visually contradict the new thread.model.
-    modelSelect.value = '';
-    modelSelect.classList.toggle('select-empty', true);
-    if (window.Catalog && window.Catalog.restoreSelection) window.Catalog.restoreSelection(thread.id);
+    window.Catalog.restoreSelection();
     renderSidebar();
     el('message-input').focus();
     persistThreads();
@@ -650,7 +627,6 @@ function addSources(bubble, sources, notice) {
     if (thread) {
       renderThreadMessages(thread);
       restoreThreadModelState(thread);
-      if (window.Catalog && window.Catalog.restoreSelection) window.Catalog.restoreSelection(id);
       highlightSearchHits();
     }
     renderSidebar();

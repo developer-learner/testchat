@@ -18,7 +18,6 @@
       var modelSelect = document.getElementById('model-select');
       var newThreadBtn = document.getElementById('new-thread-btn');
       var activeModelSource = document.getElementById('active-model-source');
-      var modelDescriptionEl = document.getElementById('model-description');
 
       var replyText = '';
       var chunkCount = 0;
@@ -38,7 +37,7 @@
         if (!modelSelect.value) {
           statusModel.textContent = 'no model';
         } else {
-          statusModel.textContent = (currentLoaded ? '● ' : '○ ') + modelSelect.value;
+          statusModel.textContent = currentOpt && currentOpt.dataset.identity ? currentOpt.textContent : (currentLoaded ? '● ' : '○ ') + modelSelect.value;
         }
         statusModel.classList.toggle('ok', currentLoaded);
         // Send disabled unless a loaded model is selected. Guard: during
@@ -47,7 +46,6 @@
           sendBtn.disabled = !currentLoaded;
         }
         updateSourceIndicator();
-        updateModelDescription(currentOpt, currentLoaded);
         fetch('/api/v1/status')
           .then(function (r) { return r.json(); })
           .then(function (d) {
@@ -65,16 +63,6 @@
         var viaRouter = !!(group && group.tagName === 'OPTGROUP' &&
           !group.disabled && /Vortex/.test(group.label));
         activeModelSource.textContent = viaRouter ? 'via Vortex' : 'via local';
-      }
-
-      function updateModelDescription(opt, loaded) {
-        if (!modelDescriptionEl) return;
-        if (loaded && opt) {
-          var desc = opt.dataset.description || opt.text || '';
-          modelDescriptionEl.textContent = desc;
-        } else {
-          modelDescriptionEl.textContent = '';
-        }
       }
 
       setInterval(pollStatus, 5000);
@@ -260,8 +248,9 @@
             streamEnded = true;
             userStored = true;
             currentThread.messages.push({ role: 'user', content: message, ts: Date.now() / 1000 });
-            appendBubble('Model unavailable. Reload it or select another model.', 'error');
-            replyBubble.parentNode.removeChild(replyBubble);
+            replyBubble.className = 'chat-bubble error';
+            replyBubble.setAttribute('data-testid', 'msg-error');
+            replyBubble.textContent = 'Model unavailable. Reload it or select another model.';
             Threads.persistThreads();
             if (window.Catalog && window.Catalog.refreshModels) window.Catalog.refreshModels();
             return;
@@ -450,7 +439,7 @@
           sendBtn.type = 'submit';
           sendBtn.textContent = 'Send';
           sendBtn.classList.remove('stop');
-          sendBtn.disabled = false;
+          pollStatus();
           if (tpsTimer) { clearInterval(tpsTimer); tpsTimer = null; }
           var dur = (Date.now() - streamStartMs) / 1000;
           if (chunkCount && dur > 0.5) {
