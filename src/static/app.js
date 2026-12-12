@@ -18,6 +18,7 @@
       var modelSelect = document.getElementById('model-select');
       var newThreadBtn = document.getElementById('new-thread-btn');
       var activeModelSource = document.getElementById('active-model-source');
+      var modelDescriptionEl = document.getElementById('model-description');
 
       var replyText = '';
       var chunkCount = 0;
@@ -46,6 +47,7 @@
           sendBtn.disabled = !currentLoaded;
         }
         updateSourceIndicator();
+        updateModelDescription(currentOpt, currentLoaded);
         fetch('/api/v1/status')
           .then(function (r) { return r.json(); })
           .then(function (d) {
@@ -63,6 +65,16 @@
         var viaRouter = !!(group && group.tagName === 'OPTGROUP' &&
           !group.disabled && /Vortex/.test(group.label));
         activeModelSource.textContent = viaRouter ? 'via Vortex' : 'via local';
+      }
+
+      function updateModelDescription(opt, loaded) {
+        if (!modelDescriptionEl) return;
+        if (loaded && opt) {
+          var desc = opt.dataset.description || opt.text || '';
+          modelDescriptionEl.textContent = desc;
+        } else {
+          modelDescriptionEl.textContent = '';
+        }
       }
 
       setInterval(pollStatus, 5000);
@@ -227,6 +239,10 @@
         if (modelSelect.value) {
           bodyObj.model = modelSelect.value;
         }
+        var selectedOpt = modelSelect.options[modelSelect.selectedIndex];
+        if (selectedOpt && selectedOpt.dataset.identity) {
+          bodyObj.model_identity = selectedOpt.dataset.identity;
+        }
         if (webArmed) bodyObj.web = true;
         webArmed = false;
         webToggle.classList.remove('active');
@@ -240,6 +256,16 @@
           signal: TC.currentController.signal
         })
         .then(function (response) {
+          if (response.status === 409) {
+            streamEnded = true;
+            userStored = true;
+            currentThread.messages.push({ role: 'user', content: message, ts: Date.now() / 1000 });
+            replyBubble.className = 'chat-bubble error';
+            replyBubble.textContent = 'Model unavailable. Reload it or select another model.';
+            Threads.persistThreads();
+            if (window.Catalog && window.Catalog.refreshModels) window.Catalog.refreshModels();
+            return;
+          }
           if (!response.ok) {
             throw new Error('Request failed with status ' + response.status);
           }
@@ -315,7 +341,11 @@
               // the partial reply (the backend pins error-after-tokens for a
               // dropped stream); only a token-less failure becomes a bare
               // error bubble.
+              var isModelUnavailable = errMsg.indexOf('Model unavailable') !== -1;
               var errPartial = MD.stripThink(replyText).replace(/^\s+|\s+$/g, '');
+              if (isModelUnavailable) {
+                if (window.Catalog && window.Catalog.refreshModels) window.Catalog.refreshModels();
+              }
               if (errPartial) {
                 var errNow = Date.now() / 1000;
                 var errAssistant = { role: 'assistant', content: errPartial, ts: errNow, model: streamModel || '' };
