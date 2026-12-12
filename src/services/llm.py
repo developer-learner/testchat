@@ -116,51 +116,5 @@ def stream_reply(
     except (urllib.error.URLError, ValueError, OSError):
         yield ("error",)
 
-            buf = b""
-            while True:
-                chunk = response.fp.read1(4096)
-                if not chunk:
-                    break
-                buf += chunk
-                while b"\n" in buf:
-                    raw_line, buf = buf.split(b"\n", 1)
-                    line = raw_line.decode("utf-8", errors="replace").strip()
-                    if not line.startswith("data: "):
-                        continue
-
-                    data = line[6:]
-
-                    if data.strip() == "[DONE]":
-                        if tokens_yielded:
-                            yield ("done",)
-                        else:
-                            yield ("error",)
-                        return
-
-                    try:
-                        parsed = json.loads(data)
-                        # A chunk with no choices (e.g. a trailing usage
-                        # chunk) carries no text — skip it, don't fail.
-                        choices = parsed.get("choices") or []
-                        if not choices:
-                            continue
-                        delta = choices[0].get("delta") or {}
-                        reasoning = delta.get("reasoning_content")
-                        content = delta.get("content")
-                        if reasoning:
-                            yield ("think", reasoning)
-                            tokens_yielded = True
-                        if content:
-                            yield ("token", content)
-                            tokens_yielded = True
-                    except (json.JSONDecodeError, KeyError, IndexError):
-                        yield ("error",)
-                        return
-
-        yield ("error",)
-
-    except (urllib.error.URLError, ValueError, OSError):
-        yield ("error",)
-
 
 __all__ = ["stream_reply", "FALLBACK_REPLY"]
