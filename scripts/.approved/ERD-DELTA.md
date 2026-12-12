@@ -1,4 +1,4 @@
-# ERD-DELTA v131 — Vortex client identity
+# ERD-DELTA v132 — Vortex client identity
 
 ## Changed acceptance criteria
 
