@@ -1,4 +1,4 @@
-# ERD-DELTA v130 — Vortex client identity
+# ERD-DELTA v131 — Vortex client identity
 
 ## Changed acceptance criteria
 
@@ -30,6 +30,12 @@ None. AC-178 and AC-182 govern unpinned calls. The extension is opt-in.
 
 ## Test-to-file mapping
 
+* `tests/test_chat_model_routing.py::test_chat_invalid_model_type_is_422` -> `src/api/chat.py`
+* `tests/test_chat_model_routing.py::test_chat_routes_to_lmstudio_and_passes_model` -> `src/api/chat.py`
+* `tests/test_live_fix_regressions.py::test_stream_skips_a_chunk_without_choices` -> `src/services/llm.py`
+* `tests/test_models_api.py::test_list_models_degrades_when_lmstudio_unreachable` -> `src/api/models.py`
+* `tests/test_models_service.py::test_list_models_returns_empty_on_exception` -> `src/services/models.py`
+
 * `tests/test_vortex_identity.py::test_discover_descriptor` -> `src/services/models.py`
 * `tests/test_vortex_identity.py::test_public_model_response` -> `src/api/models.py`
 * `tests/test_vortex_identity.py::test_stream_sends_identity_header` -> `src/services/llm.py`
@@ -55,30 +61,30 @@ Task order: T1 (src/services/models.py) -> T2 (src/api/models.py) -> T3 (src/ser
 
 ## Coder briefs (verbatim)
 
-### T1 — src/services/models.py (client identity)
+### T1 — src/services/models.py (replaces)
 
 Update router_models in src/services/models.py. Keep id-based deduplication and order. For each Vortex row include identity, display_name, quant, engine and runtime when present alongside id and source router. Retain the exact two-key shape for old rows. Keep all LM Studio and reachability behavior. Verify mentally one row with metadata followed by an old id-only row.
 
-### T2 — src/api/models.py (client identity)
+### T2 — src/api/models.py (replaces)
 
 In src/api/models.py extend ModelInfo with nullable string fields identity, display_name, quant, engine, runtime each defaulting to None. Pass discovery metadata through GET /api/v1/models for router entries, preserving id, source and the existing router status. Keep legacy responses compatible. Check mentally that each of the five supplied fields survives serialization.
 
-### T3 — src/services/llm.py (client identity)
+### T3 — src/services/llm.py (replaces)
 
 In src/services/llm.py append optional keyword parameter model_identity: str | None = None to stream_reply. If supplied, set X-Vortex-Model-Identity in the outgoing HTTP request headers to this raw string. The JSON body stays unchanged. When this pinned request receives HTTP 409 or 404, emit the existing error tuple with the explicit message "Model unavailable. Reload it or select another model." and end the generator. Keep existing handling for unpinned calls and other failures. Self-review existing HTTP transport call, payload, header placement and error handling.
 
-### T4 — src/api/chat.py (client identity)
+### T4 — src/api/chat.py (replaces)
 
 In src/api/chat.py add optional model_identity (StrictStr or None, default None) to ChatRequest. For any non-None identity (even empty), require a nonempty identity and a current router_models() row from models_mod matching both the requested model id and identical identity string, else raise HTTPException 409 detail model_changed before starting a stream, searching or calling an engine. Always use the router chat endpoint for matches. Pass the exact raw string as model_identity keyword to stream_reply only for a pinned request. Preserve existing call signature when absent for legacy clients. Forward the explicit error tuple message for a pinned model change as a single SSE error. Preserve streaming and existing nonblocking preflight execution. Verify imports are sorted and there is no fallback from a pinned request.
 
-### T5 — src/static/catalog.js (client identity)
+### T5 — src/static/catalog.js (replaces)
 
 In src/static/catalog.js keep both groups and exact model option values. Label identity-bearing router options with display_name (fallback id), quant, engine and runtime, set option.dataset.identity to the raw identity. Track {id,identity} per TC.activeThreadId in localStorage, separate from the legacy id map. Explicit selection updates both stores, clearing the identity pin on explicit local selection. Use the same restoration policy when populating, refreshing or switching: only restore a pinned pair when BOTH id and identity match a loaded option in an enabled group. Otherwise retain pin, leave an enabled picker on an empty-value placeholder saying "Model unavailable — select a model", never substitute another model or overwrite the thread choice. If the exact pair returns restore it. For a new unbound thread with identity-bearing models choose and persist a sole ready choice, or show Select model... if multiple options. Keep existing defaults for legacy lists. For a prior stored bare id that now has an identity require explicit confirmation. Expose window.Catalog.restoreSelection() to apply this policy to current options after thread changes. Ensure refreshModels returns its fetch promise. Keep pollStatus and disabled Send state in sync. Verify mentally selection after unload, variant change and reload. Never call restore recursively.
 
-### T6 — src/static/threads.js (client identity)
+### T6 — src/static/threads.js (replaces)
 
 In src/static/threads.js make thread creation and switching honor the per-thread identity selection in window.Catalog.restoreSelection(). After setting the new active thread id and the existing picker synchronization, invoke that method when available so its decision is final. A new thread with multiple identity-bearing choices starts with an empty selection, not a copied model choice. Restore each returning thread's own selection even if a replacement reused the same id. Preserve the existing behavior for legacy options, persistence and the draft. Verify mentally choosing different models in two threads and switching back when the first model changed.
 
-### T7 — src/static/app.js (client identity)
+### T7 — src/static/app.js (replaces)
 
 In src/static/app.js when sending with a selected option whose dataset.identity is present, add that exact raw string as bodyObj.model_identity alongside bodyObj.model. For HTTP 409 model_changed show a visible error bubble "Model unavailable. Reload it or select another model." and refresh via window.Catalog.refreshModels(), keeping the transcript and ending the send cleanly. Also refresh on SSE errors reporting Model unavailable. While the picker has empty value Send stays disabled and Enter preserves the draft, including after error cleanup. Keep existing unpinned send and Stop behavior. Check mentally the outgoing JSON, refresh and error path. Ensure the status bar uses the selected model's visible description for a pinned choice.
