@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "erd_version": 131,
+  "erd_version": 133,
   "tasks": [
     {
       "id": "T1",
@@ -100,11 +100,7 @@
       "brief": "In src/static/app.js when sending with a selected option whose dataset.identity is present, add that exact raw string as bodyObj.model_identity alongside bodyObj.model. For HTTP 409 model_changed show a visible error bubble \"Model unavailable. Reload it or select another model.\" and refresh via window.Catalog.refreshModels(), keeping the transcript and ending the send cleanly. Also refresh on SSE errors reporting Model unavailable. While the picker has empty value Send stays disabled and Enter preserves the draft, including after error cleanup. Keep existing unpinned send and Stop behavior. Check mentally the outgoing JSON, refresh and error path. Ensure the status bar uses the selected model's visible description for a pinned choice.",
       "contracts": [],
       "tests": [
-        "tests/test_ui_vortex_identity.py::test_disappears_and_returns[chromium]",
-        "tests/test_ui_vortex_identity.py::test_same_name_new_variant_is_not_consent[chromium]",
-        "tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict[chromium]",
-        "tests/test_ui_vortex_identity.py::test_show_identity_and_require_choice[chromium]",
-        "tests/test_ui_vortex_identity.py::test_switch_threads_restores_pin[chromium]"
+        "tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict[chromium]"
       ]
     },
     {
@@ -130,7 +126,11 @@
       "contracts": [
         "ui:model-select"
       ],
-      "tests": []
+      "tests": [
+        "tests/test_ui_vortex_identity.py::test_disappears_and_returns[chromium]",
+        "tests/test_ui_vortex_identity.py::test_same_name_new_variant_is_not_consent[chromium]",
+        "tests/test_ui_vortex_identity.py::test_show_identity_and_require_choice[chromium]"
+      ]
     },
     {
       "id": "T8",
@@ -140,7 +140,9 @@
       ],
       "brief": "In src/static/threads.js make thread creation and switching honor the per-thread identity selection in window.Catalog.restoreSelection(). After setting the new active thread id and the existing picker synchronization, invoke that method when available so its decision is final. A new thread with multiple identity-bearing choices starts with an empty selection, not a copied model choice. Restore each returning thread's own selection even if a replacement reused the same id. Preserve the existing behavior for legacy options, persistence and the draft. Verify mentally choosing different models in two threads and switching back when the first model changed.",
       "contracts": [],
-      "tests": []
+      "tests": [
+        "tests/test_ui_vortex_identity.py::test_switch_threads_restores_pin[chromium]"
+      ]
     }
   ]
 }
