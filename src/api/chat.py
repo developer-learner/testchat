@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, StrictStr, field_validator
 
 import src.services.attachments as attachments_mod
+import src.services.imaging as imaging_mod
 import src.services.llm as llm_mod
 import src.services.models as models_mod
 from src.services import websearch
@@ -48,6 +49,12 @@ class DocumentRef(BaseModel):
         return v
 
 
+class ImageRef(BaseModel):
+    name: StrictStr
+    media_type: StrictStr
+    data: StrictStr
+
+
 class ChatRequest(BaseModel):
     message: str = Field(..., max_length=32_000)
     model: StrictStr | None = None
@@ -55,6 +62,7 @@ class ChatRequest(BaseModel):
     web: bool = False
     model_identity: StrictStr | None = None
     documents: list[DocumentRef] = Field(default_factory=list)
+    images: list[ImageRef] = Field(default_factory=list, max_length=100)
 
     @field_validator("documents")
     @classmethod
@@ -120,6 +128,15 @@ def chat(request: ChatRequest) -> StreamingResponse:
         history_dicts = [
             {"role": e.role, "content": e.content} for e in request.history
         ]
+        image_parts: list[tuple[str, str]] = []
+        if request.images:
+            try:
+                refs = [ref.model_dump() for ref in request.images]
+                image_parts = imaging_mod.prepare_images(request.model, refs)
+            except ValueError as exc:
+                problem = json.dumps(str(exc))
+                yield f'event: error\ndata: {{"message": {problem}}}\n\n'.encode()
+                return
         prompt_message = request.message
         if request.documents:
             doc_refs = [{"name": d.name, "text": d.text} for d in request.documents]
@@ -146,6 +163,8 @@ def chat(request: ChatRequest) -> StreamingResponse:
             kwargs: dict = {"model": request.model}
             if pinned_identity is not None:
                 kwargs["model_identity"] = pinned_identity
+            if image_parts:
+                kwargs["images"] = image_parts
             for item in llm_mod.stream_reply(
                 prompt_message, history_dicts, endpoint_override, **kwargs
             ):
