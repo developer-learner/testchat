@@ -1,4 +1,4 @@
-# ERD-DELTA v140 — Conversation attachments: integration and polish fixes
+# ERD-DELTA v141 — Conversation attachments: integration and polish fixes (v140 restated; acceptance signals for the two carried files)
 
 Corrective milestone after independent review of v139. Documents were dropped from the prompt when web search succeeded; the extraction concurrency limit was per request; live and saved labels differed, ran together, and a stale attachment error survived a send. Adds the D-247 host check `browser`.
 
@@ -32,10 +32,12 @@ Acceptance-only carry (no_edit_files, unchanged, still gated by their tests and 
 
 ## Task DAG
 
-Task order: T1 (src/api/chat.py) -> T2 (src/static/app.js) -> T3 (src/static/attachments.js)
+Task order: T1 (src/api/chat.py) -> T2 (src/static/app.js) -> T3 (src/static/attachments.js) -> T4 (src/api/threads.py) -> T5 (src/services/attachments.py)
 
 `src/static/app.js` depends on `src/api/chat.py`
 `src/static/attachments.js` depends on `src/static/app.js`
+`src/api/threads.py` depends on `src/static/attachments.js`
+`src/services/attachments.py` depends on `src/api/threads.py`
 
 ## Host checks
 
@@ -123,3 +125,11 @@ with
 with
     records = [];
     error('');
+
+### T4 — src/api/threads.py (edit)
+
+No change. This file is carried as acceptance-only (no_edit_files); its existing tests and its smoke check gate it. If asked, reply with exactly the single line === NO CHANGES ===.
+
+### T5 — src/services/attachments.py (edit)
+
+No change. This file is carried as acceptance-only (no_edit_files); its existing tests and its smoke check gate it. If asked, reply with exactly the single line === NO CHANGES ===.

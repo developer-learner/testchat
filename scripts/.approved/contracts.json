@@ -11,32 +11,7 @@
     "src/static/app.js",
     "src/static/attachments.js"
   ],
-  "erd_version": 140,
-  "test_mapping": {
-    "tests/test_live_fix_regressions.py::test_chat_precheck_does_not_stall_other_requests": "src/api/chat.py",
-    "tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict": "src/static/app.js",
-    "tests/test_attachment_files.py::test_plain_documents": "src/services/attachments.py",
-    "tests/test_attachment_files.py::test_pdf_text": "src/services/attachments.py",
-    "tests/test_attachment_files.py::test_docx_body_and_cells": "src/services/attachments.py",
-    "tests/test_attachment_files.py::test_unreadable_files": "src/services/attachments.py",
-    "tests/test_attachment_files.py::test_upload_bytes": "src/api/chat.py",
-    "tests/test_attachment_files.py::test_rejected_upload": "src/api/chat.py",
-    "tests/test_attachment_turns.py::test_store_original_and_text": "src/api/threads.py",
-    "tests/test_attachment_turns.py::test_bad_record_preserves_history": "src/api/threads.py",
-    "tests/test_attachment_turns.py::test_document_in_user_turn_only": "src/api/chat.py",
-    "tests/test_attachment_turns.py::test_budget_rejects_before_inference": "src/api/chat.py",
-    "tests/test_ui_attachments.py::test_collect_in_order": "src/static/attachments.js",
-    "tests/test_ui_attachments.py::test_restore_after_reload": "src/static/app.js",
-    "tests/test_ui_attachments.py::test_isolate_conversations": "src/static/app.js",
-    "tests/test_attachment_integration.py::test_documents_survive_web_search": "src/api/chat.py",
-    "tests/test_attachment_integration.py::test_extraction_runs_at_most_four_at_once": "src/api/chat.py",
-    "tests/test_ui_attachment_polish.py::test_label_same_before_and_after_reload": "src/static/app.js",
-    "tests/test_ui_attachment_polish.py::test_labels_are_visually_separate": "src/static/attachments.js",
-    "tests/test_ui_attachment_polish.py::test_send_clears_attachment_error": "src/static/attachments.js"
-  },
-  "host_checks": [
-    "browser"
-  ],
+  "erd_version": 141,
   "entry_points": [
     "src.main:app",
     "src.services.llm",
@@ -75,6 +50,12 @@
     "src.services.attachments:extract_file",
     "src.services.attachments:Attachment"
   ],
+  "smoke_checks": {
+    "src/api/chat.py": "! grep -q 'get_script_model' src/api/chat.py",
+    "src/static/app.js": "! grep -q 'loadable_gb' src/static/app.js",
+    "src/api/threads.py": "grep -q 'def validate_attachments' src/api/threads.py",
+    "src/services/attachments.py": "grep -q 'def extract_file' src/services/attachments.py"
+  },
   "no_edit_files": [
     "src/api/threads.py",
     "src/services/attachments.py"
@@ -110,9 +91,27 @@
       "notes": "HTTP 409"
     }
   ],
-  "smoke_checks": {
-    "src/api/chat.py": "! grep -q 'get_script_model' src/api/chat.py",
-    "src/static/app.js": "! grep -q 'loadable_gb' src/static/app.js"
+  "test_mapping": {
+    "tests/test_live_fix_regressions.py::test_chat_precheck_does_not_stall_other_requests": "src/api/chat.py",
+    "tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict": "src/static/app.js",
+    "tests/test_attachment_files.py::test_plain_documents": "src/services/attachments.py",
+    "tests/test_attachment_files.py::test_pdf_text": "src/services/attachments.py",
+    "tests/test_attachment_files.py::test_docx_body_and_cells": "src/services/attachments.py",
+    "tests/test_attachment_files.py::test_unreadable_files": "src/services/attachments.py",
+    "tests/test_attachment_files.py::test_upload_bytes": "src/api/chat.py",
+    "tests/test_attachment_files.py::test_rejected_upload": "src/api/chat.py",
+    "tests/test_attachment_turns.py::test_store_original_and_text": "src/api/threads.py",
+    "tests/test_attachment_turns.py::test_bad_record_preserves_history": "src/api/threads.py",
+    "tests/test_attachment_turns.py::test_document_in_user_turn_only": "src/api/chat.py",
+    "tests/test_attachment_turns.py::test_budget_rejects_before_inference": "src/api/chat.py",
+    "tests/test_ui_attachments.py::test_collect_in_order": "src/static/attachments.js",
+    "tests/test_ui_attachments.py::test_restore_after_reload": "src/static/app.js",
+    "tests/test_ui_attachments.py::test_isolate_conversations": "src/static/app.js",
+    "tests/test_attachment_integration.py::test_documents_survive_web_search": "src/api/chat.py",
+    "tests/test_attachment_integration.py::test_extraction_runs_at_most_four_at_once": "src/api/chat.py",
+    "tests/test_ui_attachment_polish.py::test_label_same_before_and_after_reload": "src/static/app.js",
+    "tests/test_ui_attachment_polish.py::test_labels_are_visually_separate": "src/static/attachments.js",
+    "tests/test_ui_attachment_polish.py::test_send_clears_attachment_error": "src/static/attachments.js"
   },
   "modules": {
     "src/services/attachments.py": {
@@ -227,6 +226,9 @@
       }
     }
   },
+  "host_checks": [
+    "browser"
+  ],
   "routes": [
     {
       "id": "route:GET /",

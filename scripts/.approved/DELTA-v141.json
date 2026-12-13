@@ -1,0 +1,20 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/api/chat.py",
+    "src/static/app.js",
+    "src/static/attachments.js"
+  ],
+  "inventory_files": [
+    "src/api/chat.py",
+    "src/static/app.js",
+    "src/static/attachments.js",
+    "src/api/threads.py",
+    "src/services/attachments.py"
+  ]
+}
