@@ -1,4 +1,4 @@
-# ERD-DELTA v138 — Conversation attachments (readable upload errors, remove-button test id; T1/T2/T5 confirmations)
+# ERD-DELTA v139 — Conversation attachments (keep attachment bytes for saving; follow-ups reuse saved documents; T1–T3/T5/T6 confirmations)
 
 ## Changed acceptance criteria
 
@@ -69,37 +69,42 @@ Task order: T1 (src/services/attachments.py) -> T2 (src/api/threads.py) -> T3 (s
 
 ### T1 — src/services/attachments.py (replaces)
 
-The repair this task needs is already present in src/services/attachments.py: the def line of _extract_text_bytes reads raw: bytes, extract_file calls _extract_text_bytes(raw, ext), and there is no typing import. Verify those three facts in the file content you are given. If all three hold, reply with exactly the single line === NO CHANGES === and nothing else. Only if one does not hold, emit the one single-line SEARCH/REPLACE block that makes it hold.
+This task is already complete in src/services/attachments.py: the def line of _extract_text_bytes reads raw: bytes, extract_file calls _extract_text_bytes(raw, ext), and there is no typing import. Verify these facts in the file content you are given. If they hold, reply with exactly the single line === NO CHANGES === and nothing else.
 
 ### T2 — src/api/threads.py (edit)
 
-The edits this task needs are already present in src/api/threads.py: it imports Attachment from src.services.attachments, defines a module-level validate_attachments(role, attachments), and class HistoryEntry has an attachments field plus a model_validator named _check_attachments that calls validate_attachments. Verify those facts in the file content you are given. If they hold, reply with exactly the single line === NO CHANGES === and nothing else.
+This task is already complete in src/api/threads.py: it imports Attachment from src.services.attachments, defines a module-level validate_attachments(role, attachments), and class HistoryEntry has an attachments field plus a model_validator named _check_attachments that calls validate_attachments. Verify these facts in the file content you are given. If they hold, reply with exactly the single line === NO CHANGES === and nothing else.
 
 ### T3 — src/api/chat.py (edit)
 
-The extract_attachment route currently turns every extraction failure into the generic detail "failed to extract attachment", which hides the readable reason (for example the message starting "Unsupported") that extract_file raises as ValueError. Make exactly one edit, as one SEARCH/REPLACE block whose SEARCH text is the single line quoted. Change nothing else.
-
-Replace the line (eight leading spaces)
-        result = await _bounded_extract()
-with these three lines
-        result = await _bounded_extract()
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-
-The new except ValueError clause sits at four-space indentation, directly before the existing except Exception clause, which stays as the fallback. If the file already contains except ValueError as exc: followed by that raise inside extract_attachment, reply with exactly === NO CHANGES === instead.
+This task is already complete in src/api/chat.py: the extract_attachment route has an except ValueError as exc: clause that raises HTTPException(status_code=422, detail=str(exc)) from exc, before its except Exception fallback. Verify these facts in the file content you are given. If they hold, reply with exactly the single line === NO CHANGES === and nothing else.
 
 ### T4 — src/static/attachments.js (replaces)
 
-The preview chip's remove button lacks its test id. Make exactly one edit, as one SEARCH/REPLACE block whose SEARCH text is the single line quoted. Change nothing else.
+The upload handler keeps only name, size and text from the server's response and drops data (the original bytes as base64). Saved user messages then fail server validation with 422 because every saved attachment requires data. Make exactly one edit, as one SEARCH/REPLACE block whose SEARCH text is the single line quoted. Change nothing else.
 
-Replace the line (eight leading spaces)
-        removeBtn.className = 'attachment-remove';
-with these two lines
-        removeBtn.className = 'attachment-remove';
-        removeBtn.setAttribute('data-testid', 'attachment-remove');
+Replace the line (four leading spaces)
+    return { name: data.name, size: data.size, text: data.text };
+with
+    return { name: data.name, size: data.size, text: data.text, data: data.data };
 
-If the file already contains removeBtn.setAttribute('data-testid', 'attachment-remove');, reply with exactly === NO CHANGES === instead.
+If that return already includes data: data.data, reply with exactly === NO CHANGES === instead. Leave the remove button's data-testid attachment-remove line as it is.
 
 ### T5 — src/static/index.html (edit)
 
-src/static/index.html already satisfies this task: it has the type=button attach-btn with aria-label Attach files, the hidden multiple attachment-input with the allowed extensions, #attachment-list with aria-live=polite, the attachment-error alert, and loads /static/attachments.js as a module. The earlier failures of this task's tests came from src/api/chat.py and src/static/attachments.js, which tasks T3 and T4 now fix. Verify those elements in the file content you are given. If they are present, reply with exactly the single line === NO CHANGES === and nothing else.
+This task is already complete in src/static/index.html: it has the type=button attach-btn with aria-label Attach files, the hidden multiple attachment-input with the allowed extensions, #attachment-list with aria-live=polite, the attachment-error alert, and loads /static/attachments.js as a module. Verify these facts in the file content you are given. If they hold, reply with exactly the single line === NO CHANGES === and nothing else.
+
+### T6 — src/static/threads.js (edit)
+
+This task is already complete in src/static/threads.js: renderThreadMessages appends window.Attachments.label(file) spans for each attachment on user messages, and thread switch, creation and active deletion call window.Attachments.reset(). Verify these facts in the file content you are given. If they hold, reply with exactly the single line === NO CHANGES === and nothing else.
+
+### T7 — src/static/app.js (edit)
+
+collectAttachmentDocs passes documentsFor an array of attachment arrays instead of the thread's messages, so documentsFor sees no user messages and every follow-up question loses the earlier documents. documentsFor(messages, pending) already filters user messages with attachments itself. Make exactly one edit, as one SEARCH/REPLACE block whose SEARCH text is the single line quoted. Change nothing else; the now-unused local variable past may stay.
+
+Replace the line (eight leading spaces)
+        return window.Attachments.documentsFor(past, pending || []);
+with
+        return window.Attachments.documentsFor(thread.messages, pending || []);
+
+If the file already passes thread.messages there, reply with exactly === NO CHANGES === instead.
