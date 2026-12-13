@@ -1,119 +1,71 @@
 {
   "version": 1,
-  "erd_version": 139,
+  "erd_version": 141,
   "tasks": [
     {
       "id": "T1",
-      "file": "src/services/attachments.py",
-      "depends_on": [],
-      "brief": "This task is already complete in src/services/attachments.py: the def line of _extract_text_bytes reads raw: bytes, extract_file calls _extract_text_bytes(raw, ext), and there is no typing import. Verify these facts in the file content you are given. If they hold, reply with exactly the single line === NO CHANGES === and nothing else.",
-      "contracts": [
-        "schema:Attachment",
-        "src.services.attachments",
-        "src.services.attachments:Attachment",
-        "src.services.attachments:extract_file"
-      ],
-      "tests": [
-        "tests/test_attachment_files.py::test_docx_body_and_cells",
-        "tests/test_attachment_files.py::test_pdf_text",
-        "tests/test_attachment_files.py::test_plain_documents",
-        "tests/test_attachment_files.py::test_unreadable_files"
-      ]
-    },
-    {
-      "id": "T2",
-      "file": "src/api/threads.py",
-      "depends_on": [
-        "T1"
-      ],
-      "brief": "This task is already complete in src/api/threads.py: it imports Attachment from src.services.attachments, defines a module-level validate_attachments(role, attachments), and class HistoryEntry has an attachments field plus a model_validator named _check_attachments that calls validate_attachments. Verify these facts in the file content you are given. If they hold, reply with exactly the single line === NO CHANGES === and nothing else.",
-      "contracts": [
-        "schema:ThreadSnapshot"
-      ],
-      "tests": [
-        "tests/test_attachment_turns.py::test_bad_record_preserves_history",
-        "tests/test_attachment_turns.py::test_store_original_and_text"
-      ]
-    },
-    {
-      "id": "T3",
       "file": "src/api/chat.py",
-      "depends_on": [
-        "T2"
-      ],
-      "brief": "This task is already complete in src/api/chat.py: the extract_attachment route has an except ValueError as exc: clause that raises HTTPException(status_code=422, detail=str(exc)) from exc, before its except Exception fallback. Verify these facts in the file content you are given. If they hold, reply with exactly the single line === NO CHANGES === and nothing else.",
-      "contracts": [
-        "route:POST /api/v1/attachments",
-        "schema:ChatRequest"
-      ],
+      "depends_on": [],
+      "brief": "Make exactly these four edits to src/api/chat.py, each as its own SEARCH/REPLACE block using the SEARCH text quoted exactly. The blocks must not overlap. Change nothing else.\n\n1. Replace the single line (sixteen leading spaces)\n                prompt_message = websearch.build_prompt(request.message, sources)\nwith\n                prompt_message = websearch.build_prompt(prompt_message, sources)\nThis keeps the documents block, which was built earlier from request.message, inside the web prompt. The search query stays request.message.\n\n2. Replace these ten lines (blank line included; eight leading spaces on the first line)\n        concurrency = int(os.environ.get(\"ATTACHMENT_CONCURRENCY\", \"4\"))\n        semaphore = asyncio.Semaphore(concurrency)\n\n        async def _bounded_extract() -> dict[str, Any]:\n            async with semaphore:\n                return await asyncio.to_thread(\n                    attachments_mod.extract_file, name, raw_bytes\n                )\n\n        result = await _bounded_extract()\nwith the single line\n        result = await asyncio.to_thread(_limited_extract, name, raw_bytes)\n\n3. Replace the single line\nrouter = APIRouter()\nwith\nrouter = APIRouter()\n\n# One limit shared by every upload request (AC-242).\n_EXTRACT_LIMIT = threading.BoundedSemaphore(\n    int(os.environ.get(\"ATTACHMENT_CONCURRENCY\", \"4\"))\n)\n\n\ndef _limited_extract(name: str, raw: bytes) -> dict[str, str | int]:\n    with _EXTRACT_LIMIT:\n        return attachments_mod.extract_file(name, raw)\n\n4. Replace the single line\nimport re\nwith\nimport re\nimport threading",
+      "contracts": [],
       "tests": [
         "tests/test_attachment_files.py::test_rejected_upload",
         "tests/test_attachment_files.py::test_upload_bytes",
+        "tests/test_attachment_integration.py::test_documents_survive_web_search",
+        "tests/test_attachment_integration.py::test_extraction_runs_at_most_four_at_once",
         "tests/test_attachment_turns.py::test_budget_rejects_before_inference",
         "tests/test_attachment_turns.py::test_document_in_user_turn_only",
         "tests/test_live_fix_regressions.py::test_chat_precheck_does_not_stall_other_requests"
       ]
     },
     {
-      "id": "T4",
-      "file": "src/static/attachments.js",
-      "depends_on": [
-        "T3"
-      ],
-      "brief": "The upload handler keeps only name, size and text from the server's response and drops data (the original bytes as base64). Saved user messages then fail server validation with 422 because every saved attachment requires data. Make exactly one edit, as one SEARCH/REPLACE block whose SEARCH text is the single line quoted. Change nothing else.\n\nReplace the line (four leading spaces)\n    return { name: data.name, size: data.size, text: data.text };\nwith\n    return { name: data.name, size: data.size, text: data.text, data: data.data };\n\nIf that return already includes data: data.data, reply with exactly === NO CHANGES === instead. Leave the remove button's data-testid attachment-remove line as it is.",
-      "contracts": [
-        "ui:attachment-error",
-        "ui:attachment-preview",
-        "ui:attachment-remove",
-        "ui:attachment-saved"
-      ],
-      "tests": [
-        "tests/test_ui_attachments.py::test_collect_in_order[chromium]"
-      ]
-    },
-    {
-      "id": "T5",
-      "file": "src/static/index.html",
-      "depends_on": [
-        "T4"
-      ],
-      "brief": "This task is already complete in src/static/index.html: it has the type=button attach-btn with aria-label Attach files, the hidden multiple attachment-input with the allowed extensions, #attachment-list with aria-live=polite, the attachment-error alert, and loads /static/attachments.js as a module. Verify these facts in the file content you are given. If they hold, reply with exactly the single line === NO CHANGES === and nothing else.",
-      "contracts": [
-        "ui:attach-btn",
-        "ui:attachment-input"
-      ],
-      "tests": [
-        "tests/test_attachment_turns.py::test_page_loads_composer",
-        "tests/test_ui_attachments.py::test_drop_and_invalid_file[chromium]",
-        "tests/test_ui_attachments.py::test_preview_and_remove[chromium]"
-      ]
-    },
-    {
-      "id": "T6",
-      "file": "src/static/threads.js",
-      "depends_on": [
-        "T5"
-      ],
-      "brief": "This task is already complete in src/static/threads.js: renderThreadMessages appends window.Attachments.label(file) spans for each attachment on user messages, and thread switch, creation and active deletion call window.Attachments.reset(). Verify these facts in the file content you are given. If they hold, reply with exactly the single line === NO CHANGES === and nothing else.",
-      "contracts": [],
-      "tests": [
-        "tests/test_ui_attachments.py::test_display_saved_record[chromium]",
-        "tests/test_ui_vortex_identity.py::test_switch_threads_restores_pin[chromium]"
-      ]
-    },
-    {
-      "id": "T7",
+      "id": "T2",
       "file": "src/static/app.js",
       "depends_on": [
-        "T6"
+        "T1"
       ],
-      "brief": "collectAttachmentDocs passes documentsFor an array of attachment arrays instead of the thread's messages, so documentsFor sees no user messages and every follow-up question loses the earlier documents. documentsFor(messages, pending) already filters user messages with attachments itself. Make exactly one edit, as one SEARCH/REPLACE block whose SEARCH text is the single line quoted. Change nothing else; the now-unused local variable past may stay.\n\nReplace the line (eight leading spaces)\n        return window.Attachments.documentsFor(past, pending || []);\nwith\n        return window.Attachments.documentsFor(thread.messages, pending || []);\n\nIf the file already passes thread.messages there, reply with exactly === NO CHANGES === instead.",
+      "brief": "Make exactly these two edits to src/static/app.js, each as its own SEARCH/REPLACE block using the SEARCH text quoted exactly. The blocks must not overlap. Change nothing else.\n\n1. Inside addAttachmentLabels, replace these five lines (ten leading spaces each)\n          const span = document.createElement('span');\n          span.className = 'attachment-label';\n          span.setAttribute('data-testid', 'attachment-saved');\n          span.textContent = '\ud83d\udcce ' + pending[i].name;\n          bubble.appendChild(span);\nwith the single line\n          bubble.appendChild(window.Attachments.label(pending[i]));\n\n2. Replace the single line (eight leading spaces)\n        if (hasAttachments && window.Attachments && typeof window.Attachments.reset === 'function') {\nwith\n        if (window.Attachments && typeof window.Attachments.reset === 'function') {\nso every accepted send resets the composer's attachment state.",
       "contracts": [],
       "tests": [
+        "tests/test_ui_attachment_polish.py::test_label_same_before_and_after_reload[chromium]",
         "tests/test_ui_attachments.py::test_isolate_conversations[chromium]",
         "tests/test_ui_attachments.py::test_restore_after_reload[chromium]",
         "tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict[chromium]"
       ]
+    },
+    {
+      "id": "T3",
+      "file": "src/static/attachments.js",
+      "depends_on": [
+        "T2"
+      ],
+      "brief": "Make exactly these two edits to src/static/attachments.js, each as its own SEARCH/REPLACE block using the SEARCH text quoted exactly. The blocks must not overlap. Change nothing else.\n\n1. Inside label, replace the single line (four leading spaces)\n    span.dataset.testid = 'attachment-saved';\nwith\n    span.dataset.testid = 'attachment-saved';\n    span.style.display = 'inline-block';\n    span.style.marginRight = '0.75em';\n\n2. Inside reset, replace the single line (four leading spaces)\n    records = [];\nwith\n    records = [];\n    error('');",
+      "contracts": [],
+      "tests": [
+        "tests/test_ui_attachment_polish.py::test_labels_are_visually_separate[chromium]",
+        "tests/test_ui_attachment_polish.py::test_send_clears_attachment_error[chromium]",
+        "tests/test_ui_attachments.py::test_collect_in_order[chromium]"
+      ]
+    },
+    {
+      "id": "T4",
+      "file": "src/api/threads.py",
+      "depends_on": [
+        "T3"
+      ],
+      "brief": "No change. This file is carried as acceptance-only (no_edit_files); its existing tests and its smoke check gate it. If asked, reply with exactly the single line === NO CHANGES ===.",
+      "contracts": [],
+      "tests": []
+    },
+    {
+      "id": "T5",
+      "file": "src/services/attachments.py",
+      "depends_on": [
+        "T4"
+      ],
+      "brief": "No change. This file is carried as acceptance-only (no_edit_files); its existing tests and its smoke check gate it. If asked, reply with exactly the single line === NO CHANGES ===.",
+      "contracts": [],
+      "tests": []
     }
   ]
 }
