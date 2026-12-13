@@ -18,6 +18,8 @@ def stream_reply(
     history: Sequence[dict[str, str]] = (),
     endpoint_override: str | None = None,
     model: str | None = None,
+    model_identity: str | None = None,
+    images: Sequence[tuple[str, str]] = (),
 ) -> Iterator[StreamChunk]:
     endpoint = (
         endpoint_override
@@ -34,12 +36,20 @@ def stream_reply(
 
     request_model = model or os.environ.get("LLM_MODEL", "local-model")
 
-    messages: list[dict[str, str]] = []
+    messages: list[dict[str, object]] = []
     if LLM_SYSTEM_PROMPT:
         messages.append({"role": "system", "content": LLM_SYSTEM_PROMPT})
     for entry in history:
         messages.append({"role": entry["role"], "content": entry["content"]})
-    messages.append({"role": "user", "content": message})
+    if images:
+        # M2: the question, then each labelled image, as content parts.
+        parts: list[dict[str, object]] = [{"type": "text", "text": message}]
+        for label, url in images:
+            parts.append({"type": "text", "text": f"[Image: {label}]"})
+            parts.append({"type": "image_url", "image_url": {"url": url}})
+        messages.append({"role": "user", "content": parts})
+    else:
+        messages.append({"role": "user", "content": message})
 
     request_body = {
         "model": request_model,
@@ -50,10 +60,13 @@ def stream_reply(
     tokens_yielded = False
 
     try:
+        headers = {"Content-Type": "application/json"}
+        if model_identity is not None:
+            headers["X-Vortex-Model-Identity"] = model_identity
         req = urllib.request.Request(
             endpoint,
             json.dumps(request_body).encode(),
-            {"Content-Type": "application/json"},
+            headers,
         )
         with urllib.request.urlopen(req, timeout=LLM_TIMEOUT_SECONDS) as response:
             if response.status != 200:
@@ -102,6 +115,12 @@ def stream_reply(
                         return
 
         yield ("error",)
+
+    except urllib.error.HTTPError as exc:
+        if model_identity is not None and exc.code in (409, 404):
+            yield ("error", "Model unavailable. Reload it or select another model.")
+        else:
+            yield ("error",)
 
     except (urllib.error.URLError, ValueError, OSError):
         yield ("error",)

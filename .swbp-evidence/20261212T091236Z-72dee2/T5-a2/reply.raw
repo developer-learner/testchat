@@ -1,0 +1,23 @@
+<<<<<<< SEARCH
+          if (response.status === 409) {
+            streamEnded = true;
+            userStored = true;
+            currentThread.messages.push({ role: 'user', content: message, ts: Date.now() / 1000 });
+            replyBubble.className = 'chat-bubble error';
+            replyBubble.textContent = 'Model unavailable. Reload it or select another model.';
+            Threads.persistThreads();
+            if (window.Catalog && window.Catalog.refreshModels) window.Catalog.refreshModels();
+            return;
+          }
+=======
+          if (response.status === 409) {
+            streamEnded = true;
+            userStored = true;
+            currentThread.messages.push({ role: 'user', content: message, ts: Date.now() / 1000 });
+            appendBubble('Model unavailable. Reload it or select another model.', 'error');
+            replyBubble.parentNode.removeChild(replyBubble);
+            Threads.persistThreads();
+            if (window.Catalog && window.Catalog.refreshModels) window.Catalog.refreshModels();
+            return;
+          }
+>>>>>>> REPLACE

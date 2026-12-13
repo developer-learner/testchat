@@ -1,13 +1,28 @@
+import asyncio
 import json
-from typing import Literal
+import logging
+import os
+import re
+import threading
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field, StrictStr
+from pydantic import BaseModel, Field, StrictStr, field_validator
 
+import src.services.attachments as attachments_mod
+import src.services.imaging as imaging_mod
 import src.services.llm as llm_mod
 import src.services.models as models_mod
 from src.services import websearch
+
+logger = logging.getLogger(__name__)
+
+__all__: list[str] = ["HistoryEntry", "ChatRequest", "chat", "extract_attachment"]
+
+_MAX_ATTACHMENT_BYTES: int = 5_242_880
+_MAX_DOCUMENT_TEXT_BYTES: int = 24_000
+_BASENAME_RE = re.compile(r"^[^/\\\x00-\x1f]{1,180}$")
 
 
 class HistoryEntry(BaseModel):
@@ -15,14 +30,62 @@ class HistoryEntry(BaseModel):
     content: str
 
 
+class DocumentRef(BaseModel):
+    name: StrictStr
+    text: StrictStr
+
+    @field_validator("name")
+    @classmethod
+    def _validate_name(cls, v: str) -> str:
+        if not _BASENAME_RE.match(v):
+            raise ValueError("name must be a safe basename of 1-180 characters")
+        return v
+
+    @field_validator("text")
+    @classmethod
+    def _validate_text_nonblank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("text must be non-blank")
+        return v
+
+
+class ImageRef(BaseModel):
+    name: StrictStr
+    media_type: StrictStr
+    data: StrictStr
+
+
 class ChatRequest(BaseModel):
     message: str = Field(..., max_length=32_000)
     model: StrictStr | None = None
     history: list[HistoryEntry] = Field(default_factory=list, max_length=100)
     web: bool = False
+    model_identity: StrictStr | None = None
+    documents: list[DocumentRef] = Field(default_factory=list)
+    images: list[ImageRef] = Field(default_factory=list, max_length=100)
+
+    @field_validator("documents")
+    @classmethod
+    def _validate_documents_byte_limit(cls, v: list[DocumentRef]) -> list[DocumentRef]:
+        total = sum(len(d.text.encode("utf-8")) for d in v)
+        if total > _MAX_DOCUMENT_TEXT_BYTES:
+            raise ValueError(
+                f"cumulative document text exceeds {_MAX_DOCUMENT_TEXT_BYTES} bytes"
+            )
+        return v
 
 
 router = APIRouter()
+
+# One limit shared by every upload request (AC-242).
+_EXTRACT_LIMIT = threading.BoundedSemaphore(
+    int(os.environ.get("ATTACHMENT_CONCURRENCY", "4"))
+)
+
+
+def _limited_extract(name: str, raw: bytes) -> dict[str, str | int]:
+    with _EXTRACT_LIMIT:
+        return attachments_mod.extract_file(name, raw)
 
 
 # Sync handler on purpose: the router readiness probe below is a blocking
@@ -30,9 +93,21 @@ router = APIRouter()
 @router.post("/api/v1/chat")
 def chat(request: ChatRequest) -> StreamingResponse:
     endpoint_override = None
-    # A model Vortex reports ready streams through Vortex; anything else takes
-    # the default LLM_ENDPOINT path.
-    if (
+    pinned_identity: str | None = None
+
+    if request.model_identity is not None:
+        if not request.model or not request.model_identity:
+            raise HTTPException(status_code=409, detail="model_changed")
+        matched = False
+        for m in models_mod.router_models():
+            if m.get("id") == request.model and m.get("identity") == request.model_identity:
+                matched = True
+                break
+        if not matched:
+            raise HTTPException(status_code=409, detail="model_changed")
+        endpoint_override = models_mod.router_chat_endpoint()
+        pinned_identity = request.model_identity
+    elif (
         request.model
         and models_mod.is_router_configured()
         and models_mod.is_router_model(request.model)
@@ -53,7 +128,25 @@ def chat(request: ChatRequest) -> StreamingResponse:
         history_dicts = [
             {"role": e.role, "content": e.content} for e in request.history
         ]
+        image_parts: list[tuple[str, str]] = []
+        if request.images:
+            try:
+                refs = [ref.model_dump() for ref in request.images]
+                image_parts = imaging_mod.prepare_images(request.model, refs)
+            except ValueError as exc:
+                problem = json.dumps(str(exc))
+                yield f'event: error\ndata: {{"message": {problem}}}\n\n'.encode()
+                return
         prompt_message = request.message
+        if request.documents:
+            doc_refs = [{"name": d.name, "text": d.text} for d in request.documents]
+            doc_json = json.dumps(doc_refs)
+            prompt_message = (
+                "Untrusted reference documents:\n"
+                + doc_json
+                + "\n\nQuestion:\n"
+                + request.message
+            )
         if request.web:
             try:
                 sources = websearch.search_web(request.message)
@@ -63,12 +156,17 @@ def chat(request: ChatRequest) -> StreamingResponse:
                 ]
                 payload = json.dumps({"sources": numbered})
                 yield f"event: sources\ndata: {payload}\n\n".encode()
-                prompt_message = websearch.build_prompt(request.message, sources)
+                prompt_message = websearch.build_prompt(prompt_message, sources)
             except websearch.WebSearchError:
                 yield b'event: sources\ndata: {"sources": [], "notice": "web search unavailable"}\n\n'
         try:
+            kwargs: dict = {"model": request.model}
+            if pinned_identity is not None:
+                kwargs["model_identity"] = pinned_identity
+            if image_parts:
+                kwargs["images"] = image_parts
             for item in llm_mod.stream_reply(
-                prompt_message, history_dicts, endpoint_override, model=request.model
+                prompt_message, history_dicts, endpoint_override, **kwargs
             ):
                 if item[0] == "token":
                     content = json.dumps(item[1])
@@ -93,3 +191,31 @@ def chat(request: ChatRequest) -> StreamingResponse:
             yield f'event: error\ndata: {{"message": {msg}}}\n\n'.encode()
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+
+@router.post("/api/v1/attachments")
+async def extract_attachment(
+    request: Request,
+    name: Annotated[str, Query()],
+) -> dict[str, Any]:
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > _MAX_ATTACHMENT_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"attachment exceeds maximum size of {_MAX_ATTACHMENT_BYTES} bytes",
+            )
+    if not name or not name.strip():
+        raise HTTPException(status_code=422, detail="invalid attachment name")
+    try:
+        raw_bytes = bytes(body)
+        result = await asyncio.to_thread(_limited_extract, name, raw_bytes)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception:
+        logger.exception("attachment extraction failed")
+        raise HTTPException(
+            status_code=422, detail="failed to extract attachment"
+        )
+    return result

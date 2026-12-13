@@ -1,0 +1,27 @@
+
+### interface (src/api/chat.py) — its interface; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+_BASENAME_RE = re.compile('^[^/\\\\\\x00-\\x1f]{1,180}$')
+class HistoryEntry
+class DocumentRef
+class ChatRequest
+def chat(request: ChatRequest) -> StreamingResponse
+async def extract_attachment(request: Request, name: Annotated[str, Query()]) -> dict[str, Any]
+```
+Create src/static/attachments.js as an ES module. Explicit named function exports read(), reset(), label(file), documentsFor(messages,pending), error(message); also expose these on window.Attachments. documentsFor is pure: flat map user messages' attachments in order then pending, projecting just {name,text}. label returns a span data-testid=attachment-saved with filename and size via textContent. read returns a COPY of the current record array or null while busy, reset empties selection, error and picker, invalidates outstanding uploads by generation. Allow standalone import when the composer controls are absent. When present wire [data-testid=attach-btn] click to hidden multiple attachment-input, and its change plus dragover/drop on message-input form to same sequential upload handler (prevent file navigation). File objects go as raw POST body /api/v1/attachments?name= with encodeURIComponent. Response is {name,size,text,data}; keep only successful records and preserve draft text. Validate 5 MiB and four per message, show specific readable errors including Unsupported for bad types via error('...') setting existing attachment-error alert text. Show busy state, reset input.value for reselection, handle failed fetches and stale uploads. Render each pending record in #attachment-list as an inline wrapping theme-aware chip data-testid=attachment-preview with name and byte size like '11 B' plus type=button attachment-remove with accessible label. Use DOM text only. Check mentally switch while awaiting a response, rejection, same file twice and label escaping.
+
+Write EXACTLY one file: src/static/attachments.js — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this JavaScript file: ES modules — import only names the source file really exports and export what other files use; const/let, never var; no new dependencies or CDN scripts; no global variables beyond what the brief names; query each element by the exact id or data-* value the page and brief use, and handle a missing element instead of throwing at load (a load-time error breaks the whole page); never an empty catch or a swallowed promise rejection — show or rethrow the failure; no console.log left as application output.
+
+Reply with ONLY this, nothing before or after it:
+=== FILE: src/static/attachments.js ===
+<the complete file content>
+=== END FILE ===
+Your reply's VERY FIRST line must be the === FILE: line — unless the brief
+cannot be done as written: then reply with exactly one line and nothing else,
+=== SPEC PROBLEM: <one sentence naming the problem> ===, which is always
+better than working around the brief and is never counted against you.
+Do not analyze,
+plan, or explain anything — every design decision is already made in the
+brief; transcribe it into working code immediately.

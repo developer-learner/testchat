@@ -1,0 +1,24 @@
+<<<<<<< SEARCH
+from typing import Literal
+
+from fastapi import APIRouter
+=======
+from typing import Literal, Optional
+
+from fastapi import APIRouter
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+class ModelInfo(BaseModel):
+    id: str
+    source: Literal["lmstudio", "router"]
+=======
+class ModelInfo(BaseModel):
+    id: str
+    source: Literal["lmstudio", "router"]
+    identity: Optional[str] = None
+    display_name: Optional[str] = None
+    quant: Optional[str] = None
+    engine: Optional[str] = None
+    runtime: Optional[str] = None
+>>>>>>> REPLACE

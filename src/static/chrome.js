@@ -11,14 +11,56 @@ window.Chrome = (function () {
   var THEMES = ['light', 'dark', 'matrix', 'phosphor', 'midnight', 'neon', 'crisp', 'ember', 'graphite-amber', 'graphite-forest'];
   var THEME_ICONS = { light: '☀️', dark: '🌙', matrix: '💊', phosphor: '>_ ', midnight: '🌃', neon: '⚡', crisp: '🌤', ember: '🔥', 'graphite-amber': '🔶', 'graphite-forest': '🌲' };
 
+  // Matrix sub-mode: 'classic' rain (default) or a 3D fly-through (rain3d.js)
+  // in one of its looks. Not a separate theme, so the ten-theme cycle is
+  // unchanged. The 3D button steps through RAIN_MODES in order.
+  var RAIN_MODES = ['classic', '3d', '3d-blue'];
+  var RAIN_LOOKS = {             // mode → rain style + message text colour
+    '3d': { style: 'calm', text: 'green', title: '3D rain: calm (click for vivid + blue text)' },
+    '3d-blue': { style: 'vivid', text: 'blue', title: '3D rain: vivid + blue text (click for classic)' },
+  };
+  var rainToggle = document.getElementById('rain-toggle');
+  var rainMode = 'classic';
+  try {
+    var savedRain = localStorage.getItem('testchat-matrix-rain');
+    if (RAIN_MODES.indexOf(savedRain) !== -1) rainMode = savedRain;
+  } catch (e) { /* private mode */ }
+
+  function applyRain(theme) {
+    var root = document.documentElement;
+    var look = theme === 'matrix' ? RAIN_LOOKS[rainMode] : null;
+    var classic = theme === 'matrix' && rainMode === 'classic';
+    if (typeof window.MatrixRain !== 'undefined') { classic ? window.MatrixRain.start() : window.MatrixRain.stop(); }
+    if (typeof window.MatrixRain3D !== 'undefined') {
+      if (look) { window.MatrixRain3D.setStyle(look.style); window.MatrixRain3D.start(); } else { window.MatrixRain3D.stop(); }
+    }
+    if (look) {
+      root.setAttribute('data-rain', '3d');
+      root.setAttribute('data-rain-text', look.text);
+    } else {
+      root.removeAttribute('data-rain');
+      root.removeAttribute('data-rain-text');
+    }
+    if (rainToggle) {
+      rainToggle.hidden = theme !== 'matrix';
+      rainToggle.classList.toggle('on', !!look);
+      rainToggle.setAttribute('aria-pressed', look ? 'true' : 'false');
+      rainToggle.title = look ? look.title : '3D rain: off (click for calm 3D)';
+    }
+  }
+
+  if (rainToggle) {
+    rainToggle.addEventListener('click', function () {
+      rainMode = RAIN_MODES[(RAIN_MODES.indexOf(rainMode) + 1) % RAIN_MODES.length];
+      try { localStorage.setItem('testchat-matrix-rain', rainMode); } catch (e) { /* private mode */ }
+      applyRain(document.documentElement.getAttribute('data-theme'));
+    });
+  }
+
   function applyTheme(theme) {
     if (THEMES.indexOf(theme) === -1) theme = 'light';
     document.documentElement.setAttribute('data-theme', theme);
-    if (theme === 'matrix') {
-      if (typeof window.MatrixRain !== 'undefined') { window.MatrixRain.start(); }
-    } else {
-      if (typeof window.MatrixRain !== 'undefined') { window.MatrixRain.stop(); }
-    }
+    applyRain(theme);
     var titlebar = document.querySelector('[data-testid="terminal-titlebar"]');
     if (titlebar) {
       titlebar.style.display = theme === 'phosphor' ? 'flex' : 'none';

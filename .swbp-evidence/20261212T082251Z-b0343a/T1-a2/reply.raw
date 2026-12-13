@@ -1,0 +1,25 @@
+<<<<<<< SEARCH
+                for key in ("display_name", "quant", "engine", "runtime"):
+                    if key in entry:
+                        result[key] = entry[key]
+                entries.append(result)
+    return entries
+=======
+                for key in ("identity", "display_name", "quant", "engine", "runtime"):
+                    if key in entry:
+                        result[key] = entry[key]
+                entries.append(result)
+    return entries
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+            for key in ("display_name", "quant", "engine", "runtime"):
+                if key in entry:
+                    row[key] = entry[key]
+            models.append(row)
+=======
+            for key in ("identity", "display_name", "quant", "engine", "runtime"):
+                if key in entry:
+                    row[key] = entry[key]
+            models.append(row)
+>>>>>>> REPLACE

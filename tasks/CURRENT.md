@@ -5,6 +5,22 @@
 
 ---
 
+## 2026-12-12 — Vortex client milestone 2 (v134)
+
+- AC-213 through AC-223 cover discovery, per-thread selection, stale
+  requests and model changes during a send. Blueprint adc312e, ChatGPT
+  as TPM and operator, local Qwen4 as EM and coder. Direct repairs in
+  1069dcf and 0ebbbda. The frozen tests stayed unchanged during repairs.
+- Blueprint success 115e032. All 243 passed in Linux including 80 browser
+  checks. A separate browser probe delayed history until after model discovery
+  and verified a reused ID stayed paused. Mac passed 163 non-browser tests,
+  Ruff and mypy. Mac Chromium bootstrap denied by the execution environment.
+  Repeat the full host suite before release.
+- Live isolated TestClient call through Vortex on port 9000 discovered
+  Qwen4 35B A3B (Splash, UD-Q8_K_XL), rejected an incorrect identity
+  with HTTP 409 and streamed OK with the correct one. Replacement scenarios
+  used fixtures. No live models were swapped or user chats edited.
+
 ## State at 2026-12-02 (later) — v129 local loader retired
 
 - **Spec v129 frozen** (`[refreeze v129]`, `2204603`). TPM seat: the
@@ -1115,3 +1131,27 @@ fallback; Vortex is primary when configured. Frozen tests stayed unchanged.
 ## Results
 
   Delta-mapped frozen tests green against spec v128 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v134 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v139 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v141 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v142 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v143 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v144 (on-demand regression check, D-112). Feature built and validated.

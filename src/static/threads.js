@@ -45,11 +45,19 @@ window.Threads = (function () {
   }
 
   function _fingerprint(t) {
-    return JSON.stringify({ id: t.id, title: t.title, messages: t.messages, locked: !!t.locked });
+    return JSON.stringify({ id: t.id, title: t.title, messages: t.messages.map(function (m) {
+      const copy = Object.assign({}, m);
+      if (copy.attachments) copy.attachments = copy.attachments.map(function (a) { return Object.assign({}, a); });
+      return copy;
+    }), locked: !!t.locked });
   }
 
   function _threadPayload(t) {
-    return { id: t.id, title: t.title, messages: t.messages, model: t.model || '', locked: !!t.locked };
+    return { id: t.id, title: t.title, messages: t.messages.map(function (m) {
+      const copy = Object.assign({}, m);
+      if (copy.attachments) copy.attachments = copy.attachments.map(function (a) { return Object.assign({}, a); });
+      return copy;
+    }), model: t.model || '', locked: !!t.locked };
   }
 
   function markHydrated(threads) {
@@ -63,7 +71,11 @@ window.Threads = (function () {
   // --- ERD-DELTA v73: snapshot capture helpers (called at enqueue time) ---
   function _captureSnapshot() {
     return TC.threads.map(function (t) {
-      return { id: t.id, title: t.title, messages: t.messages, model: t.model || '', locked: !!t.locked };
+      return { id: t.id, title: t.title, messages: t.messages.map(function (m) {
+        const copy = Object.assign({}, m);
+        if (copy.attachments) copy.attachments = copy.attachments.map(function (a) { return Object.assign({}, a); });
+        return copy;
+      }), model: t.model || '', locked: !!t.locked };
     });
   }
 
@@ -224,16 +236,9 @@ window.Threads = (function () {
   }
 
   function restoreThreadModelState(thread) {
-    var ms = el('model-select');
-    // P2-8: prefer the client-side per-thread store — it captures bare model
-    // switches the server round-trip never persisted (a switch with no send).
-    // This restore point runs on reload AFTER hydration sets activeThreadId, so
-    // it wins the race against the catalog populate; fall back to the
-    // server-hydrated thread.model when the store has nothing for this thread.
-    var stored = (window.Catalog && window.Catalog.storedThreadModel)
-      ? window.Catalog.storedThreadModel(thread.id) : '';
-    ms.value = stored || thread.model || '';
-    ms.classList.toggle('select-empty', !ms.value);
+    // History and the model list may arrive in either order. A bare id
+    // must never override the identity check when history arrives last.
+    window.Catalog.restoreSelection();
   }
 
   function addBubbleChrome(bubble, raw, ts, model, idx) {
@@ -329,6 +334,22 @@ function addSources(bubble, sources, notice) {
         bubble.textContent = msg.content;
       }
       addBubbleChrome(bubble, copySource, msg.ts || 0, msg.role === 'assistant' ? (msg.model || '') : '', i);
+      if (msg.role === 'user' && msg.attachments && msg.attachments.length > 0) {
+        for (var ai = 0; ai < msg.attachments.length; ai++) {
+          var file = msg.attachments[ai];
+          if (window.Attachments && typeof window.Attachments.label === 'function') {
+            bubble.appendChild(window.Attachments.label(file));
+          } else {
+            const fallbackSpan = document.createElement('span');
+            fallbackSpan.className = 'attachment-saved';
+            fallbackSpan.setAttribute('data-testid', 'attachment-saved');
+            fallbackSpan.textContent = file.name + ' (' + file.size + ' bytes)';
+            fallbackSpan.style.display = 'inline-block';
+            fallbackSpan.style.marginRight = '0.75em';
+            bubble.appendChild(fallbackSpan);
+          }
+        }
+      }
       if (msg.role === 'assistant' && msg.sources && msg.sources.length) addSources(bubble, msg.sources, '');
       container.appendChild(bubble);
     }
@@ -550,6 +571,9 @@ function addSources(bubble, sources, notice) {
       if (TC.streaming && id === TC.streamingThreadId && TC.currentController) {
         TC.currentController.abort();
       }
+      if (id === TC.activeThreadId && window.Attachments && typeof window.Attachments.reset === 'function') {
+        window.Attachments.reset();
+      }
       TC.threads = TC.threads.filter(function (t) { return t.id !== id; });
       // Re-render the sidebar immediately so the UI reflects the survivors.
       renderSidebar();
@@ -600,25 +624,14 @@ function addSources(bubble, sources, notice) {
   }
 
   function createThread() {
+    if (window.Attachments && typeof window.Attachments.reset === 'function') window.Attachments.reset();
     TC.threadCounter++;
     var modelSelect = el('model-select');
-    // Don't inherit the dropdown's current value unconditionally — with an
-    // unloaded model showing it produced new chats born pinned to something
-    // Send would 422 on. Prefer whichever option is actually loaded; leave
-    // model empty (placeholder) when nothing is loaded.
-    var picked = '';
-    for (var i = 0; i < modelSelect.options.length; i++) {
-      var o = modelSelect.options[i];
-      if (o.value && o.dataset.loaded === 'true') { picked = o.value; break; }
-    }
-    if (!picked && modelSelect.value && modelSelect.options[modelSelect.selectedIndex] && modelSelect.options[modelSelect.selectedIndex].dataset.loaded === 'true') {
-      picked = modelSelect.value;
-    }
     var thread = {
       id: TC.threadCounter,
       title: 'New Chat',
       messages: [],
-      model: picked,
+      model: '',
       locked: false
     };
     TC.threads.push(thread);
@@ -627,10 +640,7 @@ function addSources(bubble, sources, notice) {
     container.innerHTML = '';
     container.classList.toggle('show-thinking', TC.showThinking);
     modelSelect.disabled = false;
-    // Push the chosen (or empty) value to the field so a lingering selection
-    // from the prior thread doesn't visually contradict the new thread.model.
-    modelSelect.value = picked;
-    modelSelect.classList.toggle('select-empty', !picked);
+    window.Catalog.restoreSelection();
     renderSidebar();
     el('message-input').focus();
     persistThreads();
@@ -640,6 +650,7 @@ function addSources(bubble, sources, notice) {
     // AC-118: an open header rename belongs to the thread being left, so it
     // has to land before activeThreadId moves.
     if (window.CurrentChat) window.CurrentChat.commitPending();
+    if (window.Attachments && typeof window.Attachments.reset === 'function') window.Attachments.reset();
     saveThreadModelState();
     TC.activeThreadId = id;
     var container = el('chat-container');

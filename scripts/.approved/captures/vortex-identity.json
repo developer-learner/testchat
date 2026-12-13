@@ -1,0 +1,1 @@
+{"object":"list","data":[{"id":"qwen4-35b-a3b-splash","object":"model","owned_by":"splash","identity":"1b1a1309a883997c8f97d440c58daa4db8862c9f385fa5cbac5d8c5cff9ea3eb","display_name":"Qwen4 35B A3B (Splash)","quant":"UD-Q8_K_XL","engine":"splash","runtime":"splash"}]}

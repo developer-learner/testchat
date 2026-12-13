@@ -1,0 +1,7 @@
+<<<<<<< SEARCH
+        removeBtn.textContent = '\u00d7';
+=======
+        removeBtn.textContent = '\u00d7';
+        removeBtn.style.minWidth = '1.5em';
+        removeBtn.style.minHeight = '1.5em';
+>>>>>>> REPLACE

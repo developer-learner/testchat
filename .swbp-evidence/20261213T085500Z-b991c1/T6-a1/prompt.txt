@@ -1,0 +1,813 @@
+
+### existing (src/static/threads.js)
+```
+window.TC = {
+  threads: [],
+  activeThreadId: null,
+  threadCounter: 0,
+  streaming: false,
+  streamingThreadId: null,
+  liveBubbles: null,
+  currentController: null,
+  showThinking: false,
+  modelLoading: false
+};
+
+let threadSearchQuery = '';
+
+let hitElements = [];
+let hitIndex = 0;
+
+// Web-search source URLs are external, untrusted input. Only plain http(s)
+// absolute URLs are navigable; anything else (javascript:, data:, vbscript:,
+// …) is neutralized so a malicious source cannot inject a scripted link.
+// Control chars/whitespace are stripped first because browsers ignore them
+// when resolving a scheme (e.g. "java\tscript:").
+function _safeHttpHref(url) {
+  if (typeof url !== 'string') return '';
+  var cleaned = url.replace(/[\u0000-\u0020]+/g, '');
+  return /^https?:\/\//i.test(cleaned) ? url : '';
+}
+
+// ERD-DELTA v73: authoritative hydrated revision, ordered persist queue, conflict latch
+var _hydratedRevision = null;       // set by app.js during startup hydration via window.Threads.setHydratedRevision()
+var _persistQueue = [];             // ordered queue of { type: 'PUT'|'DELETE', snapshot: ... }
+var _persistRunning = false;        // true while a fetch is in-flight (serializes the queue)
+var _conflictLatched = false;       // true after a 409 — blocks every later PUT/DELETE until reload
+var _savedThreads = {};             // chat id -> fingerprint of its last queued content
+var _threadRevisions = {};          // chat id -> last accepted revision
+
+window.Threads = (function () {
+  var TC = window.TC;
+
+  function el(id) { return document.getElementById(id); }
+
+  // --- ERD-DELTA v73: revision hook (called by app.js during startup hydration) ---
+  function setHydratedRevision(rev) {
+    _hydratedRevision = rev;
+  }
+
+  function _fingerprint(t) {
+    return JSON.stringify({ id: t.id, title: t.title, messages: t.messages, locked: !!t.locked });
+  }
+
+  function _threadPayload(t) {
+    return { id: t.id, title: t.title, messages: t.messages, model: t.model || '', locked: !!t.locked };
+  }
+
+  function markHydrated(threads) {
+    for (var i = 0; i < threads.length; i++) {
+      var t = threads[i];
+      _savedThreads[t.id] = _fingerprint(t);
+      _threadRevisions[t.id] = t.revision || 0;
+    }
+  }
+
+  // --- ERD-DELTA v73: snapshot capture helpers (called at enqueue time) ---
+  function _captureSnapshot() {
+    return TC.threads.map(function (t) {
+      return { id: t.id, title: t.title, messages: t.messages, model: t.model || '', locked: !!t.locked };
+    });
+  }
+
+  // --- ERD-DELTA v73: enqueue a mutation (PUT or DELETE) with its own snapshot ---
+  function _enqueueMutation(type, payload) {
+    if (_conflictLatched) return;          // latch blocks every later mutation until reload
+    _persistQueue.push({ type: type, payload: JSON.parse(JSON.stringify(payload)) }); // deep-copy snapshot at enqueue time
+    _drainPersistQueue();
+  }
+
+  // --- ERD-DELTA v73: drain the serialized queue, one at a time ---
+  function _drainPersistQueue() {
+    if (_persistRunning || _conflictLatched || _persistQueue.length === 0) return;
+    if (_hydratedRevision == null && (_persistQueue[0].type === 'PUT' || _persistQueue[0].type === 'THREAD_PUT')) return; // cannot persist without a hydrated revision
+    _persistRunning = true;
+    var entry = _persistQueue[0];          // do NOT shift yet — only on 200 or after clearing on 409
+    if (entry.type === 'PUT') {
+      _doPersistPut(entry);
+    } else if (entry.type === 'DELETE') {
+      _doPersistDelete(entry);
+    } else if (entry.type === 'THREAD_PUT' || entry.type === 'THREAD_DELETE') {
+      _doThreadMutation(entry);
+    } else {
+      // safety: skip unknown entries and continue draining
+      _persistQueue.shift();
+      _persistRunning = false;
+      _drainPersistQueue();
+    }
+  }
+
+  function _doPersistPut(entry) {
+    var body = JSON.stringify({ revision: _hydratedRevision, threads: entry.payload.threads });
+    fetch('/api/v1/threads', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: body
+    }).then(function (res) {
+      if (res.status === 409) {
+        return res.json().then(function () { _handleConflict(); });
+      }
+      if (!res.ok) {
+        el('status-save').textContent = 'not saved'; // AC-75/AC-76
+        _persistQueue.shift();
+        _persistRunning = false;
+        _drainPersistQueue();
+        return;
+      }
+      // 200 OK — adopt the response revision before issuing next queued snapshot
+      return res.json().then(function (data) {
+        _hydratedRevision = data.revision;
+        el('status-save').textContent = '';
+        _persistQueue.shift();
+        _persistRunning = false;
+        _drainPersistQueue();
+      });
+    }).catch(function () {
+      el('status-save').textContent = 'not saved'; // AC-75/AC-76
+      _persistQueue.shift();
+      _persistRunning = false;
+      _drainPersistQueue();
+    });
+  }
+
+  function _doPersistDelete(entry) {
+    var body = JSON.stringify({ revision: _hydratedRevision });
+    fetch('/api/v1/threads', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: body
+    }).then(function (res) {
+      if (res.status === 409) {
+        return res.json().then(function () { _handleConflict(); });
+      }
+      if (!res.ok) {
+        el('status-save').textContent = 'not saved'; // AC-75/AC-76
+        _persistQueue.shift();
+        _persistRunning = false;
+        _drainPersistQueue();
+        return;
+      }
+      // 200 OK — adopt the response revision before issuing next queued snapshot
+      return res.json().then(function (data) {
+        _hydratedRevision = data.revision;
+        el('status-save').textContent = '';
+        _persistQueue.shift();
+        _persistRunning = false;
+        _drainPersistQueue();
+      });
+    }).catch(function () {
+      el('status-save').textContent = 'not saved'; // AC-75/AC-76
+      _persistQueue.shift();
+      _persistRunning = false;
+      _drainPersistQueue();
+    });
+  }
+
+  function _doThreadMutation(entry) {
+    var id = entry.payload.id;
+    var isPut = entry.type === 'THREAD_PUT';
+    var body = { revision: _threadRevisions[id] || 0 };
+    if (isPut) body.thread = entry.payload.thread;
+    fetch('/api/v1/threads/' + id, {
+      method: isPut ? 'PUT' : 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (res) {
+      if (res.status === 409) {
+        return res.json().then(function () { _handleConflict(); });
+      }
+      if (!res.ok) { _threadSaveFailed(id); return; }
+      return res.json().then(function (data) {
+        if (isPut) { _threadRevisions[id] = data.revision; } else { delete _threadRevisions[id]; }
+        el('status-save').textContent = '';
+        _persistQueue.shift();
+        _persistRunning = false;
+        _drainPersistQueue();
+      });
+    }).catch(function () { _threadSaveFailed(id); });
+  }
+
+  function _threadSaveFailed(id) {
+    el('status-save').textContent = 'not saved';
+    delete _savedThreads[id];
+    _persistQueue.shift();
+    _persistRunning = false;
+    _drainPersistQueue();
+  }
+
+  // --- ERD-DELTA v73: conflict handler — clear pending, latch page, write exact string ---
+  function _handleConflict() {
+    _conflictLatched = true;
+    _persistQueue.length = 0;             // clear pending snapshots
+    el('status-save').textContent = 'history changed elsewhere — reload required'; // AC-147/AC-148
+    _persistRunning = false;              // allow drain to exit (queue is empty, latch blocks)
+  }
+
+  function persistThreads() {
+    for (var i = 0; i < TC.threads.length; i++) {
+      var t = TC.threads[i];
+      if (_fingerprint(t) !== _savedThreads[t.id]) {
+        _savedThreads[t.id] = _fingerprint(t);
+        _enqueueMutation('THREAD_PUT', { id: t.id, thread: _threadPayload(t) });
+      }
+    }
+    for (var key in _savedThreads) {
+      if (!TC.threads.some(function (t) { return t.id === Number(key); })) {
+        delete _savedThreads[key];
+        _enqueueMutation('THREAD_DELETE', { id: Number(key) });
+      }
+    }
+  }
+
+  function saveThreadModelState() {
+    var thread = TC.threads.find(function (t) { return t.id === TC.activeThreadId; });
+    if (thread) {
+      thread.model = el('model-select').value;
+    }
+  }
+
+  function restoreThreadModelState(thread) {
+    // History and the model list may arrive in either order. A bare id
+    // must never override the identity check when history arrives last.
+    window.Catalog.restoreSelection();
+  }
+
+  function addBubbleChrome(bubble, raw, ts, model, idx) {
+    bubble.dataset.raw = raw;
+    var metaText = '';
+    if (ts) {
+      var d = new Date(ts * 1000);
+      var time = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+      var now = new Date();
+      var sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+      metaText = sameDay ? time : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: d.getFullYear() !== now.getFullYear() ? 'numeric' : undefined }) + ' ' + time;
+    }
+    if (model) metaText += (metaText ? ' · ' : '') + model;
+    if (metaText) {
+      var meta = document.createElement('span');
+      meta.className = 'bubble-meta';
+      meta.setAttribute('data-testid', 'msg-meta');
+      meta.setAttribute('data-meta', metaText);
+      bubble.appendChild(meta);
+    }
+    var actions = document.createElement('span');
+    actions.className = 'bubble-actions';
+    var copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'b-act b-copy';
+    copyBtn.title = 'Copy message';
+    actions.appendChild(copyBtn);
+    if (typeof idx === 'number') {
+      var delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'b-act b-del';
+      delBtn.title = 'Delete message';
+      delBtn.setAttribute('data-idx', String(idx));
+      actions.appendChild(delBtn);
+    }
+    bubble.appendChild(actions);
+  }
+
+function addSources(bubble, sources, notice) {
+  var box = document.createElement('div');
+  box.className = 'msg-sources';
+  box.setAttribute('data-testid', 'msg-sources');
+  if (notice) {
+    var n = document.createElement('span');
+    n.className = 'web-notice';
+    n.setAttribute('data-testid', 'web-notice');
+    n.textContent = notice;
+    box.appendChild(n);
+  }
+  for (var i = 0; i < sources.length; i++) {
+    var a = document.createElement('a');
+    a.className = 'source-link';
+    a.setAttribute('data-testid', 'source-link');
+    var safeHref = _safeHttpHref(sources[i].url);
+    if (safeHref) {
+      a.href = safeHref;
+    }
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = '[' + (i + 1) + '] ' + (sources[i].title || sources[i].url);
+    // Defense in depth: block navigation at click time too, in case the href
+    // was tampered with after render.
+    a.addEventListener('click', function (ev) {
+      if (!_safeHttpHref(this.getAttribute('href') || '')) {
+        ev.preventDefault();
+      }
+    });
+    box.appendChild(a);
+  }
+  bubble.appendChild(box);
+}
+
+  function renderThreadMessages(thread) {
+    var container = el('chat-container');
+    for (var i = 0; i < thread.messages.length; i++) {
+      var msg = thread.messages[i];
+      var bubble = document.createElement('div');
+      bubble.className = 'chat-bubble ' + (msg.role === 'user' ? 'user' : 'reply');
+      bubble.setAttribute('data-testid', msg.role === 'user' ? 'msg-user' : 'msg-assistant');
+      // The copy source has to match what renderReply stores while streaming:
+      // citations normalized, reasoning stripped. Handing addBubbleChrome the
+      // untouched msg.content is why copying a reply that came back from
+      // history pasted raw <think> tags — the live path stripped, this one
+      // never did. User text is copied verbatim; only replies carry reasoning.
+      var copySource = String(msg.content || '');
+      if (msg.role === 'assistant') {
+        // AC-92: normalize Qwen 【N†…】 citations to [N] on the reload path,
+        // matching renderReply's live-stream transform in app.js.
+        var content = copySource.replace(/【(\d+)[†‡]?[^】]*】/g, '[$1]');
+        bubble.innerHTML = MD.renderThink(content);
+        copySource = MD.stripThink(content);
+      } else {
+        bubble.textContent = msg.content;
+      }
+      addBubbleChrome(bubble, copySource, msg.ts || 0, msg.role === 'assistant' ? (msg.model || '') : '', i);
+      if (msg.role === 'assistant' && msg.sources && msg.sources.length) addSources(bubble, msg.sources, '');
+      container.appendChild(bubble);
+    }
+    if (TC.streaming && thread.id === TC.streamingThreadId && TC.liveBubbles) {
+      for (var b = 0; b < TC.liveBubbles.length; b++) {
+        container.appendChild(TC.liveBubbles[b]);
+      }
+    }
+    container.scrollTop = container.scrollHeight;
+  }
+
+  function highlightSearchHits() {
+    var container = el('chat-container');
+    if (!threadSearchQuery) { hitElements = []; updateHitNav(); return; }
+    var walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null, false);
+    var textNodes = [];
+    var node;
+    while ((node = walker.nextNode())) {
+      textNodes.push(node);
+    }
+    var firstMark = null;
+    for (var i = 0; i < textNodes.length; i++) {
+      var tn = textNodes[i];
+      if (!tn.parentNode) continue;
+      var p = tn.parentNode;
+      var insideMark = false;
+      while (p && p !== container) {
+        if (p.tagName === 'MARK') { insideMark = true; break; }
+        p = p.parentNode;
+      }
+      if (insideMark) continue;
+      var text = tn.textContent;
+      var lowerText = text.toLowerCase();
+      var query = threadSearchQuery;
+      var idx = lowerText.indexOf(query);
+      if (idx === -1) continue;
+      var fragment = document.createDocumentFragment();
+      var lastIndex = 0;
+      while (idx !== -1) {
+        if (idx > lastIndex) {
+          fragment.appendChild(document.createTextNode(text.substring(lastIndex, idx)));
+        }
+        var mark = document.createElement('mark');
+        mark.className = 'search-hit';
+        mark.setAttribute('data-testid', 'search-hit');
+        mark.textContent = text.substring(idx, idx + query.length);
+        fragment.appendChild(mark);
+        if (!firstMark) firstMark = mark;
+        lastIndex = idx + query.length;
+        idx = lowerText.indexOf(query, lastIndex);
+      }
+      if (lastIndex < text.length) {
+        fragment.appendChild(document.createTextNode(text.substring(lastIndex)));
+      }
+      tn.parentNode.replaceChild(fragment, tn);
+    }
+    hitElements = Array.prototype.filter.call(document.querySelectorAll('mark.search-hit'), function (m) { return m.getClientRects().length > 0; });
+    hitIndex = 0;
+    updateHitNav();
+  }
+
+  function updateHitNav() {
+    var nav = document.querySelector('.search-hit-nav');
+    if (!nav) return;
+    if (hitElements.length === 0) { nav.hidden = true; return; }
+    nav.hidden = false;
+    var countSpan = document.querySelector('[data-testid="search-hit-count"]');
+    if (countSpan) countSpan.textContent = hitElements.length ? (hitIndex + 1) + '/' + hitElements.length : '0/0';
+    hitElements.forEach(el => el.classList.remove('current'));
+    if (hitElements.length > 0) {
+      hitElements[hitIndex].classList.add('current');
+      hitElements[hitIndex].scrollIntoView({ block: 'center' });
+    }
+  }
+
+  function gotoHit(delta) {
+    if (hitElements.length === 0) return;
+    hitIndex = (hitIndex + delta % hitElements.length + hitElements.length) % hitElements.length;
+    updateHitNav();
+  }
+
+  function pairSpan(thread, idx) {
+    var msg = thread.messages[idx];
+    if (msg.role === 'user' && idx + 1 < thread.messages.length && thread.messages[idx + 1].role === 'assistant') return 2;
+    if (msg.role === 'assistant' && idx > 0 && thread.messages[idx - 1].role === 'user') return 2;
+    return 1;
+  }
+
+  function confirmDelete(text, onConfirm) {
+    var modal = el('delete-confirm-modal');
+    el('delete-confirm-text').textContent = text;
+    modal.hidden = false;
+    // onclick assignment (not addEventListener) so repeat opens replace the
+    // previous callbacks instead of stacking them.
+    el('delete-cancel').onclick = function () { modal.hidden = true; };
+    el('delete-confirm').onclick = function () {
+      modal.hidden = true;
+      onConfirm();
+    };
+  }
+
+  function deleteMessagePair(idx) {
+    var thread = TC.threads.find(function (t) { return t.id === TC.activeThreadId; });
+    if (!thread || idx < 0 || idx >= thread.messages.length) return;
+    // A delete re-renders the container, which would orphan the live stream
+    // bubbles and shift the indices the done-handler is about to use.
+    if (TC.streaming && thread.id === TC.streamingThreadId) return;
+    confirmDelete(
+      'Delete this message' + (pairSpan(thread, idx) === 2 ? ' pair' : '') + '?',
+      function () { doDeleteMessagePair(idx); }
+    );
+  }
+
+  function doDeleteMessagePair(idx) {
+    var thread = TC.threads.find(function (t) { return t.id === TC.activeThreadId; });
+    if (!thread || idx < 0 || idx >= thread.messages.length) return;
+    var span = pairSpan(thread, idx);
+    var start = idx;
+    if (span === 2 && thread.messages[idx].role === 'assistant') start = idx - 1;
+    thread.messages.splice(start, span);
+    persistThreads();
+    var container = el('chat-container');
+    container.innerHTML = '';
+    container.classList.toggle('show-thinking', TC.showThinking);
+    renderThreadMessages(thread);
+  }
+
+  function renderSidebar() {
+    var threadListEl = el('thread-list');
+    threadListEl.innerHTML = '';
+    for (var i = TC.threads.length - 1; i >= 0; i--) {
+      (function (thread) {
+        if (threadSearchQuery) {
+          var titleMatch = thread.title.toLowerCase().includes(threadSearchQuery);
+          var msgMatch = false;
+          for (var m = 0; m < thread.messages.length; m++) {
+            if (thread.messages[m].content.toLowerCase().includes(threadSearchQuery)) { msgMatch = true; break; }
+          }
+          if (!titleMatch && !msgMatch) return;
+        }
+        var item = document.createElement('div');
+        item.className = 'thread-item' + (thread.id === TC.activeThreadId ? ' active' : '');
+        item.setAttribute('data-testid', 'thread-item');
+        // AC-121: exactly one row carries data-active="true".
+        item.setAttribute('data-active', thread.id === TC.activeThreadId ? 'true' : 'false');
+        item.setAttribute('data-thread-id', thread.id);
+
+        var title = document.createElement('span');
+        title.className = 'thread-title';
+        title.textContent = thread.title;
+        item.appendChild(title);
+
+        var actions = document.createElement('span');
+        actions.className = 'thread-actions';
+        var renBtn = document.createElement('button');
+        renBtn.type = 'button';
+        renBtn.className = 't-act t-ren';
+        renBtn.title = 'Rename';
+        renBtn.setAttribute('data-testid', 'thread-rename-btn');
+        var delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 't-act t-del';
+        delBtn.title = 'Delete';
+        delBtn.setAttribute('data-testid', 'thread-delete-btn');
+        actions.appendChild(renBtn);
+        actions.appendChild(delBtn);
+        item.appendChild(actions);
+
+        item.addEventListener('click', function () { switchThread(thread.id); });
+        renBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          startRename(thread, title, item);
+        });
+        delBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          deleteThread(thread.id);
+        });
+
+        threadListEl.appendChild(item);
+      })(TC.threads[i]);
+    }
+    // AC-119: every path that re-renders the sidebar also re-syncs the header
+    // (switch, create, delete, retitle, sidebar rename).
+    if (window.CurrentChat) window.CurrentChat.refresh();
+  }
+
+  function startRename(thread, titleEl, itemEl) {
+    var inp = document.createElement('input');
+    inp.className = 'thread-rename';
+    inp.setAttribute('data-testid', 'thread-rename-input');
+    inp.value = thread.title;
+    itemEl.replaceChild(inp, titleEl);
+    inp.focus();
+    inp.select();
+    var done = false;
+    function commit() {
+      if (done) return;
+      done = true;
+      var v = inp.value.trim();
+      if (v) {
+        thread.title = v;
+        persistThreads();
+      }
+      renderSidebar();
+    }
+    inp.addEventListener('click', function (e) { e.stopPropagation(); });
+    inp.addEventListener('keydown', function (e) {
+      e.stopPropagation();
+      if (e.key === 'Enter') commit();
+      if (e.key === 'Escape') { done = true; renderSidebar(); }
+    });
+    inp.addEventListener('blur', commit);
+  }
+
+  function deleteThread(id) {
+    confirmDelete('Delete this chat?', function () {
+      // Deleting the thread a stream is writing into: stop the stream so the
+      // reply doesn't keep landing in an object that's about to be dropped.
+      if (TC.streaming && id === TC.streamingThreadId && TC.currentController) {
+        TC.currentController.abort();
+      }
+      TC.threads = TC.threads.filter(function (t) { return t.id !== id; });
+      // Re-render the sidebar immediately so the UI reflects the survivors.
+      renderSidebar();
+      // Enqueue a revisioned PUT with the survivor snapshot to persist the change.
+      persistThreads();
+      if (TC.activeThreadId === id) {
+        if (TC.threads.length) {
+          // AC-122/123: fall back to the NEWEST remaining thread — the row the
+          // sidebar renders at the top — not the oldest.
+          switchThread(TC.threads[TC.threads.length - 1].id);
+        } else {
+          createThread();
+        }
+      }
+    });
+  }
+
+  // Titles are stored in full and truncated at render time by
+  // .thread-title's text-overflow — baking '...' into the string at 30 chars
+  // made a widened sidebar unable to ever reveal more, and pushed the ellipsis
+  // into the header title and its tooltip too. TITLE_CAP only stops a
+  // pathological first message from becoming a pathological title.
+  var TITLE_CAP = 120;
+
+  function capTitle(text) {
+    return text.length > TITLE_CAP ? text.substring(0, TITLE_CAP) : text;
+  }
+
+  function updateTitle(thread, firstMessage) {
+    thread.title = capTitle(firstMessage.trim());
+    renderSidebar();
+  }
+
+  function maybeRetitle(thread) {
+    var generic = thread.title === 'New Chat' ||
+      (/^(hi+|hello|hey|yo|sup|test)\b/i.test(thread.title) && thread.title.length <= 12);
+    if (!generic) return;
+    var reply = null;
+    for (var i = 0; i < thread.messages.length; i++) {
+      if (thread.messages[i].role === 'assistant') { reply = thread.messages[i]; break; }
+    }
+    if (!reply) return;
+    var t = MD.stripThink(reply.content).replace(/[#*`>_]/g, '').replace(/\s+/g, ' ').trim();
+    if (t) {
+      thread.title = capTitle(t);
+      renderSidebar();
+    }
+  }
+
+  function createThread() {
+    TC.threadCounter++;
+    var modelSelect = el('model-select');
+    var thread = {
+      id: TC.threadCounter,
+      title: 'New Chat',
+      messages: [],
+      model: '',
+      locked: false
+    };
+    TC.threads.push(thread);
+    TC.activeThreadId = thread.id;
+    var container = el('chat-container');
+    container.innerHTML = '';
+    container.classList.toggle('show-thinking', TC.showThinking);
+    modelSelect.disabled = false;
+    window.Catalog.restoreSelection();
+    renderSidebar();
+    el('message-input').focus();
+    persistThreads();
+  }
+
+  function switchThread(id) {
+    // AC-118: an open header rename belongs to the thread being left, so it
+    // has to land before activeThreadId moves.
+    if (window.CurrentChat) window.CurrentChat.commitPending();
+    saveThreadModelState();
+    TC.activeThreadId = id;
+    var container = el('chat-container');
+    container.innerHTML = '';
+    container.classList.toggle('show-thinking', TC.showThinking);
+    var thread = TC.threads.find(function (t) { return t.id === id; });
+    if (thread) {
+      renderThreadMessages(thread);
+      restoreThreadModelState(thread);
+      highlightSearchHits();
+    }
+    renderSidebar();
+  }
+
+  if (document.getElementById('thread-search')) {
+    document.getElementById('thread-search').addEventListener('input', function (e) {
+      threadSearchQuery = e.target.value.toLowerCase().trim();
+      renderSidebar();
+      var container = el('chat-container');
+      container.innerHTML = '';
+      container.classList.toggle('show-thinking', TC.showThinking);
+      var thread = TC.threads.find(function (t) { return t.id === TC.activeThreadId; });
+      if (thread) {
+        renderThreadMessages(thread);
+      }
+      highlightSearchHits();
+    });
+  }
+
+  var prevBtn = document.querySelector('[data-testid="search-prev-btn"]');
+  var nextBtn = document.querySelector('[data-testid="search-next-btn"]');
+  if (prevBtn) prevBtn.addEventListener('click', function () { gotoHit(-1); });
+  if (nextBtn) nextBtn.addEventListener('click', function () { gotoHit(1); });
+
+  return {
+    addSources: addSources,
+    persistThreads: persistThreads,
+    saveThreadModelState: saveThreadModelState,
+    restoreThreadModelState: restoreThreadModelState,
+    addBubbleChrome: addBubbleChrome,
+    renderThreadMessages: renderThreadMessages,
+    deleteMessagePair: deleteMessagePair,
+    renderSidebar: renderSidebar,
+    updateTitle: updateTitle,
+    maybeRetitle: maybeRetitle,
+    createThread: createThread,
+    switchThread: switchThread,
+    lockThread: function (thread) {
+      if (!thread || thread.locked) return;
+      thread.locked = true;
+    },
+    // ERD-DELTA v73: hook for app.js to install the GET revision before any mutation can enqueue
+    setHydratedRevision: setHydratedRevision,
+    markHydrated: markHydrated
+  };
+})();
+
+
+
+```
+
+### interface (src/static/index.html) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chat</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/current-chat.css">
+  <link rel="stylesheet" href="/static/sidebar-resize.css">
+</head>
+<body>
+  <div class="app-wrapper">
+    <aside class="sidebar">
+      <button type="button" class="new-thread-btn" id="new-thread-btn" data-testid="new-thread-btn">+ New Chat</button>
+      <input type="text" id="thread-search" class="thread-search" data-testid="thread-search-input" placeholder="Search threads...">
+      <div class="search-hit-nav" hidden>
+        <button type="button" class="hit-nav-btn" data-testid="search-prev-btn">▲</button>
+        <span data-testid="search-hit-count"></span>
+        <button type="button" class="hit-nav-btn" data-testid="search-next-btn">▼</button>
+      </div>
+      <div class="thread-list" id="thread-list"></div>
+    </aside>
+    <div class="sidebar-resizer" id="sidebar-resizer" data-testid="sidebar-resizer" role="separator" aria-orientation="vertical" title="Drag to resize · double-click to reset"></div>
+    <main class="chat-panel">
+      <div class="terminal-titlebar" data-testid="terminal-titlebar">
+        <span class="tl-dot"></span>
+        <span class="tl-dot"></span>
+        <span class="tl-dot"></span>
+        <span class="tl-title">testchat — local session</span>
+      </div>
+      <div class="top-bar">
+        <div class="model-field">
+          <select id="model-select" data-testid="model-select"><option value="">Loading models...</option></select>
+          <a id="manage-in-vortex" data-testid="manage-in-vortex" href="http://127.0.0.1:9000/" target="_blank" rel="noopener">Manage models in Vortex ↗</a>
+        </div>
+        <span class="current-chat-title" id="current-thread-title" data-testid="current-thread-title" title=""></span>
+        <input type="text" class="current-chat-title-input" id="current-thread-title-input" data-testid="current-thread-title-input" autocomplete="off" hidden>
+        <button type="button" class="theme-toggle" id="settings-toggle" data-testid="settings-toggle" title="System prompt">⚙</button>
+        <button type="button" class="theme-toggle no-auto-margin" id="theme-toggle" data-testid="theme-toggle" title="Switch theme">☀️</button>
+        <button type="button" class="theme-toggle no-auto-margin rain-toggle" id="rain-toggle" data-testid="rain-toggle" title="3D rain (matrix only)" aria-pressed="false" hidden>3D</button>
+        <button type="button" class="theme-toggle no-auto-margin" id="fullscreen-toggle" data-testid="fullscreen-toggle" title="Focus mode (Esc to exit)">⛶</button>
+      </div>
+      <div class="chat-container" id="chat-container"></div>
+      <div id="attachment-list" aria-live="polite" data-testid="attachment-list"></div>
+      <div id="attachment-error" role="alert" data-testid="attachment-error"></div>
+      <form class="input-area" id="chat-form">
+        <input type="file" id="attachment-input" data-testid="attachment-input" multiple accept=".txt,.md,.csv,.pdf,.docx,.py,.js,.ts,.c,.h,.cpp,.java,.swift,.json,.html,.css,.rs,.go" hidden>
+        <textarea id="message-input" data-testid="message-input" placeholder="Type a message... (Enter to send, Shift+Enter for newline)" autocomplete="off" rows="1" required></textarea>
+        <button type="button" class="attach-btn" id="attach-btn" data-testid="attach-btn" title="Attach files" aria-label="Attach files">+</button>
+        <button type="button" class="think-toggle" id="think-toggle" data-testid="think-toggle" title="Toggle thinking display">💭</button>
+        <button type="button" class="think-toggle" id="web-toggle" data-testid="web-toggle" title="Search the web for this message">🌐</button>
+        <button type="submit" id="send-btn" data-testid="send-btn">Send</button>
+      </form>
+      <div class="status-strip" id="status-strip" data-testid="status-strip">
+        <span id="status-model">no model</span>
+        <span id="active-model-source" data-testid="active-model-source"></span>
+        <span id="status-ram"></span>
+        <span id="status-save" data-testid="save-status"></span>
+        <span id="status-history" data-testid="history-status"></span>
+        <span class="status-spacer"></span>
+        <span id="status-tps"></span>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-overlay" id="settings-modal" hidden>
+    <div class="modal">
+      <div class="modal-title">System prompt</div>
+      <p class="modal-hint">Sent as the system message at the start of every request — all threads, all models. Leave empty for none.</p>
+      <textarea id="system-prompt-input" data-testid="system-prompt-input" rows="7" placeholder="e.g. You are a concise assistant. Prefer plain language and short answers."></textarea>
+      <p id="settings-status" data-testid="settings-status" class="modal-status" hidden></p>
+      <div class="modal-actions">
+        <button type="button" id="settings-cancel" data-testid="settings-cancel">Cancel</button>
+        <button type="button" id="settings-save" data-testid="settings-save" class="primary">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="delete-confirm-modal" data-testid="delete-confirm-modal" hidden>
+    <div class="modal">
+      <div class="modal-title">Delete?</div>
+      <p id="delete-confirm-text" class="modal-hint"></p>
+      <div class="modal-actions">
+        <button type="button" id="delete-cancel" data-testid="delete-cancel">Cancel</button>
+        <button type="button" id="delete-confirm" data-testid="delete-confirm" class="danger">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/rain.js"></script>
+  <script src="/static/rain3d.js"></script>
+  <script src="/static/markdown.js"></script>
+  <script src="/static/threads.js"></script>
+  <script src="/static/current-chat.js"></script>
+  <script src="/static/sidebar-resize.js"></script>
+  <script src="/static/chrome.js"></script>
+  <script src="/static/catalog.js"></script>
+  <script src="/static/app.js"></script>
+  <script src="/static/decode.js"></script>
+  <script type="module" src="/static/attachments.js"></script>
+</body>
+</html>
+```
+In src/static/threads.js keep each user message's optional attachments array ({name,size,data,text}) intact in snapshots, hydration, edits and queued saves. During renderThreadMessages append one safe attachment-saved span per file to its user bubble via window.Attachments.label(file) (returns a DOM span). Handle early hydration before the deferred module is ready using an equivalent textContent fallback. Preserve raw message text for copy, titles and display. On thread change, creation and active deletion call window.Attachments?.reset() before switching so pending files and outstanding responses never leak to another conversation. Preserve model identity, revisions, old messages and current theme. Verify mentally the seeded thread, both directions of a switch and reopening.
+
+Write EXACTLY one file: src/static/threads.js — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this JavaScript file: ES modules — import only names the source file really exports and export what other files use; const/let, never var; no new dependencies or CDN scripts; no global variables beyond what the brief names; query each element by the exact id or data-* value the page and brief use, and handle a missing element instead of throwing at load (a load-time error breaks the whole page); never an empty catch or a swallowed promise rejection — show or rethrow the failure; no console.log left as application output.
+
+This file already defines and wires: function _safeHttpHref; function el; function setHydratedRevision; function _fingerprint; function _threadPayload; function markHydrated; function _captureSnapshot; function _enqueueMutation; function _drainPersistQueue; function _doPersistPut; function _doPersistDelete; function _doThreadMutation; function _threadSaveFailed; function _handleConflict; function persistThreads; function saveThreadModelState; function restoreThreadModelState; function addBubbleChrome; function addSources; listener a click; function renderThreadMessages; function highlightSearchHits; function updateHitNav; function gotoHit; function pairSpan; function confirmDelete; function deleteMessagePair; function doDeleteMessagePair; function renderSidebar; listener item click; listener renBtn click; listener delBtn click; function startRename; function commit; listener inp click; listener inp keydown; listener inp blur; function deleteThread; function capTitle; function updateTitle; function maybeRetitle; function createThread; function switchThread; listener prevBtn click; listener nextBtn click. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.

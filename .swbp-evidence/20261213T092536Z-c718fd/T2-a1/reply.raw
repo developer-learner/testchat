@@ -1,0 +1,15 @@
+<<<<<<< SEARCH
+          const span = document.createElement('span');
+          span.className = 'attachment-label';
+          span.setAttribute('data-testid', 'attachment-saved');
+          span.textContent = '📎 ' + pending[i].name;
+          bubble.appendChild(span);
+=======
+          bubble.appendChild(window.Attachments.label(pending[i]));
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        if (hasAttachments && window.Attachments && typeof window.Attachments.reset === 'function') {
+=======
+        if (window.Attachments && typeof window.Attachments.reset === 'function') {
+>>>>>>> REPLACE

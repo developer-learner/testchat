@@ -1,0 +1,406 @@
+
+### existing (src/api/threads.py)
+```
+import logging
+from typing import Any, Literal
+from fastapi import APIRouter
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+
+logger = logging.getLogger(__name__)
+
+from src.services.storage import (
+    SnapshotConflict,
+    SnapshotUnavailableError,
+    delete_thread_snapshot,
+    load_versioned_snapshot,
+    quarantine_files,
+    save_thread_snapshot,
+    save_versioned_snapshot,
+)
+from src.services.attachments import Attachment as _Attachment
+
+__all__ = [
+    "Attachment",
+    "SourceLink",
+    "HistoryEntry",
+    "ThreadSnapshot",
+    "ThreadsListResponse",
+    "ThreadsPayload",
+    "ThreadsRevisionPrecondition",
+    "ThreadSavePayload",
+    "validate_attachments",
+]
+
+router = APIRouter()
+
+
+class InvalidAttachmentError(Exception):
+    """Raised when an attachment record violates constraints."""
+
+
+def validate_attachments(
+    attachments: list[dict[str, Any]], role: str
+) -> None:
+    """Validate attachment-specific constraints for a message.
+
+    Raises InvalidAttachmentError on any violation.
+    """
+    if role != "user":
+        if attachments:
+            raise InvalidAttachmentError(
+                "attachments are only allowed on user messages"
+            )
+        return
+    if len(attachments) > 4:
+        raise InvalidAttachmentError("at most four attachments per message")
+    for i, att in enumerate(attachments):
+        if not isinstance(att, dict):
+            raise InvalidAttachmentError(f"attachment at index {i} must be a mapping")
+        name = att.get("name")
+        size = att.get("size")
+        data = att.get("data")
+        text = att.get("text")
+        if not isinstance(name, str) or not name:
+            raise InvalidAttachmentError("attachment name must be a non-empty string")
+        if not isinstance(size, int) or isinstance(size, bool) or size < 0:
+            raise InvalidAttachmentError("attachment size must be a non-negative integer")
+        if not isinstance(data, str):
+            raise InvalidAttachmentError("attachment data must be a string")
+        if text is not None and not isinstance(text, str):
+            raise InvalidAttachmentError("attachment text must be a string or null")
+
+
+class SourceLink(BaseModel):
+    title: str
+    url: str
+
+
+class HistoryEntry(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+    ts: float = 0
+    model: str = ""
+    sources: list[SourceLink] | None = None
+    attachments: list[Attachment] | None = Field(
+        default=None, exclude=True
+    )
+
+
+class ThreadSnapshot(BaseModel):
+    id: int
+    title: str
+    messages: list[HistoryEntry]
+    model: str = ""
+    locked: bool = False
+    revision: int | None = Field(default=None, ge=0)
+
+
+class ThreadsListResponse(BaseModel):
+    threads: list[ThreadSnapshot]
+    revision: int
+    quarantined: bool
+
+
+class ThreadsPayload(BaseModel):
+    revision: int = Field(ge=0)
+    threads: list[ThreadSnapshot]
+
+
+class ThreadsRevisionPrecondition(BaseModel):
+    revision: int = Field(ge=0)
+
+
+class ThreadSavePayload(BaseModel):
+    revision: int = Field(ge=0)
+    thread: ThreadSnapshot
+
+
+def _validate_snapshot_document(document: Any) -> bool:
+    if isinstance(document, dict):
+        threads = document.get("threads")
+        if not isinstance(threads, list):
+            raise ValueError("threads not a list")
+    elif isinstance(document, list):
+        threads = document
+    else:
+        raise ValueError("invalid document shape")
+    for item in threads:
+        snapshot = ThreadSnapshot.model_validate(item)
+        for msg_data in snapshot.messages:
+            raw_atts = msg_data.attachments or []
+            dicts: list[dict[str, object]] = []
+            for a in raw_atts:
+                dicts.append(a if isinstance(a, dict) else a.model_dump())
+            try:
+                validate_attachments(dicts, msg_data.role)
+            except InvalidAttachmentError as exc:
+                raise ValueError(str(exc)) from exc
+    return True
+
+
+@router.get("/api/v1/threads")
+def get_threads():
+    try:
+        threads, revision = load_versioned_snapshot(
+            validator=_validate_snapshot_document
+        )
+    except SnapshotUnavailableError:
+        return JSONResponse({"detail": "snapshot unavailable"}, status_code=503)
+    quarantined = bool(quarantine_files())
+    return ThreadsListResponse(
+        threads=threads, revision=revision, quarantined=quarantined
+    ).model_dump(exclude_none=True)
+
+
+@router.put("/api/v1/threads")
+def put_threads(payload: ThreadsPayload) -> dict[str, Any]:
+    for t in payload.threads:
+        for msg in t.messages:
+            if msg.role not in ("user", "assistant"):
+                return JSONResponse(content={"detail": "Invalid role"}, status_code=422)
+            raw_atts = msg.attachments or []
+            dicts: list[dict[str, object]] = []
+            for a in raw_atts:
+                dicts.append(a if isinstance(a, dict) else a.model_dump())
+            try:
+                validate_attachments(dicts, msg.role)
+            except InvalidAttachmentError as exc:
+                return JSONResponse(
+                    status_code=422, content={"detail": str(exc)}
+                )
+    serialized = [t.model_dump(exclude_none=True) for t in payload.threads]
+    for i, t in enumerate(payload.threads):
+        for j, msg in enumerate(t.messages):
+            if msg.attachments is not None:
+                serialized[i]["messages"][j]["attachments"] = [
+                    a if isinstance(a, dict) else a.model_dump()
+                    for a in msg.attachments
+                ]
+    for item in serialized:
+        try:
+            ThreadSnapshot(**item)
+        except Exception:
+            return JSONResponse(
+                content={"detail": "Malformed payload"}, status_code=422
+            )
+    try:
+        new_revision = save_versioned_snapshot(serialized, payload.revision)
+    except SnapshotConflict as exc:
+        return JSONResponse(
+            status_code=409,
+            content={
+                "error": "revision_conflict",
+                "current_revision": exc.current_revision,
+            },
+        )
+    return {"status": "ok", "revision": new_revision}
+
+
+@router.delete("/api/v1/threads")
+def delete_threads(body: ThreadsRevisionPrecondition | None = None):
+    if body is None or not isinstance(body, ThreadsRevisionPrecondition):
+        return JSONResponse(
+            status_code=422,
+            content={"detail": "Missing required field: revision"},
+        )
+    try:
+        new_revision = save_versioned_snapshot([], body.revision)
+    except SnapshotConflict as exc:
+        return JSONResponse(
+            status_code=409,
+            content={
+                "error": "revision_conflict",
+                "current_revision": exc.current_revision,
+            },
+        )
+    return {"status": "ok", "revision": new_revision}
+
+
+@router.put("/api/v1/threads/{thread_id}")
+def put_thread(thread_id: int, payload: ThreadSavePayload) -> dict[str, Any]:
+    if payload.thread.id != thread_id:
+        return JSONResponse(
+            status_code=422, content={"detail": "thread id mismatch"}
+        )
+    for msg in payload.thread.messages:
+        try:
+            validate_attachments(msg.attachments or [], msg.role)
+        except InvalidAttachmentError as exc:
+            return JSONResponse(
+                status_code=422, content={"detail": str(exc)}
+            )
+    thread = payload.thread.model_dump(exclude_none=True)
+    thread.pop("revision", None)
+    for i, msg in enumerate(payload.thread.messages):
+        if msg.attachments is not None:
+            thread["messages"][i]["attachments"] = [
+                a if isinstance(a, dict) else a.model_dump()
+                for a in msg.attachments
+            ]
+    logger.debug("saving thread %d at revision %d", thread_id, payload.revision)
+    try:
+        new_revision = save_thread_snapshot(thread, payload.revision)
+    except SnapshotConflict as exc:
+        return JSONResponse(
+            status_code=409,
+            content={
+                "error": "revision_conflict",
+                "current_revision": exc.current_revision,
+            },
+        )
+    except SnapshotUnavailableError:
+        return JSONResponse({"detail": "snapshot unavailable"}, status_code=503)
+    return {"status": "ok", "revision": new_revision}
+
+
+@router.delete("/api/v1/threads/{thread_id}")
+def delete_thread(thread_id: int, body: ThreadsRevisionPrecondition | None = None):
+    if body is None:
+        return JSONResponse(
+            status_code=422, content={"detail": "Missing required field: revision"}
+        )
+    logger.debug("deleting thread %d at revision %d", thread_id, body.revision)
+    try:
+        delete_thread_snapshot(thread_id, body.revision)
+    except SnapshotConflict as exc:
+        return JSONResponse(
+            status_code=409,
+            content={
+                "error": "revision_conflict",
+                "current_revision": exc.current_revision,
+            },
+        )
+    except SnapshotUnavailableError:
+        return JSONResponse({"detail": "snapshot unavailable"}, status_code=503)
+    return {"status": "ok"}
+
+```
+
+### interface (src/services/attachments.py) — its interface; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+class Attachment
+def extract_file(name: str, raw: bytes) -> dict[str, str | int]
+```
+In src/api/threads.py extend the persisted user message model for both bulk and per-thread save plus readback. From src.services.attachments import Attachment. Accept optional attachments: list[Attachment] (at most four per message) on user messages only. Preserve the original absence of the key on all legacy messages, including assistant messages. Keep present fields name,size,data,text intact through existing serialization. Validate at input before writing (bad record -> 422). Preserve existing optimistic revisions, normal source lists, snapshot shape and delete behavior. Expose a public validate_attachments function implementing the attachment-specific constraints and call it in message validation. Define __all__ as a list near the top of the module (before any reference to it) containing at minimum the module's existing public names plus validate_attachments; append to it rather than conditionally checking whether it exists. Check mentally a legacy roundtrip then saving a new user with files and a rejected write.
+
+Write EXACTLY one file: src/api/threads.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+The previous attempt failed with: lint failed (D-74): /home/lima.guest/swbp-runs/testchat/20261213T081142Z-81e341/ws/src/api/threads.py:21:5: F822 Undefined name `Attachment` in `__all__` /home/lima.guest/swbp-runs/testchat/20261213T081142Z-81e341/ws/src/api/threads.py:82:23: F821 Undefined name `Attachment`.
+
+That attempt changed the file like this (unified diff) — do not repeat a change that did not fix the failure:
+diff --git a/src/api/threads.py b/src/api/threads.py
+index c0dc7c4..fc258fc 100644
+--- a/src/api/threads.py
++++ b/src/api/threads.py
+@@ -1,8 +1,11 @@
++import logging
+ from typing import Any, Literal
+ from fastapi import APIRouter
+ from fastapi.responses import JSONResponse
+ from pydantic import BaseModel, Field
+ 
++logger = logging.getLogger(__name__)
++
+ from src.services.storage import (
+     SnapshotConflict,
+     SnapshotUnavailableError,
+@@ -14,11 +17,8 @@ from src.services.storage import (
+ )
+ from src.services.attachments import Attachment as _Attachment
+ 
+-# Re-export so the public API surface includes Attachment.
+-__all__.append("Attachment")
+-Attachment = _Attachment
+-
+ __all__ = [
++    "Attachment",
+     "SourceLink",
+     "HistoryEntry",
+     "ThreadSnapshot",
+@@ -51,9 +51,9 @@ def validate_attachments(
+         return
+     if len(attachments) > 4:
+         raise InvalidAttachmentError("at most four attachments per message")
+-    for att in attachments:
++    for i, att in enumerate(attachments):
+         if not isinstance(att, dict):
+-            raise InvalidAttachmentError("attachment must be a mapping")
++            raise InvalidAttachmentError(f"attachment at index {i} must be a mapping")
+         name = att.get("name")
+         size = att.get("size")
+         data = att.get("data")
+@@ -79,7 +79,7 @@ class HistoryEntry(BaseModel):
+     ts: float = 0
+     model: str = ""
+     sources: list[SourceLink] | None = None
+-    attachments: list[dict[str, Any]] | None = Field(
++    attachments: list[Attachment] | None = Field(
+         default=None, exclude=True
+     )
+ 
+@@ -125,8 +125,12 @@ def _validate_snapshot_document(document: Any) -> bool:
+     for item in threads:
+         snapshot = ThreadSnapshot.model_validate(item)
+         for msg_data in snapshot.messages:
++            raw_atts = msg_data.attachments or []
++            dicts: list[dict[str, object]] = []
++            for a in raw_atts:
++                dicts.append(a if isinstance(a, dict) else a.model_dump())
+             try:
+-                validate_attachments(msg_data.attachments or [], msg_data.role)
++                validate_attachments(dicts, msg_data.role)
+             except InvalidAttachmentError as exc:
+                 raise ValueError(str(exc)) from exc
+     return True
+@@ -152,8 +156,12 @@ def put_threads(payload: ThreadsPayload) -> dict[str, Any]:
+         for msg in t.messages:
+             if msg.role not in ("user", "assistant"):
+                 return JSONResponse(content={"detail": "Invalid role"}, status_code=422)
++            raw_atts = msg.attachments or []
++            dicts: list[dict[str, object]] = []
++            for a in raw_atts:
++                dicts.append(a if isinstance(a, dict) else a.model_dump())
+             try:
+-                validate_attachments(msg.attachments or [], msg.role)
++                validate_attachments(dicts, msg.role)
+             except InvalidAttachmentError as exc:
+                 return JSONResponse(
+                     status_code=422, content={"detail": str(exc)}
+@@ -227,6 +235,7 @@ def put_thread(thread_id: int, payload: ThreadSavePayload) -> dict[str, Any]:
+                 a if isinstance(a, dict) else a.model_dump()
+                 for a in msg.attachments
+             ]
++    logger.debug("saving thread %d at revision %d", thread_id, payload.revision)
+     try:
+         new_revision = save_thread_snapshot(thread, payload.revision)
+     except SnapshotConflict as exc:
+@@ -248,6 +257,7 @@ def delete_thread(thread_id: int, body: ThreadsRevisionPrecondition | None = Non
+         return JSONResponse(
+             status_code=422, content={"detail": "Missing required field: revision"}
+         )
++    logger.debug("deleting thread %d at revision %d", thread_id, body.revision)
+     try:
+         delete_thread_snapshot(thread_id, body.revision)
+     except SnapshotConflict as exc: Fix the cause, do not just retry the same content. NOTE: the file may already contain a previous attempt's partial work — its CURRENT content is the file block already in this message (you have no tools; do not try to read or open anything), so find the SMALLEST remaining delta that satisfies the brief, and emit only that; if the file already satisfies the brief, reply === NO CHANGES ===. Do not re-describe or re-apply work that is already present.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+This file already defines and wires: class InvalidAttachmentError; function validate_attachments; class SourceLink; class HistoryEntry; class ThreadSnapshot; class ThreadsListResponse; class ThreadsPayload; class ThreadsRevisionPrecondition; class ThreadSavePayload; function _validate_snapshot_document; function get_threads; function put_threads; function delete_threads; function put_thread; function delete_thread. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.

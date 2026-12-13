@@ -1,5 +1,5 @@
 import logging
-from typing import Literal
+from typing import Literal, Optional
 
 from fastapi import APIRouter
 from pydantic import BaseModel
@@ -14,6 +14,11 @@ router = APIRouter(prefix="/api/v1")
 class ModelInfo(BaseModel):
     id: str
     source: Literal["lmstudio", "router"]
+    identity: Optional[str] = None
+    display_name: Optional[str] = None
+    quant: Optional[str] = None
+    engine: Optional[str] = None
+    runtime: Optional[str] = None
 
 
 class RouterStatus(BaseModel):

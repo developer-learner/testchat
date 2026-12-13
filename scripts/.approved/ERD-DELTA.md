@@ -1,162 +1,503 @@
-# ERD-DELTA v129 — Local model loader retired (Vortex owns lifecycle)
+# ERD-DELTA v144 — Conversation attachments M2: images and scanned PDFs
 
-Freeze context: since T9 (v126) the browser exposes no model-lifecycle
-control, and the CEO reports Vortex serves every model in use. The backend
-that can still spawn, discover and kill model-server processes is retired.
-CEO decisions 2026-12-02: delete (not a switchable module); the last
-loader-bearing commit is kept as the git tag `archive/local-loader`
-(`c6b9185`); no in-app fallback model source. Retained: LM Studio discovery
-via `LLM_ENDPOINT`, the Vortex ready set (`VORTEX_URL`), chat routing, the
-status strip RAM readout.
-
-Seat note: the CEO assigned the TPM seat to the conductor LLM for this
-milestone, which had already read `src/` — INV-1 independence (tests authored
-without seeing the implementation) is knowingly waived for v129. Routing: the
-build is a deterministic deletion with an exact oracle, so it lands as a
-D-132 direct fix rather than an orchestrate run; the briefs below are the
-complete specification of each file's change either way.
-
-## Design (by file)
-
-- `src/services/models.py` — delete the script-model registry and every
-  process-lifecycle helper: `SCRIPT_MODELS`, the `NEMOTRON_*` / `DEEPSEEK_*`
-  constants, `SCRIPT_MODEL_TERMINATE_GRACE_SECONDS`, `_find_listening_pid`,
-  `_terminate_pid`, `_pid_is_model_server`, the sidecar helpers,
-  `_script_processes`, `_nemotron_process`, `_load_lock`, `_synchronized`,
-  `get_script_model`, `_sync_nemotron_alias`, `_get_process`, `_set_process`,
-  `_responds_ready`, `is_script_model_loaded`, `_terminate_process`,
-  `load_script_model`, `unload_script_model`, `list_model_catalog`,
-  `is_nemotron_loaded`, `load_nemotron`, `unload_nemotron`. `list_models()`
-  keeps the LM Studio block and `router_models()`; the script-model loop is
-  removed. The router seams are unchanged. The `psutil` import goes.
-- `src/api/models.py` — keep `GET /api/v1/models` (`ModelInfo`,
-  `RouterStatus`, `ModelsListResponse`). Delete the catalog route,
-  `CatalogEntry` and its list schema, the script-model and nemotron
-  load/unload routes, their response schemas and aliases, `_load_response`,
-  `_unload_response`, and `_require_same_origin` (no remaining caller).
-  `ModelInfo.source` narrows to `Literal["lmstudio", "router"]`.
-- `src/api/chat.py` — delete the script-model branch (lookup, 422 when not
-  loaded, script endpoint override). Routing becomes: router-ready model →
-  router endpoint; anything else → default path.
-- `src/api/status.py` — delete the per-model RSS and loadable estimate
-  (`_script_model_rss_gb`, `_nemotron_rss_gb`, `_loadable_gb`); the payload is
-  `ram_used_gb`, `ram_total_gb`, `web_configured`.
-- `src/static/app.js` — the status-strip renderer drops the per-model RSS,
-  nemotron and loadable segments; it shows `RAM used/total GB`.
-
-Out of the coder lane, same change set: `psutil` leaves `requirements.txt` if
-nothing else imports it; `scripts/run-server-0731-*.sh` (loader launchers)
-are deleted; `docs/archive/local-loader.md` records the removal and restore
-command.
+Images (PNG, JPEG, WebP) and scanned PDFs become attachments. They are kept as records with no text and sent to vision-capable models as labelled images after the question; scanned PDFs are rendered page by page. A model is vision-capable only when listed in the `VISION_MODELS` environment variable (comma-separated model ids), because Vortex does not advertise the capability. `vision.py` holds the checks, `imaging.py` the rendering. New dependencies: `pypdfium2==5.15.2` and `pillow==13.0.0`. Also re-cuts the flaky delete-then-reload browser test (backlog P2) to wait for the server-side delete before reloading.
 
 ## Changed acceptance criteria
 
-- **AC-208 (new):** no lifecycle or catalog route is served.
-- **AC-209 (new):** the model list holds only `lmstudio` / `router` sources;
-  `ModelInfo` rejects others.
-- **AC-210 (new):** a former script-model id routes like any other id — no
-  pre-stream 422.
-- **AC-211 (new):** status reports RAM + `web_configured`, no script-model
-  fields.
-- **AC-212 (new):** the model service exposes no process-lifecycle symbol.
-- **AC-205 (amended):** the non-blocking pre-stream check is now the router
-  probe (test rewritten onto `is_router_model`).
+- AC-248: WHEN a PNG, JPEG or WebP image is supplied, Testchat SHALL keep its name, byte length and original bytes as an image record with its media type and no text.
+- AC-249: WHEN a PDF has any page without extractable text, Testchat SHALL keep it as a scanned-PDF record with no text instead of refusing it.
+- AC-250: IF input is blank, binary, unreadable, encrypted, oversized or unsupported, an image whose content does not match its extension, or a PDF with a blank page or more than 20 scanned pages, Testchat SHALL refuse it with a readable explanation and leave the draft usable.
+- AC-251: WHEN a user sends a question with images or scanned PDFs, Testchat SHALL save them with that user message beside any documents, and SHALL reject a record whose kind, media type and text disagree such that saved history remains unchanged.
+- AC-252: WHEN a question includes images and the selected model is listed in VISION_MODELS, Testchat SHALL send them in the current user turn after the question, each labelled with its file name, together with documents, history and web-search sources. Only the question may feed web search.
+- AC-253: WHEN a scanned PDF is sent, Testchat SHALL send each page as its own labelled image in page order, and SHALL resize every image so its longest edge is at most 1600 pixels.
+- AC-254: IF the selected model is not listed in VISION_MODELS, the conversation's images and scanned pages exceed 20, or image data is unreadable, Testchat SHALL refuse with a readable message before web search or inference, such that no model request is made. It SHALL never silently drop an image.
+- AC-255: WHEN choosing files, the picker SHALL offer PNG, JPEG and WebP alongside documents, and each pending image SHALL show a thumbnail beside its name and size.
+- AC-256: WHEN asking a follow-up in a conversation with images, including after a reload, Testchat SHALL send the saved images again without re-attaching them.
+- AC-257: WHEN preparing a request, Testchat SHALL send documents as text and images and scanned PDFs as images, never one as the other.
 
 ## Superseded acceptance criteria
 
-- **AC-5, AC-6** (load idempotent / load deadline) — loader retired.
-- **AC-9 … AC-12** (M5 nemotron / script-model chat routing and the
-  not-loaded 422) — superseded by AC-210.
-- **AC-60, AC-61** (loadable-memory estimate) — superseded by AC-211.
-- **AC-102 … AC-106** (process-lifecycle outcomes and failure paths) —
-  loader retired.
-- **AC-149 … AC-151** (deepseek-0731 registry entry and its schema sources)
-  — superseded by AC-209 / AC-212.
-- **AC-163 … AC-165** (unidentified-listener refusal, sidecar
-  identification, non-blocking load) — loader retired.
-- **AC-176, catalog half** ("router models never in the catalog") — the
-  catalog route is retired (AC-208); the list half stands.
-- **AC-207** (RAM readout finds an external script-model server by port) —
-  superseded by AC-211.
-
-Retired test files: `tests/test_model_lifecycle.py`,
-`tests/test_nemotron_config.py` (REMOVED). Retired functions: 16 in
-`tests/test_models_api.py`, 17 in `tests/test_models_service.py`, 4 in
-`tests/test_chat_model_routing.py`, 1 each in
-`tests/test_live_fix_regressions.py` (AC-207), `tests/test_router_route.py`
-(catalog) and `tests/test_status_api.py` (loadable). UI tests that stub
-`/api/v1/models/catalog` with `page.route` are unchanged: an unused stub is
-inert once the page stops fetching the catalog.
+- AC-227: superseded by AC-250. Image-only PDFs are no longer refused (AC-249); `tests/test_attachment_files.py::test_unreadable_files` now cites AC-250 with unchanged cases (its blank PDF is still refused as a blank page).
 
 ## Changed files
 
-- `src/services/models.py` — loader deleted; `list_models` loses the
-  script-model loop.
-- `src/api/models.py` — lifecycle/catalog routes and schemas deleted;
-  `ModelInfo.source` narrowed.
-- `src/api/chat.py` — script-model routing branch deleted.
-- `src/api/status.py` — script-model status fields deleted.
-- `src/static/app.js` — status strip renders RAM only.
+- `src/services/vision.py` — NEW
+- `src/services/imaging.py` — NEW
+- `src/services/attachments.py` — EDIT
+- `src/services/llm.py` — EDIT
+- `src/api/chat.py` — EDIT
+- `src/static/attachments.js` — EDIT
+- `src/static/index.html` — EDIT
+- `src/static/app.js` — EDIT
 
-## Coder briefs (verbatim)
-
-### T1 — src/services/models.py (delete the loader)
-
-Edit only `src/services/models.py`. Delete these module-level names and their definitions: every `NEMOTRON_*` and `DEEPSEEK_*` constant, `SCRIPT_MODEL_TERMINATE_GRACE_SECONDS`, `_find_listening_pid`, `_terminate_pid`, `_pid_is_model_server`, `_SIDECAR_DIR` and every sidecar helper (`_sidecar_path`, `_write_sidecar`, `_read_sidecar`, `_remove_sidecar`, `_sidecar_identifies` and their constants), `SCRIPT_MODELS`, `_script_processes`, `_nemotron_process`, `_load_lock`, `_F`, `_synchronized`, `get_script_model`, `_sync_nemotron_alias`, `_get_process`, `_set_process`, `_responds_ready`, `is_script_model_loaded`, `_terminate_process`, `load_script_model`, `unload_script_model`, `list_model_catalog`, `is_nemotron_loaded`, `load_nemotron`, `unload_nemotron`. In `list_models()` delete the final loop over `SCRIPT_MODELS`; keep the LM Studio block and `models.extend(router_models())`. Keep `_router_base_url`, `is_router_configured`, `router_chat_endpoint`, `_router_probe`, `router_models`, `is_router_model`, `router_status` unchanged. Remove imports left unused (`psutil`, `signal`, `subprocess`, `threading`, `time`, `functools`, `json`, `Callable`, `TypeVar`, `urlparse` as applicable). Update the module docstring to "Model discovery: LM Studio list and the Vortex ready set." Self-verify: `ruff check` and `mypy --explicit-package-bases` pass; none of the deleted names remains in the file.
-
-### T2 — src/api/models.py (delete lifecycle routes)
-
-Edit only `src/api/models.py`. Keep `ModelInfo`, `RouterStatus`, `ModelsListResponse` and the `GET /models` route. Change `ModelInfo.source` to `Literal["lmstudio", "router"]`. Delete the `GET /models/catalog` route, `CatalogEntry` and its response model, both `/script-models/{model_id}/load|unload` routes, both `/nemotron/load|unload` routes, `ScriptModelLoadResponse`, `ScriptModelUnloadResponse`, `NemotronLoadResponse`, `NemotronUnloadResponse`, `_load_response`, `_unload_response`, `_require_same_origin`, and imports left unused. Self-verify: `app.openapi()["paths"]` lists `/api/v1/models` and none of the deleted paths; ruff and mypy pass.
-
-### T3 — src/api/chat.py (delete script-model routing)
-
-Edit only `src/api/chat.py`. In `chat()`, delete the `get_script_model` lookup, the `is_script_model_loaded` check with its 422 `HTTPException`, and the script endpoint override. The remaining routing is: `if request.model and models_mod.is_router_configured() and models_mod.is_router_model(request.model): endpoint_override = models_mod.router_chat_endpoint()`. Remove the `get_script_model, is_script_model_loaded` import and `HTTPException` if unused; keep the comments about the sync handler accurate (the blocking check is the router probe). Self-verify: a chat naming `nemotron` with no router returns 200 with `endpoint_override=None`.
-
-### T4 — src/api/status.py (RAM only)
-
-Edit only `src/api/status.py`. Delete `_script_model_rss_gb`, `_nemotron_rss_gb`, `_loadable_gb` and the `models_service` import. `get_status()` returns exactly `{"ram_used_gb": ..., "ram_total_gb": ..., "web_configured": websearch.is_configured()}` with the existing rounding. Keep `_ram_totals` unchanged. Self-verify: no `nemotron`, `loadable` or `rss` remains; ruff and mypy pass.
-
-### T5 — src/static/app.js (status strip)
-
-Edit only `src/static/app.js`. In the status-poll renderer, delete the `d.models` loop, the `d.nemotron_loaded` branch and the `d.loadable_gb` branch, so the strip text is `'RAM ' + d.ram_used_gb + '/' + d.ram_total_gb + ' GB'`. Fix the nearby comment that mentions an unloaded script model so it no longer refers to script models. Self-verify: `grep -n 'loadable_gb\|nemotron\|rss_gb' src/static/app.js` prints nothing.
-
-## Task DAG
-
-`src/api/models.py` depends on `src/services/models.py`
-`src/api/chat.py` depends on `src/services/models.py`
-`src/api/status.py` depends on `src/services/models.py`
-
-Task order: T1 (src/services/models.py) -> T2 (src/api/models.py) -> T3 (src/api/chat.py) -> T4 (src/api/status.py) -> T5 (src/static/app.js)
+Acceptance-only carry (no_edit_files): `src/api/threads.py`, `src/static/threads.js`. `tests/conftest.py` adds `VISION_MODELS` for the app under test.
 
 ## Test-to-file mapping
 
-(Carried tests modified in this delta: the three LM Studio list tests now
-use a URL-scoped `httpx.get` fake (S6), and the router list test drops its
-`is_script_model_loaded` monkeypatch.)
+* `tests/test_attachment_images.py::test_image_record` -> `src/services/attachments.py`
+* `tests/test_attachment_images.py::test_scanned_pdf_record` -> `src/services/attachments.py`
+* `tests/test_attachment_images.py::test_unusable_images_refused` -> `src/services/attachments.py`
+* `tests/test_attachment_images.py::test_saved_image_record` -> `src/services/attachments.py`
+* `tests/test_attachment_files.py::test_unreadable_files` -> `src/services/attachments.py`
+* `tests/test_attachment_images.py::test_images_reach_vision_model` -> `src/api/chat.py`
+* `tests/test_attachment_images.py::test_scan_pages_and_resizing` -> `src/api/chat.py`
+* `tests/test_attachment_images.py::test_refusals_before_inference` -> `src/api/chat.py`
+* `tests/test_ui_attachment_images.py::test_images_and_documents_split` -> `src/static/attachments.js`
+* `tests/test_ui_attachment_images.py::test_image_preview_and_send` -> `src/static/app.js`
+* `tests/test_ui_attachment_images.py::test_image_kept_for_follow_ups` -> `src/static/app.js`
+* `tests/test_ui.py::test_reload_after_current_deleted_opens_newest_remaining` -> `src/static/threads.js`
 
-* `tests/test_loader_retired.py::test_retired_lifecycle_route_is_not_served`
-  -> `src/api/models.py`
-* `tests/test_loader_retired.py::test_list_models_never_lists_a_script_model`
-  -> `src/services/models.py`
-* `tests/test_loader_retired.py::test_model_info_rejects_a_script_model_source`
-  -> `src/api/models.py`
-* `tests/test_loader_retired.py::test_model_info_accepts_lmstudio_and_router_sources`
-  -> `src/api/models.py`
-* `tests/test_loader_retired.py::test_chat_with_a_former_script_model_id_takes_the_default_path`
-  -> `src/api/chat.py`
-* `tests/test_loader_retired.py::test_status_has_no_script_model_fields`
-  -> `src/api/status.py`
-* `tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol`
-  -> `src/services/models.py`
-* `tests/test_live_fix_regressions.py::test_chat_precheck_does_not_stall_other_requests`
-  -> `src/api/chat.py`
-* `tests/test_status_api.py::test_status_existing_fields_survive`
-  -> `src/api/status.py`
-* `tests/test_models_api.py::test_list_models_includes_lmstudio_loaded_instances`
-  -> `src/api/models.py`
-* `tests/test_models_service.py::test_list_models_includes_lmstudio_loaded_instances`
-  -> `src/services/models.py`
-* `tests/test_models_service.py::test_list_models_returns_empty_on_non_2xx`
-  -> `src/services/models.py`
-* `tests/test_router_route.py::test_router_models_included_in_list_models`
-  -> `src/services/models.py`
+## Task DAG
+
+Task order: T7 (src/services/vision.py) -> T8 (src/services/imaging.py) -> T6 (src/services/attachments.py) -> T9 (src/services/llm.py) -> T2 (src/api/chat.py) -> T1 (src/static/attachments.js) -> T10 (src/static/index.html) -> T3 (src/static/app.js) -> T5 (src/api/threads.py) -> T4 (src/static/threads.js)
+
+`src/services/imaging.py` depends on `src/services/vision.py`
+`src/services/attachments.py` depends on `src/services/imaging.py`
+`src/services/llm.py` depends on `src/services/attachments.py`
+`src/api/chat.py` depends on `src/services/llm.py`
+`src/static/attachments.js` depends on `src/api/chat.py`
+`src/static/index.html` depends on `src/static/attachments.js`
+`src/static/app.js` depends on `src/static/index.html`
+`src/api/threads.py` depends on `src/static/app.js`
+`src/static/threads.js` depends on `src/api/threads.py`
+
+## Coder briefs (verbatim)
+
+### T7 — src/services/vision.py (new)
+
+Create src/services/vision.py with exactly this content. Write nothing else.
+
+```python
+"""Attachment image checks (M2)."""
+
+import io
+import os
+
+import pypdfium2 as pdfium  # type: ignore[import-untyped]
+from PIL import Image
+
+IMAGE_EXTENSIONS: dict[str, tuple[str, str]] = {
+    ".png": ("PNG", "image/png"),
+    ".jpg": ("JPEG", "image/jpeg"),
+    ".jpeg": ("JPEG", "image/jpeg"),
+    ".webp": ("WEBP", "image/webp"),
+}
+NO_VISION_MESSAGE = (
+    "The selected model can't read images. Choose a model that supports "
+    "images, or start a new conversation without them."
+)
+
+
+def image_media_type(raw: bytes, ext: str) -> str:
+    fmt, media_type = IMAGE_EXTENSIONS[ext]
+    try:
+        with Image.open(io.BytesIO(raw)) as image:
+            actual = image.format
+            image.verify()
+    except Exception as exc:
+        raise ValueError("File is not a readable image") from exc
+    if actual != fmt:
+        raise ValueError(f"File content is {actual}, which does not match its {ext} extension")
+    return media_type
+
+
+def is_scanned_pdf(raw: bytes) -> bool:
+    try:
+        pdf = pdfium.PdfDocument(raw)
+    except pdfium.PdfiumError as exc:
+        raise ValueError("PDF is encrypted or damaged") from exc
+    pages = [pdf[i] for i in range(len(pdf))]
+    textless = [p for p in pages if p.get_textpage().count_chars() == 0]
+    if not textless:
+        return False
+    if len(pages) > 20:
+        raise ValueError(f"Scanned PDF has {len(pages)} pages; maximum is 20")
+    for i, page in enumerate(pages):
+        if page in textless and not list(page.get_objects(filter=(pdfium.raw.FPDF_PAGEOBJ_IMAGE,))):
+            raise ValueError(f"Page {i + 1} is blank")
+    return True
+
+
+def check_record(kind: str | None, media_type: str | None, text: str) -> None:
+    if kind is None and (not text.strip() or media_type is not None):
+        raise ValueError("Bad document record")
+    if kind == "image" and media_type not in ("image/png", "image/jpeg", "image/webp"):
+        raise ValueError("Bad image media type")
+    if kind == "scan" and media_type != "application/pdf":
+        raise ValueError("Bad scan media type")
+    if kind is not None and text:
+        raise ValueError("Image records carry no text")
+
+
+def is_vision_model(model: str | None) -> bool:
+    name = model or os.environ.get("LLM_MODEL", "")
+    allowed = [m.strip() for m in os.environ.get("VISION_MODELS", "").split(",")]
+    return bool(name) and name in allowed
+```
+
+### T8 — src/services/imaging.py (new)
+
+Create src/services/imaging.py with exactly this content. Write nothing else.
+
+```python
+"""Prepare attached images and scanned PDFs for a vision model (M2)."""
+
+import base64
+import io
+
+import pypdfium2 as pdfium  # type: ignore[import-untyped]
+from PIL import Image, ImageOps
+
+from src.services import vision
+
+MAX_IMAGE_PARTS = 20
+MAX_EDGE = 1600
+
+
+def _data_url(image: Image.Image) -> str:
+    image = ImageOps.exif_transpose(image)
+    rgba = image.convert("RGBA")
+    flat = Image.new("RGB", rgba.size, "white")
+    flat.paste(rgba, mask=rgba.getchannel("A"))
+    flat.thumbnail((MAX_EDGE, MAX_EDGE))
+    out = io.BytesIO()
+    flat.save(out, "PNG")
+    return "data:image/png;base64," + base64.b64encode(out.getvalue()).decode()
+
+
+def _parts(name: str, media_type: str, raw: bytes) -> list[tuple[str, str]]:
+    if media_type not in ("application/pdf", "image/png", "image/jpeg", "image/webp"):
+        raise ValueError(f"Unsupported image type {media_type}")
+    if media_type == "application/pdf":
+        pdf = pdfium.PdfDocument(raw)
+        result = []
+        for i in range(len(pdf)):
+            page = pdf[i]
+            scale = min(MAX_EDGE / max(page.get_size()), 2.0)
+            result.append((f"{name} page {i + 1}", _data_url(page.render(scale=scale).to_pil())))
+        return result
+    with Image.open(io.BytesIO(raw)) as image:
+        return [(name, _data_url(image))]
+
+
+def prepare_images(model: str | None, refs: list[dict[str, str]]) -> list[tuple[str, str]]:
+    if not vision.is_vision_model(model):
+        raise ValueError(vision.NO_VISION_MESSAGE)
+    parts: list[tuple[str, str]] = []
+    for ref in refs:
+        try:
+            raw = base64.b64decode(ref["data"], validate=True)
+            parts.extend(_parts(ref["name"], ref["media_type"], raw))
+        except Exception as exc:
+            raise ValueError(f"{ref['name']} could not be read as an image") from exc
+        if len(parts) > MAX_IMAGE_PARTS:
+            raise ValueError(
+                f"This conversation has more than {MAX_IMAGE_PARTS} images or scanned "
+                f"pages; the limit is {MAX_IMAGE_PARTS}. Start a new conversation."
+            )
+    return parts
+```
+
+### T6 — src/services/attachments.py (edit)
+
+Reply with exactly these 10 SEARCH/REPLACE blocks for src/services/attachments.py, copied exactly, in order. Change nothing else.
+
+```
+<<<<<<< SEARCH
+from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
+=======
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator, model_validator
+
+from src.services import vision
+>>>>>>> REPLACE
+```
+```
+<<<<<<< SEARCH
+    text: str
+=======
+    text: str
+    kind: Literal["image", "scan"] | None = None
+    media_type: str | None = None
+
+    @model_validator(mode="after")
+    def _check_kind(self) -> "Attachment":
+        vision.check_record(self.kind, self.media_type, self.text)
+        return self
+>>>>>>> REPLACE
+```
+```
+<<<<<<< SEARCH
+        if not v or not v.strip():
+            raise ValueError("Text must be non-blank")
+=======
+        # Non-blank text is checked per kind in _check_kind (M2).
+>>>>>>> REPLACE
+```
+```
+<<<<<<< SEARCH
+    if ext in _TEXT_EXTENSIONS:
+=======
+    kind: Literal["image", "scan"] | None = None
+    media_type: str | None = None
+    if ext in _TEXT_EXTENSIONS:
+>>>>>>> REPLACE
+```
+```
+<<<<<<< SEARCH
+        text_content = _extract_pdf(raw)
+=======
+        if vision.is_scanned_pdf(raw):
+            kind, media_type, text_content = "scan", "application/pdf", ""
+        else:
+            text_content = _extract_pdf(raw)
+>>>>>>> REPLACE
+```
+```
+<<<<<<< SEARCH
+        text_content = _extract_docx(raw)
+=======
+        text_content = _extract_docx(raw)
+    elif ext in vision.IMAGE_EXTENSIONS:
+        kind, media_type, text_content = "image", vision.image_media_type(raw, ext), ""
+>>>>>>> REPLACE
+```
+```
+<<<<<<< SEARCH
+{'.pdf', '.docx'}))}"
+=======
+{'.pdf', '.docx'} | set(vision.IMAGE_EXTENSIONS)))}"
+>>>>>>> REPLACE
+```
+```
+<<<<<<< SEARCH
+    if not text_content or not text_content.strip():
+=======
+    if kind is None and not text_content.strip():
+>>>>>>> REPLACE
+```
+```
+<<<<<<< SEARCH
+        text=text_content,
+=======
+        text=text_content,
+        kind=kind,
+        media_type=media_type,
+>>>>>>> REPLACE
+```
+```
+<<<<<<< SEARCH
+    return attachment.model_dump()
+=======
+    return attachment.model_dump(exclude_none=True)
+>>>>>>> REPLACE
+```
+
+### T9 — src/services/llm.py (edit)
+
+Reply with exactly these 3 SEARCH/REPLACE blocks for src/services/llm.py, copied exactly, in order. Change nothing else.
+
+```
+<<<<<<< SEARCH
+    model_identity: str | None = None,
+) -> Iterator[StreamChunk]:
+=======
+    model_identity: str | None = None,
+    images: Sequence[tuple[str, str]] = (),
+) -> Iterator[StreamChunk]:
+>>>>>>> REPLACE
+```
+```
+<<<<<<< SEARCH
+    messages: list[dict[str, str]] = []
+=======
+    messages: list[dict[str, object]] = []
+>>>>>>> REPLACE
+```
+```
+<<<<<<< SEARCH
+    messages.append({"role": "user", "content": message})
+=======
+    if images:
+        # M2: the question, then each labelled image, as content parts.
+        parts: list[dict[str, object]] = [{"type": "text", "text": message}]
+        for label, url in images:
+            parts.append({"type": "text", "text": f"[Image: {label}]"})
+            parts.append({"type": "image_url", "image_url": {"url": url}})
+        messages.append({"role": "user", "content": parts})
+    else:
+        messages.append({"role": "user", "content": message})
+>>>>>>> REPLACE
+```
+
+### T2 — src/api/chat.py (edit)
+
+Reply with exactly these 5 SEARCH/REPLACE blocks for src/api/chat.py, copied exactly, in order. Change nothing else.
+
+```
+<<<<<<< SEARCH
+import src.services.attachments as attachments_mod
+=======
+import src.services.attachments as attachments_mod
+import src.services.imaging as imaging_mod
+>>>>>>> REPLACE
+```
+```
+<<<<<<< SEARCH
+class ChatRequest(BaseModel):
+=======
+class ImageRef(BaseModel):
+    name: StrictStr
+    media_type: StrictStr
+    data: StrictStr
+
+
+class ChatRequest(BaseModel):
+>>>>>>> REPLACE
+```
+```
+<<<<<<< SEARCH
+    documents: list[DocumentRef] = Field(default_factory=list)
+=======
+    documents: list[DocumentRef] = Field(default_factory=list)
+    images: list[ImageRef] = Field(default_factory=list, max_length=100)
+>>>>>>> REPLACE
+```
+```
+<<<<<<< SEARCH
+        prompt_message = request.message
+=======
+        image_parts: list[tuple[str, str]] = []
+        if request.images:
+            try:
+                refs = [ref.model_dump() for ref in request.images]
+                image_parts = imaging_mod.prepare_images(request.model, refs)
+            except ValueError as exc:
+                problem = json.dumps(str(exc))
+                yield f'event: error\ndata: {{"message": {problem}}}\n\n'.encode()
+                return
+        prompt_message = request.message
+>>>>>>> REPLACE
+```
+```
+<<<<<<< SEARCH
+                kwargs["model_identity"] = pinned_identity
+=======
+                kwargs["model_identity"] = pinned_identity
+            if image_parts:
+                kwargs["images"] = image_parts
+>>>>>>> REPLACE
+```
+
+### T1 — src/static/attachments.js (edit)
+
+Reply with exactly these 7 SEARCH/REPLACE blocks for src/static/attachments.js, copied exactly, in order. Change nothing else.
+
+```
+<<<<<<< SEARCH
+                result.push({ name: att.name, text: att.text });
+=======
+                if (att.kind) continue;
+                result.push({ name: att.name, text: att.text });
+>>>>>>> REPLACE
+```
+```
+<<<<<<< SEARCH
+        result.push({ name: rec.name, text: rec.text });
+=======
+        if (rec.kind) continue;
+        result.push({ name: rec.name, text: rec.text });
+>>>>>>> REPLACE
+```
+```
+<<<<<<< SEARCH
+function formatSize(bytes) {
+=======
+function imagesFor(messages, pending) {
+    const all = [];
+    for (const msg of messages) {
+        if (msg.role === 'user' && Array.isArray(msg.attachments)) all.push(...msg.attachments);
+    }
+    all.push(...pending);
+    return all.filter((a) => a.kind).map((a) => ({ name: a.name, media_type: a.media_type, data: a.data }));
+}
+
+function formatSize(bytes) {
+>>>>>>> REPLACE
+```
+```
+<<<<<<< SEARCH
+        const nameSpan = document.createElement('span');
+=======
+        if (rec.kind === 'image') {
+            const thumb = document.createElement('img');
+            thumb.setAttribute('data-testid', 'attachment-thumb');
+            thumb.alt = '';
+            thumb.src = `data:${rec.media_type};base64,${rec.data}`;
+            thumb.style.height = '1.5em';
+            chip.appendChild(thumb);
+        }
+        const nameSpan = document.createElement('span');
+>>>>>>> REPLACE
+```
+```
+<<<<<<< SEARCH
+    return { name: data.name, size: data.size, text: data.text, data: data.data };
+=======
+    const record = { name: data.name, size: data.size, text: data.text, data: data.data };
+    if (data.kind) Object.assign(record, { kind: data.kind, media_type: data.media_type });
+    return record;
+>>>>>>> REPLACE
+```
+```
+<<<<<<< SEARCH
+window.Attachments = { read, reset, label, documentsFor, error };
+=======
+window.Attachments = { read, reset, label, documentsFor, imagesFor, error };
+>>>>>>> REPLACE
+```
+```
+<<<<<<< SEARCH
+export { read, reset, label, documentsFor, error };
+=======
+export { read, reset, label, documentsFor, imagesFor, error };
+>>>>>>> REPLACE
+```
+
+### T10 — src/static/index.html (edit)
+
+Reply with exactly these 1 SEARCH/REPLACE blocks for src/static/index.html, copied exactly, in order. Change nothing else.
+
+```
+<<<<<<< SEARCH
+.rs,.go" hidden>
+=======
+.rs,.go,.png,.jpg,.jpeg,.webp" hidden>
+>>>>>>> REPLACE
+```
+
+### T3 — src/static/app.js (edit)
+
+Reply with exactly these 1 SEARCH/REPLACE blocks for src/static/app.js, copied exactly, in order. Change nothing else.
+
+```
+<<<<<<< SEARCH
+        if (modelSelect.value) {
+          bodyObj.model = modelSelect.value;
+=======
+        var attachmentImages = window.Attachments && window.Attachments.imagesFor
+          ? window.Attachments.imagesFor(currentThread.messages, pending) : [];
+        if (attachmentImages.length > 0) bodyObj.images = attachmentImages;
+        if (modelSelect.value) {
+          bodyObj.model = modelSelect.value;
+>>>>>>> REPLACE
+```
+
+### T5 — src/api/threads.py (edit)
+
+No change. This file is carried as acceptance-only (no_edit_files); its tests and smoke check gate it. If asked, reply with exactly the single line === NO CHANGES ===
+
+### T4 — src/static/threads.js (edit)
+
+No change. This file is carried as acceptance-only (no_edit_files); its tests and smoke check gate it. If asked, reply with exactly the single line === NO CHANGES ===

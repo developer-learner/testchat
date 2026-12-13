@@ -1,0 +1,592 @@
+
+### existing (src/services/attachments.py)
+```
+"""Attachment validation and text extraction from file bytes.
+
+Public API: Attachment (strict Pydantic model) and extract_file(name, raw).
+All inputs are treated as data only — no disk writes or external fetches.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import io
+import logging
+import re
+import stat
+import unicodedata
+import zipfile
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, field_validator
+
+__all__: list[str] = ["Attachment", "extract_file"]
+
+logger: logging.Logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
+
+_MAX_NAME_LENGTH: int = 180
+_MIN_SIZE: int = 1
+_MAX_SIZE: int = 5_242_880  # 5 MiB
+_MAX_TEXT_BYTES: int = 24_000
+
+_PDF_MAX_PAGES: int = 200
+_PDF_MAX_TOTAL_BYTES: int = 2_000_000
+
+_DOCX_MAX_ENTRIES: int = 512
+_DOCX_MAX_EXPANDED: int = 24 * 1024 * 1024  # 24 MiB
+
+_RISKY_PATH_RE: re.Pattern[str] = re.compile(
+    r"(^[/\\]|(^|/)\.\.(/|$)|\.\.)"
+)
+
+_TEXT_EXTENSIONS: frozenset[str] = frozenset({
+    ".txt", ".md", ".csv", ".py", ".js", ".ts",
+    ".c", ".h", ".cpp", ".java", ".swift",
+    ".json", ".html", ".css", ".rs", ".go",
+})
+
+_BINARY_CONTROL_RE: re.Pattern[str] = re.compile(
+    r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]"
+)
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def _validate_basename(name: str) -> str:
+    """Validate that name is a safe printable basename with no path components."""
+    if not name:
+        raise ValueError("Filename must not be empty")
+    if len(name) > _MAX_NAME_LENGTH:
+        raise ValueError(
+            f"Filename too long ({len(name)} chars); maximum is {_MAX_NAME_LENGTH}"
+        )
+    if "/" in name or "\\" in name:
+        raise ValueError(
+            "Filename must not contain path separators (slash or backslash)"
+        )
+    for ch in name:
+        cat: str = unicodedata.category(ch)
+        if cat.startswith("C"):
+            raise ValueError(
+                f"Filename contains forbidden control character U+{ord(ch):04X}"
+            )
+        if not ch.isprintable():
+            raise ValueError(
+                f"Filename contains non-printable character U+{ord(ch):04X}"
+            )
+    return name
+
+
+def _decode_base64_strict(data: str) -> bytes:
+    """Decode standard base64 strictly, rejecting any invalid characters."""
+    try:
+        return base64.b64decode(data, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError(f"Invalid base64 encoding: {exc}") from exc
+
+
+def _is_risky_path(path: str) -> bool:
+    """Check whether a zip entry path is risky (absolute, traversal, etc.)."""
+    if _RISKY_PATH_RE.search(path):
+        return True
+    parts: list[str] = path.replace("\\", "/").split("/")
+    return ".." in parts
+
+
+def _extract_text_bytes(raw: io.RawIOBase | io.BytesIO, ext: str) -> str:
+    """Extract text content from raw bytes for a plain-text extension."""
+    try:
+        text: str = raw.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValueError(
+            f"File is not valid UTF-8 text ({ext} files must be UTF-8 encoded)"
+        ) from exc
+
+    match = _BINARY_CONTROL_RE.search(text)
+    if match:
+        pos: int = match.start()
+        codepoint: int = ord(match.group())
+        raise ValueError(
+            f"Binary control character detected at position {pos} "
+            f"(U+{codepoint:04X}); file appears to be binary, not text"
+        )
+
+    encoded: bytes = text.encode("utf-8")
+    if len(encoded) > _MAX_TEXT_BYTES:
+        raise ValueError(
+            f"Text content exceeds {_MAX_TEXT_BYTES} bytes "
+            f"(got {len(encoded)} bytes)"
+        )
+    return text
+
+
+def _extract_pdf(raw: bytes) -> str:
+    """Extract text from a PDF file using pypdf.PdfReader."""
+    try:
+        from pypdf import PdfReader
+    except ImportError as exc:
+        raise ValueError(
+            "PDF support requires the 'pypdf' package; install it to process PDF files"
+        ) from exc
+
+    try:
+        reader = PdfReader(io.BytesIO(raw))
+    except Exception as exc:
+        raise ValueError(f"Malformed PDF file: {exc}") from exc
+
+    if reader.is_encrypted:
+        raise ValueError(
+            "Encrypted PDFs are not supported; remove password protection first"
+        )
+
+    page_count: int = len(reader.pages)
+    if page_count == 0:
+        raise ValueError(
+            "PDF contains no pages; cannot extract text"
+        )
+    if page_count > _PDF_MAX_PAGES:
+        raise ValueError(
+            f"PDF has too many pages ({page_count}); "
+            f"maximum is {_PDF_MAX_PAGES}"
+        )
+
+    parts: list[str] = []
+    total_bytes: int = 0
+
+    for i, page in enumerate(reader.pages):
+        try:
+            page_text: str | None = page.extract_text()
+        except Exception as exc:
+            raise ValueError(
+                f"Failed to extract text from page {i + 1}: {exc}"
+            ) from exc
+
+        if not page_text or not page_text.strip():
+            raise ValueError(
+                f"Page {i + 1} contains no extractable text. "
+                "Scanned or image-based PDFs require OCR (optical character "
+                "recognition) which is not supported; please provide a "
+                "text-based PDF instead."
+            )
+
+        encoded_page: bytes = page_text.encode("utf-8")
+        total_bytes += len(encoded_page)
+        if total_bytes > _PDF_MAX_TOTAL_BYTES:
+            raise ValueError(
+                f"Extracted PDF text exceeds {_PDF_MAX_TOTAL_BYTES} bytes "
+                f"cumulative limit"
+            )
+        parts.append(page_text)
+
+    result: str = "\n".join(parts)
+    if len(result.encode("utf-8")) > _MAX_TEXT_BYTES:
+        raise ValueError(
+            f"Combined PDF text exceeds {_MAX_TEXT_BYTES} bytes "
+            f"(got {len(result.encode('utf-8'))} bytes)"
+        )
+    return result
+
+
+def _extract_docx(raw: bytes) -> str:
+    """Extract text from a DOCX file by walking paragraphs and table rows."""
+    try:
+        from docx import Document
+    except ImportError as exc:
+        raise ValueError(
+            "DOCX support requires the 'python-docx' package; "
+            "install it to process DOCX files"
+        ) from exc
+
+    # --- Phase 1: inspect zip central directory before full parse ---------
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(raw), "r")
+    except zipfile.BadZipFile as exc:
+        raise ValueError(f"Malformed DOCX file (not a valid ZIP archive): {exc}") from exc
+    except Exception as exc:
+        raise ValueError(f"Cannot open DOCX archive: {exc}") from exc
+
+    with zf:
+        infos = zf.infolist()
+
+        if len(infos) > _DOCX_MAX_ENTRIES:
+            raise ValueError(
+                f"DOCX archive has too many entries ({len(infos)}); "
+                f"maximum is {_DOCX_MAX_ENTRIES}"
+            )
+
+        total_expanded: int = sum(info.file_size for info in infos)
+        if total_expanded > _DOCX_MAX_EXPANDED:
+            raise ValueError(
+                f"DOCX expanded size ({total_expanded} bytes) exceeds "
+                f"{_DOCX_MAX_EXPANDED} byte limit"
+            )
+
+        for info in infos:
+            if info.flag_bits & 0x1:
+                raise ValueError(
+                    "Encrypted DOCX archives are not supported"
+                )
+            if _is_risky_path(info.filename):
+                raise ValueError(
+                    f"Suspicious path in DOCX archive: '{info.filename}'"
+                )
+
+    # --- Phase 2: parse document structure --------------------------------
+    try:
+        doc = Document(io.BytesIO(raw))
+    except Exception as exc:
+        error_msg: str = str(exc).lower()
+        if "encrypted" in error_msg or "password" in error_msg:
+            raise ValueError(
+                "Encrypted DOCX files are not supported"
+            ) from exc
+        raise ValueError(f"Malformed DOCX file: {exc}") from exc
+
+    # --- Phase 3: walk body elements in document order --------------------
+    parts = []
+    body = doc.element.body
+
+    for child in body:
+        tag: str = child.tag.split("}")[-1] if "}" in child.tag else child.tag
+
+        if tag == "p":
+            from docx.text.paragraph import Paragraph
+            para = Paragraph(child, doc)
+            parts.append(para.text)
+
+        elif tag == "tbl":
+            from docx.table import Table
+            table = Table(child, doc)
+            for row in table.rows:
+                cells: list[str] = [cell.text for cell in row.cells]
+                parts.append("\t".join(cells))
+
+    result: str = "\n".join(parts)
+    if len(result.encode("utf-8")) > _MAX_TEXT_BYTES:
+        raise ValueError(
+            f"Extracted DOCX text exceeds {_MAX_TEXT_BYTES} bytes "
+            f"(got {len(result.encode('utf-8'))} bytes)"
+        )
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Public Pydantic model
+# ---------------------------------------------------------------------------
+
+
+class Attachment(BaseModel):
+    """Strict attachment payload validated on construction.
+
+    Fields
+    ------
+    name : str
+        Printable basename, 1..180 characters. Slashes, backslashes, and
+        all control characters are rejected.
+    size : int
+        Expected decoded byte count, 1..5 242 880 (5 MiB).
+    data : str
+        Standard base64-encoded content. Must decode to exactly *size* bytes.
+    text : str
+        Non-blank extracted text, at most 24 000 UTF-8 bytes.
+    """
+
+    model_config = ConfigDict(strict=True)
+
+    name: str
+    size: int
+    data: str
+    text: str
+
+    @field_validator("name")
+    @classmethod
+    def _check_name(cls, v: str) -> str:
+        return _validate_basename(v)
+
+    @field_validator("size")
+    @classmethod
+    def _check_size(cls, v: int) -> int:
+        if v < _MIN_SIZE:
+            raise ValueError(
+                f"Size must be at least {_MIN_SIZE} byte"
+            )
+        if v > _MAX_SIZE:
+            raise ValueError(
+                f"Size must not exceed {_MAX_SIZE} bytes (5 MiB)"
+            )
+        return v
+
+    @field_validator("data")
+    @classmethod
+    def _check_data(cls, v: str, info: Any) -> str:
+        decoded: bytes = _decode_base64_strict(v)
+        expected: int | None = info.data.get("size")
+        if expected is not None and len(decoded) != expected:
+            raise ValueError(
+                f"Decoded data length ({len(decoded)}) does not match "
+                f"declared size ({expected})"
+            )
+        return v
+
+    @field_validator("text")
+    @classmethod
+    def _check_text(cls, v: str) -> str:
+        if not v or not v.strip():
+            raise ValueError("Text must be non-blank")
+        byte_len: int = len(v.encode("utf-8"))
+        if byte_len > _MAX_TEXT_BYTES:
+            raise ValueError(
+                f"Text exceeds {_MAX_TEXT_BYTES} bytes "
+                f"(got {byte_len} bytes)"
+            )
+        return v
+
+
+# ---------------------------------------------------------------------------
+# Public extraction function
+# ---------------------------------------------------------------------------
+
+
+def extract_file(name: str, raw: bytes) -> dict[str, str | int]:
+    """Validate and extract text content from a named file's raw bytes.
+
+    Parameters
+    ----------
+    name : str
+        Filename with extension used to determine extraction strategy.
+    raw : bytes
+        Raw file content.
+
+    Returns
+    -------
+    dict[str, str | int]
+        Validated ``model_dump()`` of an :class:`Attachment` instance with
+        keys ``name``, ``size``, ``data``, and ``text``.
+
+    Raises
+    ------
+    ValueError
+        On invalid filename, unsupported type, malformed content, or any
+        constraint violation. Messages are human-readable.
+    """
+    # -- Limit / validate inputs before parsing ----------------------------
+    if not isinstance(name, str):
+        raise ValueError("Filename must be a string")
+    if not isinstance(raw, bytes):
+        raise ValueError("Raw content must be bytes")
+
+    if not raw:
+        raise ValueError("File content is empty")
+
+    if len(raw) > _MAX_SIZE:
+        raise ValueError(
+            f"File size ({len(raw)} bytes) exceeds maximum allowed "
+            f"({_MAX_SIZE} bytes / 5 MiB)"
+        )
+
+    _validate_basename(name)
+
+    dot_pos: int = name.rfind(".")
+    if dot_pos < 0:
+        raise ValueError(
+            f"Unsupported file type: '{name}' has no extension"
+        )
+
+    ext: str = name[dot_pos:].lower()
+
+    # -- Dispatch by extension ---------------------------------------------
+    if ext in _TEXT_EXTENSIONS:
+        text_content: str = _extract_text_bytes(io.BytesIO(raw), ext)
+    elif ext == ".pdf":
+        text_content = _extract_pdf(raw)
+    elif ext == ".docx":
+        text_content = _extract_docx(raw)
+    else:
+        raise ValueError(
+            f"Unsupported file type '{ext}'. "
+            f"Supported extensions: {', '.join(sorted(_TEXT_EXTENSIONS | {'.pdf', '.docx'}))}"
+        )
+
+    if not text_content or not text_content.strip():
+        raise ValueError("No extractable text found in file")
+
+    # -- Build and validate the strict model -------------------------------
+    b64_data: str = base64.b64encode(raw).decode("ascii")
+
+    attachment = Attachment(
+        name=name,
+        size=len(raw),
+        data=b64_data,
+        text=text_content,
+    )
+
+    logger.debug(
+        "Extracted %d bytes of text from '%s' (%d raw bytes)",
+        len(text_content),
+        name,
+        len(raw),
+    )
+
+    return attachment.model_dump()
+```
+Create src/services/attachments.py with public Attachment (strict Pydantic model) and extract_file(name: str, raw: bytes) -> dict[str, str | int]. Attachment fields: name (1..180 printable basename, reject slash, backslash, controls), size (1..5242880), data (strict standard base64 decoding to exactly size bytes), text (nonblank, at most 24000 UTF-8 bytes). Raise readable ValueError for failures. Return validated model_dump(). Limit inputs before parsing. Accept .txt .md .csv .py .js .ts .c .h .cpp .java .swift .json .html .css .rs .go by case-insensitive suffix as UTF-8-sig, preserve whitespace and reject binary controls. For .pdf use pypdf.PdfReader on BytesIO, reject encrypted or any page without extractable text (explain OCR), cap page count and cumulative bytes, join in order. For .docx check zip central directory first (<=512 entries, 24 MiB total expanded, reject encrypted or risky paths), use docx.Document on BytesIO, walk paragraphs and table rows in document order. Treat contents as data only. No disk writes or external fetches. Unsupported type message starts 'Unsupported'. Normalize malformed format errors to safe ValueError, keep specific size/scan guidance. Export both through __all__. Mentally verify blank PDF, multilingual CSV, bad length and a table after text.
+
+Write EXACTLY one file: src/services/attachments.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+The previous attempt failed with: lint failed (D-74): /home/lima.guest/swbp-runs/testchat/20261213T081142Z-81e341/ws/src/services/attachments.py:14:8: F401 `stat` imported but unused.
+
+That attempt changed the file like this (unified diff) — do not repeat a change that did not fix the failure:
+diff --git a/src/services/attachments.py b/src/services/attachments.py
+new file mode 100644
+index 0000000..2b3cecc
+--- /dev/null
++++ b/src/services/attachments.py
+@@ -0,0 +1,435 @@
++"""Attachment validation and text extraction from file bytes.
++
++Public API: Attachment (strict Pydantic model) and extract_file(name, raw).
++All inputs are treated as data only — no disk writes or external fetches.
++"""
++
++from __future__ import annotations
++
++import base64
++import binascii
++import io
++import logging
++import re
++import stat
++import unicodedata
++import zipfile
++from typing import Any
++
++from pydantic import BaseModel, ConfigDict, field_validator
++
++__all__: list[str] = ["Attachment", "extract_file"]
++
++logger: logging.Logger = logging.getLogger(__name__)
++
++# ---------------------------------------------------------------------------
++# Constants
++# ---------------------------------------------------------------------------
++
++_MAX_NAME_LENGTH: int = 180
++_MIN_SIZE: int = 1
++_MAX_SIZE: int = 5_242_880  # 5 MiB
++_MAX_TEXT_BYTES: int = 24_000
++
++_PDF_MAX_PAGES: int = 200
++_PDF_MAX_TOTAL_BYTES: int = 2_000_000
++
++_DOCX_MAX_ENTRIES: int = 512
++_DOCX_MAX_EXPANDED: int = 24 * 1024 * 1024  # 24 MiB
++
++_RISKY_PATH_RE: re.Pattern[str] = re.compile(
++    r"(^[/\\]|(^|/)\.\.(/|$)|\.\.)"
++)
++
++_TEXT_EXTENSIONS: frozenset[str] = frozenset({
++    ".txt", ".md", ".csv", ".py", ".js", ".ts",
++    ".c", ".h", ".cpp", ".java", ".swift",
++    ".json", ".html", ".css", ".rs", ".go",
++})
++
++_BINARY_CONTROL_RE: re.Pattern[str] = re.compile(
++    r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]"
++)
++
++
++# ---------------------------------------------------------------------------
++# Helpers
++# ---------------------------------------------------------------------------
++
++
++def _validate_basename(name: str) -> str:
++    """Validate that name is a safe printable basename with no path components."""
++    if not name:
++        raise ValueError("Filename must not be empty")
++    if len(name) > _MAX_NAME_LENGTH:
++        raise ValueError(
++            f"Filename too long ({len(name)} chars); maximum is {_MAX_NAME_LENGTH}"
++        )
++    if "/" in name or "\\" in name:
++        raise ValueError(
++            "Filename must not contain path separators (slash or backslash)"
++        )
++    for ch in name:
++        cat: str = unicodedata.category(ch)
++        if cat.startswith("C"):
++            raise ValueError(
++                f"Filename contains forbidden control character U+{ord(ch):04X}"
++            )
++        if not ch.isprintable():
++            raise ValueError(
++                f"Filename contains non-printable character U+{ord(ch):04X}"
++            )
++    return name
++
++
++def _decode_base64_strict(data: str) -> bytes:
++    """Decode standard base64 strictly, rejecting any invalid characters."""
++    try:
++        return base64.b64decode(data, validate=True)
++    except (binascii.Error, ValueError) as exc:
++        raise ValueError(f"Invalid base64 encoding: {exc}") from exc
++
++
++def _is_risky_path(path: str) -> bool:
++    """Check whether a zip entry path is risky (absolute, traversal, etc.)."""
++    if _RISKY_PATH_RE.search(path):
++        return True
++    parts: list[str] = path.replace("\\", "/").split("/")
++    return ".." in parts
++
++
++def _extract_text_bytes(raw: io.RawIOBase | io.BytesIO, ext: str) -> str:
++    """Extract text content from raw bytes for a plain-text extension."""
++    try:
++        text: str = raw.decode("utf-8-sig")
++    except UnicodeDecodeError as exc:
++        raise ValueError(
++            f"File is not valid UTF-8 text ({ext} files must be UTF-8 encoded)"
++        ) from exc
++
++    match = _BINARY_CONTROL_RE.search(text)
++    if match:
++        pos: int = match.start()
++        codepoint: int = ord(match.group())
++        raise ValueError(
++            f"Binary control character detected at position {pos} "
++            f"(U+{codepoint:04X}); file appears to be binary, not text"
++        )
++
++    encoded: bytes = text.encode("utf-8" Fix the cause, do not just retry the same content. NOTE: the file may already contain a previous attempt's partial work — its CURRENT content is the file block already in this message (you have no tools; do not try to read or open anything), so find the SMALLEST remaining delta that satisfies the brief, and emit only that; if the file already satisfies the brief, reply === NO CHANGES ===. Do not re-describe or re-apply work that is already present.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+This file already defines and wires: function _validate_basename; function _decode_base64_strict; function _is_risky_path; function _extract_text_bytes; function _extract_pdf; function _extract_docx; class Attachment; function extract_file. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.

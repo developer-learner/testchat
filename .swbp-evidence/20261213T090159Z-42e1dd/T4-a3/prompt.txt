@@ -1,0 +1,276 @@
+
+### existing (src/static/attachments.js)
+```
+const MAX_SIZE = 5 * 1024 * 1024;
+const MAX_PER_MESSAGE = 4;
+
+let records = [];
+let busy = false;
+let generation = 0;
+
+function read() {
+    return busy ? null : [...records];
+}
+
+function reset() {
+    generation++;
+    records = [];
+    busy = false;
+    const input = document.querySelector('[data-testid="attachment-input"]');
+    if (input) input.value = '';
+    render();
+}
+
+function error(message) {
+    const el = document.querySelector('.attachment-error, [data-testid="attachment-error"]');
+    if (el) el.textContent = message;
+}
+
+function label(file) {
+    const span = document.createElement('span');
+    span.dataset.testid = 'attachment-saved';
+    span.textContent = `${file.name} (${file.size} bytes)`;
+    return span;
+}
+
+function documentsFor(messages, pending) {
+    const result = [];
+    for (const msg of messages) {
+        if (msg.role === 'user' && Array.isArray(msg.attachments)) {
+            for (const att of msg.attachments) {
+                result.push({ name: att.name, text: att.text });
+            }
+        }
+    }
+    for (const rec of pending) {
+        result.push({ name: rec.name, text: rec.text });
+    }
+    return result;
+}
+
+function formatSize(bytes) {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
+}
+
+function render() {
+    const list = document.getElementById('attachment-list');
+    if (!list) return;
+    while (list.firstChild) list.removeChild(list.firstChild);
+    for (let i = 0; i < records.length; i++) {
+        const rec = records[i];
+        const chip = document.createElement('span');
+        chip.dataset.testid = 'attachment-preview';
+        chip.style.display = 'inline-flex';
+        chip.style.alignItems = 'center';
+        chip.style.gap = '0.25em';
+        chip.style.padding = '0.2em 0.5em';
+        chip.style.margin = '0.2em';
+        chip.style.borderRadius = '1em';
+        chip.style.backgroundColor = 'var(--surface-color, #e0e0e0)';
+        chip.style.color = 'var(--text-color, inherit)';
+        chip.style.fontSize = '0.85em';
+
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = `${rec.name} (${formatSize(rec.size)})`;
+        chip.appendChild(nameSpan);
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'attachment-remove';
+        removeBtn.setAttribute('data-testid', 'attachment-remove');
+        removeBtn.setAttribute('aria-label', `Remove ${rec.name}`);
+        removeBtn.textContent = '\u00d7';
+        removeBtn.addEventListener('click', () => {
+            records.splice(i, 1);
+            render();
+        });
+        chip.appendChild(removeBtn);
+
+        list.appendChild(chip);
+    }
+}
+
+async function uploadFile(file, gen) {
+    if (!file.name || file.name.length > 180) {
+        error(`Invalid filename`);
+        return null;
+    }
+    if (file.size > MAX_SIZE) {
+        error(`${file.name} exceeds the 5 MiB limit`);
+        return null;
+    }
+
+    let response;
+    try {
+        response = await fetch(`/api/v1/attachments?name=${encodeURIComponent(file.name)}`, {
+            method: 'POST',
+            body: file,
+        });
+    } catch (networkErr) {
+        if (gen !== generation) return null;
+        error(`Network error uploading ${file.name}`);
+        return null;
+    }
+
+    if (gen !== generation) return null;
+
+    if (!response.ok) {
+        let detail = `Upload failed for ${file.name}`;
+        try {
+            const errBody = await response.json();
+            if (errBody && errBody.detail) detail = errBody.detail;
+        } catch (parseErr) {
+            // use default detail
+        }
+        error(detail);
+        return null;
+    }
+
+    let data;
+    try {
+        data = await response.json();
+    } catch (parseErr) {
+        error(`Invalid response for ${file.name}`);
+        return null;
+    }
+
+    if (gen !== generation) return null;
+
+    return { name: data.name, size: data.size, text: data.text };
+}
+
+async function handleFiles(fileList) {
+    const files = Array.from(fileList);
+    if (files.length === 0) return;
+
+    const input = document.querySelector('[data-testid="attachment-input"]');
+    if (input) input.value = '';
+
+    if (records.length + files.length > MAX_PER_MESSAGE) {
+        error(`Maximum ${MAX_PER_MESSAGE} attachments per message`);
+        return;
+    }
+
+    const composer = document.querySelector('.composer, form');
+    let savedDraft = '';
+    if (composer) {
+        const textarea = composer.querySelector('textarea, [contenteditable]');
+        if (textarea) {
+            savedDraft = textarea.value !== undefined ? textarea.value : (textarea.textContent || '');
+        }
+    }
+
+    const currentGen = generation;
+    busy = true;
+
+    for (const file of files) {
+        if (currentGen !== generation) break;
+        const record = await uploadFile(file, currentGen);
+        if (currentGen !== generation) break;
+        if (record) {
+            records.push(record);
+        }
+    }
+
+    if (currentGen !== generation) return;
+
+    busy = false;
+    render();
+
+    if (savedDraft && composer) {
+        const textarea = composer.querySelector('textarea, [contenteditable]');
+        if (textarea) {
+            if (textarea.value !== undefined) textarea.value = savedDraft;
+            else textarea.textContent = savedDraft;
+        }
+    }
+}
+
+function wireEvents() {
+    const attachBtn = document.querySelector('[data-testid="attach-btn"]');
+    const fileInput = document.querySelector('[data-testid="attachment-input"]');
+    const messageForm = document.getElementById('message-input')?.closest('form')
+        || document.querySelector('#message-input')?.closest('form');
+
+    if (attachBtn && fileInput) {
+        attachBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            fileInput.click();
+        });
+
+        fileInput.addEventListener('change', () => {
+            if (fileInput.files && fileInput.files.length > 0) {
+                handleFiles(fileInput.files);
+            }
+        });
+    }
+
+    if (messageForm) {
+        messageForm.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+
+        messageForm.addEventListener('drop', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                handleFiles(e.dataTransfer.files);
+            }
+        });
+    }
+}
+
+try {
+    wireEvents();
+} catch (wireErr) {
+    // Composer controls absent — standalone import is allowed
+}
+
+window.Attachments = { read, reset, label, documentsFor, error };
+
+export { read, reset, label, documentsFor, error };
+```
+
+### interface (src/api/chat.py) — its interface; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+_BASENAME_RE = re.compile('^[^/\\\\\\x00-\\x1f]{1,180}$')
+class HistoryEntry
+class DocumentRef
+class ChatRequest
+def chat(request: ChatRequest) -> StreamingResponse
+async def extract_attachment(request: Request, name: Annotated[str, Query()]) -> dict[str, Any]
+```
+The upload handler keeps only name, size and text from the server's response and drops data (the original bytes as base64). Saved user messages then fail server validation with 422 because every saved attachment requires data. Make exactly one edit, as one SEARCH/REPLACE block whose SEARCH text is the single line quoted. Change nothing else.
+
+Replace the line (four leading spaces)
+    return { name: data.name, size: data.size, text: data.text };
+with
+    return { name: data.name, size: data.size, text: data.text, data: data.data };
+
+If that return already includes data: data.data, reply with exactly === NO CHANGES === instead. Leave the remove button's data-testid attachment-remove line as it is.
+
+Write EXACTLY one file: src/static/attachments.js — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this JavaScript file: ES modules — import only names the source file really exports and export what other files use; const/let, never var; no new dependencies or CDN scripts; no global variables beyond what the brief names; query each element by the exact id or data-* value the page and brief use, and handle a missing element instead of throwing at load (a load-time error breaks the whole page); never an empty catch or a swallowed promise rejection — show or rethrow the failure; no console.log left as application output.
+
+This file already defines and wires: function read; function reset; function error; function label; function documentsFor; function formatSize; function render; listener removeBtn click; function uploadFile; function handleFiles; function wireEvents; listener attachBtn click; listener fileInput change; listener messageForm dragover; listener messageForm drop. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.

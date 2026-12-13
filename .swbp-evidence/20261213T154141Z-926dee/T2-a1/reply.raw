@@ -1,0 +1,48 @@
+<<<<<<< SEARCH
+import src.services.attachments as attachments_mod
+=======
+import src.services.attachments as attachments_mod
+import src.services.imaging as imaging_mod
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+class ChatRequest(BaseModel):
+=======
+class ImageRef(BaseModel):
+    name: StrictStr
+    media_type: StrictStr
+    data: StrictStr
+
+
+class ChatRequest(BaseModel):
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    documents: list[DocumentRef] = Field(default_factory=list)
+=======
+    documents: list[DocumentRef] = Field(default_factory=list)
+    images: list[ImageRef] = Field(default_factory=list, max_length=100)
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        prompt_message = request.message
+=======
+        image_parts: list[tuple[str, str]] = []
+        if request.images:
+            try:
+                refs = [ref.model_dump() for ref in request.images]
+                image_parts = imaging_mod.prepare_images(request.model, refs)
+            except ValueError as exc:
+                problem = json.dumps(str(exc))
+                yield f'event: error\ndata: {{"message": {problem}}}\n\n'.encode()
+                return
+        prompt_message = request.message
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                kwargs["model_identity"] = pinned_identity
+=======
+                kwargs["model_identity"] = pinned_identity
+            if image_parts:
+                kwargs["images"] = image_parts
+>>>>>>> REPLACE

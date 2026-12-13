@@ -762,3 +762,64 @@ router readiness probe (recorded in ERD-DELTA v129).
 12. Open the app in two tabs. In tab A rename one chat; in tab B rename a
     different chat. Neither tab shows a warning. Reload either tab: both new
     names are there.
+
+## Vortex client identity (v130)
+
+* **AC-213:** WHEN Vortex reports models, discovery SHALL preserve identity, display name, quantization, engine and runtime in the deduplicated ready list.
+* **AC-214:** WHEN a client lists models, the API SHALL expose the supplied model details and preserve legacy entries.
+* **AC-215:** WHEN calling Vortex with a selected identity, the stream service SHALL send its raw value in the X-Vortex-Model-Identity header only.
+* **AC-216:** WHEN an identity matches a ready model, chat SHALL use that exact Vortex model with the same identity.
+* **AC-217:** IF a supplied identity is empty, stale or unavailable, chat SHALL reject the request with 409 model_changed before any inference, with no fallback.
+* **AC-218:** IF Vortex rejects a pinned request with 404 or 409 after discovery, Testchat SHALL emit a single Model unavailable error without retrying.
+* **AC-219:** WHEN there are multiple ready choices including an identified Vortex model on a fresh conversation, the picker SHALL present model details and wait for explicit choice.
+* **AC-220:** WHEN a selected model disappears, the conversation SHALL remain paused across refresh and reload until the original selection returns or the user chooses another model.
+* **AC-221:** IF the same public id now points to another identity, the picker SHALL require a deliberate fresh selection even across page reload.
+* **AC-222:** WHEN switching between conversations, Testchat SHALL restore each conversation’s own identity or its paused state independently.
+* **AC-223:** WHEN sending, the browser SHALL supply the selected identity and pause with an actionable message on a stale selection.
+
+Scope: the per-conversation choice persists in this browser. New conversations
+with exactly one ready identified choice may bind automatically. A saved
+conversation without a verifiable identity must confirm the model once.
+AC-178 and AC-182 retain their legacy unpinned behavior. Existing local
+defaults, management links, message history and the enabled picker stay.
+
+
+## Conversation attachments M1
+
+* **AC-224:** WHEN an allowed UTF-8 text, Markdown, CSV or source file is supplied, Testchat SHALL preserve its Unicode text, filename, byte length and original bytes.
+* **AC-225:** WHEN a text PDF is supplied, Testchat SHALL extract page text in order and keep the original bytes.
+* **AC-226:** WHEN a DOCX is supplied, Testchat SHALL extract paragraphs and table cells.
+* **AC-227:** IF input is blank, binary, unreadable, encrypted, image-only, oversized or unsupported, Testchat SHALL refuse it with a readable explanation and leave the draft usable.
+* **AC-228:** WHEN a valid raw file is posted for extraction, Testchat SHALL return the parsed record without writing any conversation.
+* **AC-229:** IF an upload exceeds 5 MiB, Testchat SHALL return 413. Invalid content or an unsupported extension SHALL return 422 with a readable detail string.
+* **AC-230:** WHEN a user sends a question with files, Testchat SHALL save the original bytes and extracted text with that user message under existing thread revision control.
+* **AC-231:** IF a stored record has inconsistent length, Testchat SHALL reject the write such that saved history and revision remain unchanged.
+* **AC-232:** WHEN a question includes documents, Testchat SHALL include their names and extracted text once in the current user turn as untrusted reference material. Only the question may feed web search. Original bytes stay local.
+* **AC-233:** IF the combined document text exceeds 24000 UTF-8 bytes, Testchat SHALL refuse the request before inference with guidance to use a smaller file or start a fresh conversation. It SHALL never silently truncate.
+* **AC-234:** WHEN preparing a request, Testchat SHALL collect prior user attachments in this thread and the current selection in order, sending only name and text as documents.
+* **AC-235:** WHEN choosing files, users SHALL see their names, sizes and an accessible remove action before sending. Removing a file SHALL exclude it from the request.
+* **AC-236:** WHEN dropping files onto the composer, Testchat SHALL offer the same preview as the picker. Rejections SHALL preserve existing selections and typed questions.
+* **AC-237:** WHEN reopening a conversation, the user SHALL see attachment labels and be able to ask a follow-up about the saved text without attaching it again.
+* **AC-238:** WHEN switching conversations, Testchat SHALL isolate both draft and saved attachments such that a different conversation never inherits the previous files.
+* **AC-239:** WHEN loading the page, Testchat SHALL provide a keyboard-accessible attach button beside the message input and load the local composer module.
+* **AC-240:** WHEN opening an existing conversation, Testchat SHALL render the file name with its user message and keep the question readable. Legacy messages remain unchanged.
+* **AC-241:** WHEN a question includes documents and web search succeeds, Testchat SHALL send the web results, the document names and texts once, and the question together in the current user turn, such that the inference request contains each document text exactly once and the search query is the question alone.
+* **AC-242:** WHILE attachment uploads are processed, Testchat SHALL run at most four extractions at once across all requests, such that a burst of uploads never exceeds four concurrent extractions.
+* **AC-243:** WHEN a question with files is sent, Testchat SHALL show each file's label on the new user message in the same text as after reopening the conversation.
+* **AC-244:** WHEN a user message shows several attachment labels, Testchat SHALL render them visually separate such that adjacent labels never touch.
+* **AC-245:** WHEN a message is sent, Testchat SHALL clear any earlier attachment error such that the alert is empty after the send.
+* **AC-246:** WHEN a conversation is opened before the composer module has loaded, Testchat SHALL render each saved attachment label in the same text and spacing as label() does, such that labels read 'name (N bytes)' and adjacent labels never touch.
+* **AC-247:** WHEN files are pending, Testchat SHALL show each chip with a visible remove control of at least 12 by 12 pixels carrying a visible symbol, such that adjacent chips never touch.
+
+## Conversation attachments M2 — images and scanned PDFs
+
+* **AC-248:** WHEN a PNG, JPEG or WebP image is supplied, Testchat SHALL keep its name, byte length and original bytes as an image record with its media type and no text.
+* **AC-249:** WHEN a PDF has any page without extractable text, Testchat SHALL keep it as a scanned-PDF record with no text instead of refusing it.
+* **AC-250:** IF input is blank, binary, unreadable, encrypted, oversized or unsupported, an image whose content does not match its extension, or a PDF with a blank page or more than 20 scanned pages, Testchat SHALL refuse it with a readable explanation and leave the draft usable.
+* **AC-251:** WHEN a user sends a question with images or scanned PDFs, Testchat SHALL save them with that user message beside any documents, and SHALL reject a record whose kind, media type and text disagree such that saved history remains unchanged.
+* **AC-252:** WHEN a question includes images and the selected model is listed in VISION_MODELS, Testchat SHALL send them in the current user turn after the question, each labelled with its file name, together with documents, history and web-search sources. Only the question may feed web search.
+* **AC-253:** WHEN a scanned PDF is sent, Testchat SHALL send each page as its own labelled image in page order, and SHALL resize every image so its longest edge is at most 1600 pixels.
+* **AC-254:** IF the selected model is not listed in VISION_MODELS, the conversation's images and scanned pages exceed 20, or image data is unreadable, Testchat SHALL refuse with a readable message before web search or inference, such that no model request is made. It SHALL never silently drop an image.
+* **AC-255:** WHEN choosing files, the picker SHALL offer PNG, JPEG and WebP alongside documents, and each pending image SHALL show a thumbnail beside its name and size.
+* **AC-256:** WHEN asking a follow-up in a conversation with images, including after a reload, Testchat SHALL send the saved images again without re-attaching them.
+* **AC-257:** WHEN preparing a request, Testchat SHALL send documents as text and images and scanned PDFs as images, never one as the other.

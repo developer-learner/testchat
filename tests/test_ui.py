@@ -725,6 +725,12 @@ def test_reload_after_current_deleted_opens_newest_remaining(
     page.get_by_test_id("thread-delete-btn").first.click()
     page.get_by_test_id("delete-confirm").click()
     expect(page.get_by_test_id("thread-item")).to_have_count(1)
+    # The per-thread DELETE may still be in flight once the row is gone;
+    # wait until the server holds one thread (CI flake, 2026-12-02).
+    page.wait_for_function("""async () => {
+        const response = await fetch('/api/v1/threads');
+        return (await response.json()).threads.length === 1;
+    }""", polling=100)
     # Reload — must land on the remaining keeper, not attempt to restore
     # the deleted thread.
     page.reload()

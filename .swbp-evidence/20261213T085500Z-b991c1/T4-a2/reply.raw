@@ -1,0 +1,6 @@
+<<<<<<< SEARCH
+        removeBtn.className = 'attachment-remove';
+=======
+        removeBtn.className = 'attachment-remove';
+        removeBtn.setAttribute('data-testid', 'attachment-remove');
+>>>>>>> REPLACE

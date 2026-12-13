@@ -19,6 +19,40 @@
       var newThreadBtn = document.getElementById('new-thread-btn');
       var activeModelSource = document.getElementById('active-model-source');
 
+      const MAX_DOC_BYTES = 24000;
+      let attachmentsBusy = false;
+
+      function readPendingAttachments() {
+        if (!window.Attachments || typeof window.Attachments.read !== 'function') return null;
+        try { return window.Attachments.read(); } catch (e) { return null; }
+      }
+
+      function getActiveThread() {
+        return TC.threads.find(function (t) { return t.id === TC.activeThreadId; });
+      }
+
+      function collectAttachmentDocs(thread, pending) {
+        if (!window.Attachments || typeof window.Attachments.documentsFor !== 'function') return [];
+        const past = thread.messages
+          .filter(function (m) { return m.role === 'user' && Array.isArray(m.attachments) && m.attachments.length > 0; })
+          .map(function (m) { return m.attachments; });
+        return window.Attachments.documentsFor(thread.messages, pending || []);
+      }
+
+      function aggregateDocBytes(docs) {
+        const enc = new TextEncoder();
+        let total = 0;
+        for (let i = 0; i < docs.length; i++) total += enc.encode(docs[i].text).length;
+        return total;
+      }
+
+      function addAttachmentLabels(bubble, pending) {
+        if (!pending || !pending.length) return;
+        for (let i = 0; i < pending.length; i++) {
+          bubble.appendChild(window.Attachments.label(pending[i]));
+        }
+      }
+
       var replyText = '';
       var chunkCount = 0;
       var streamStartMs = 0;
@@ -37,7 +71,7 @@
         if (!modelSelect.value) {
           statusModel.textContent = 'no model';
         } else {
-          statusModel.textContent = (currentLoaded ? '● ' : '○ ') + modelSelect.value;
+          statusModel.textContent = currentOpt && currentOpt.dataset.identity ? currentOpt.textContent : (currentLoaded ? '● ' : '○ ') + modelSelect.value;
         }
         statusModel.classList.toggle('ok', currentLoaded);
         // Send disabled unless a loaded model is selected. Guard: during
@@ -165,14 +199,29 @@
           return;
         }
 
-        var currentThread = TC.threads.find(function (t) { return t.id === TC.activeThreadId; });
+        if (attachmentsBusy) return;
+        const pending = readPendingAttachments();
+        if (pending === null) return;
+
+        const currentThread = getActiveThread();
+        const attachmentDocs = collectAttachmentDocs(currentThread, pending);
+        if (aggregateDocBytes(attachmentDocs) > MAX_DOC_BYTES) {
+          appendBubble('Use a smaller file or start a new conversation', 'error');
+          return;
+        }
+        const hasAttachments = pending.length > 0;
+        const attachmentCopy = hasAttachments ? pending.slice() : [];
 
         if (currentThread.messages.length === 0) {
           Threads.updateTitle(currentThread, message);
         }
 
         var userBubble = appendBubble(message, 'user', true);
+        addAttachmentLabels(userBubble, attachmentCopy);
         Threads.addBubbleChrome(userBubble, message, Date.now() / 1000, '');
+        if (window.Attachments && typeof window.Attachments.reset === 'function') {
+          window.Attachments.reset();
+        }
         input.value = '';
         autogrow();
         TC.streaming = true;
@@ -224,8 +273,18 @@
         currentThread.model = modelSelect.value;
 
         var bodyObj = { message: message, history: currentThread.messages.map(function (m) { return { role: m.role, content: MD.stripThink(m.content) }; }) };
+        if (attachmentDocs.length > 0) {
+          bodyObj.documents = attachmentDocs.map(function (d) { return { name: d.name, text: d.text }; });
+        }
+        var attachmentImages = window.Attachments && window.Attachments.imagesFor
+          ? window.Attachments.imagesFor(currentThread.messages, pending) : [];
+        if (attachmentImages.length > 0) bodyObj.images = attachmentImages;
         if (modelSelect.value) {
           bodyObj.model = modelSelect.value;
+        }
+        var selectedOpt = modelSelect.options[modelSelect.selectedIndex];
+        if (selectedOpt && selectedOpt.dataset.identity) {
+          bodyObj.model_identity = selectedOpt.dataset.identity;
         }
         if (webArmed) bodyObj.web = true;
         webArmed = false;
@@ -240,6 +299,19 @@
           signal: TC.currentController.signal
         })
         .then(function (response) {
+          if (response.status === 409) {
+            streamEnded = true;
+            userStored = true;
+            currentThread.messages.push(hasAttachments
+              ? { role: 'user', content: message, ts: Date.now() / 1000, attachments: attachmentCopy }
+              : { role: 'user', content: message, ts: Date.now() / 1000 });
+            replyBubble.className = 'chat-bubble error';
+            replyBubble.setAttribute('data-testid', 'msg-error');
+            replyBubble.textContent = 'Model unavailable. Reload it or select another model.';
+            Threads.persistThreads();
+            if (window.Catalog && window.Catalog.refreshModels) window.Catalog.refreshModels();
+            return;
+          }
           if (!response.ok) {
             throw new Error('Request failed with status ' + response.status);
           }
@@ -292,7 +364,9 @@
               streamEnded = true;
               userStored = true;
               var now = Date.now() / 1000;
-              currentThread.messages.push({ role: 'user', content: message, ts: now });
+              currentThread.messages.push(hasAttachments
+                ? { role: 'user', content: message, ts: now, attachments: attachmentCopy }
+                : { role: 'user', content: message, ts: now });
               var am = { role: 'assistant', content: replyText, ts: now, model: streamModel || '' };
               if (pendingSources.length) am.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
               currentThread.messages.push(am);
@@ -303,7 +377,12 @@
               Threads.persistThreads();
             } else if (eventType === 'error') {
               streamEnded = true;
-              if (!userStored) { currentThread.messages.push({ role: 'user', content: message, ts: Date.now() / 1000 }); userStored = true; }
+              if (!userStored) {
+                currentThread.messages.push(hasAttachments
+                  ? { role: 'user', content: message, ts: Date.now() / 1000, attachments: attachmentCopy }
+                  : { role: 'user', content: message, ts: Date.now() / 1000 });
+                userStored = true;
+              }
               var errMsg = FALLBACK_REPLY;
               try {
                 var errData = JSON.parse(dataStr);
@@ -315,7 +394,11 @@
               // the partial reply (the backend pins error-after-tokens for a
               // dropped stream); only a token-less failure becomes a bare
               // error bubble.
+              var isModelUnavailable = errMsg.indexOf('Model unavailable') !== -1;
               var errPartial = MD.stripThink(replyText).replace(/^\s+|\s+$/g, '');
+              if (isModelUnavailable) {
+                if (window.Catalog && window.Catalog.refreshModels) window.Catalog.refreshModels();
+              }
               if (errPartial) {
                 var errNow = Date.now() / 1000;
                 var errAssistant = { role: 'assistant', content: errPartial, ts: errNow, model: streamModel || '' };
@@ -373,7 +456,12 @@
           // by then — pushing again would duplicate the reply in history.
           if (streamEnded) return;
           streamEnded = true;
-          if (!userStored) { currentThread.messages.push({ role: 'user', content: message, ts: Date.now() / 1000 }); userStored = true; }
+          if (!userStored) {
+            currentThread.messages.push(hasAttachments
+              ? { role: 'user', content: message, ts: Date.now() / 1000, attachments: attachmentCopy }
+              : { role: 'user', content: message, ts: Date.now() / 1000 });
+            userStored = true;
+          }
           var caughtPartial = MD.stripThink(replyText).replace(/^\s+|\s+$/g, '');
           var isAbort = err && err.name === 'AbortError';
           if (caughtPartial) {
@@ -420,7 +508,7 @@
           sendBtn.type = 'submit';
           sendBtn.textContent = 'Send';
           sendBtn.classList.remove('stop');
-          sendBtn.disabled = false;
+          pollStatus();
           if (tpsTimer) { clearInterval(tpsTimer); tpsTimer = null; }
           var dur = (Date.now() - streamStartMs) / 1000;
           if (chunkCount && dur > 0.5) {

@@ -1,0 +1,26 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_attachment_integration.py::test_documents_survive_web_search",
+    "tests/test_attachment_integration.py::test_extraction_runs_at_most_four_at_once",
+    "tests/test_ui_attachment_polish.py::test_label_same_before_and_after_reload[chromium]",
+    "tests/test_ui_attachment_polish.py::test_labels_are_visually_separate[chromium]",
+    "tests/test_ui_attachment_polish.py::test_send_clears_attachment_error[chromium]"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/api/chat.py",
+    "src/static/app.js",
+    "src/static/attachments.js"
+  ],
+  "inventory_files": [
+    "src/api/chat.py",
+    "src/static/app.js",
+    "src/static/attachments.js",
+    "src/api/threads.py",
+    "src/services/attachments.py"
+  ]
+}
