@@ -1,0 +1,118 @@
+<<<<<<< SEARCH
+  function _fingerprint(t) {
+    return JSON.stringify({ id: t.id, title: t.title, messages: t.messages, locked: !!t.locked });
+  }
+
+  function _threadPayload(t) {
+    return { id: t.id, title: t.title, messages: t.messages, model: t.model || '', locked: !!t.locked };
+  }
+=======
+  function _fingerprint(t) {
+    return JSON.stringify({ id: t.id, title: t.title, messages: t.messages.map(function (m) {
+      const copy = Object.assign({}, m);
+      if (copy.attachments) copy.attachments = copy.attachments.map(function (a) { return Object.assign({}, a); });
+      return copy;
+    }), locked: !!t.locked });
+  }
+
+  function _threadPayload(t) {
+    return { id: t.id, title: t.title, messages: t.messages.map(function (m) {
+      const copy = Object.assign({}, m);
+      if (copy.attachments) copy.attachments = copy.attachments.map(function (a) { return Object.assign({}, a); });
+      return copy;
+    }), model: t.model || '', locked: !!t.locked };
+  }
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+  function _captureSnapshot() {
+    return TC.threads.map(function (t) {
+      return { id: t.id, title: t.title, messages: t.messages, model: t.model || '', locked: !!t.locked };
+    });
+  }
+=======
+  function _captureSnapshot() {
+    return TC.threads.map(function (t) {
+      return { id: t.id, title: t.title, messages: t.messages.map(function (m) {
+        const copy = Object.assign({}, m);
+        if (copy.attachments) copy.attachments = copy.attachments.map(function (a) { return Object.assign({}, a); });
+        return copy;
+      }), model: t.model || '', locked: !!t.locked };
+    });
+  }
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+      addBubbleChrome(bubble, copySource, msg.ts || 0, msg.role === 'assistant' ? (msg.model || '') : '', i);
+      if (msg.role === 'assistant' && msg.sources && msg.sources.length) addSources(bubble, msg.sources, '');
+      container.appendChild(bubble);
+    }
+=======
+      addBubbleChrome(bubble, copySource, msg.ts || 0, msg.role === 'assistant' ? (msg.model || '') : '', i);
+      if (msg.role === 'user' && msg.attachments && msg.attachments.length > 0) {
+        for (var ai = 0; ai < msg.attachments.length; ai++) {
+          var file = msg.attachments[ai];
+          if (window.Attachments && typeof window.Attachments.label === 'function') {
+            bubble.appendChild(window.Attachments.label(file));
+          } else {
+            const fallbackSpan = document.createElement('span');
+            fallbackSpan.className = 'attachment-saved';
+            fallbackSpan.setAttribute('data-testid', 'attachment-saved');
+            fallbackSpan.textContent = file.name + ' (' + Math.round(file.size / 1024) + ' KB)';
+            bubble.appendChild(fallbackSpan);
+          }
+        }
+      }
+      if (msg.role === 'assistant' && msg.sources && msg.sources.length) addSources(bubble, msg.sources, '');
+      container.appendChild(bubble);
+    }
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+  function createThread() {
+    TC.threadCounter++;
+=======
+  function createThread() {
+    if (window.Attachments && typeof window.Attachments.reset === 'function') window.Attachments.reset();
+    TC.threadCounter++;
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+  function switchThread(id) {
+    // AC-118: an open header rename belongs to the thread being left, so it
+    // has to land before activeThreadId moves.
+    if (window.CurrentChat) window.CurrentChat.commitPending();
+    saveThreadModelState();
+    TC.activeThreadId = id;
+=======
+  function switchThread(id) {
+    // AC-118: an open header rename belongs to the thread being left, so it
+    // has to land before activeThreadId moves.
+    if (window.CurrentChat) window.CurrentChat.commitPending();
+    if (window.Attachments && typeof window.Attachments.reset === 'function') window.Attachments.reset();
+    saveThreadModelState();
+    TC.activeThreadId = id;
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+  function deleteThread(id) {
+    confirmDelete('Delete this chat?', function () {
+      // Deleting the thread a stream is writing into: stop the stream so the
+      // reply doesn't keep landing in an object that's about to be dropped.
+      if (TC.streaming && id === TC.streamingThreadId && TC.currentController) {
+        TC.currentController.abort();
+      }
+      TC.threads = TC.threads.filter(function (t) { return t.id !== id; });
+=======
+  function deleteThread(id) {
+    confirmDelete('Delete this chat?', function () {
+      // Deleting the thread a stream is writing into: stop the stream so the
+      // reply doesn't keep landing in an object that's about to be dropped.
+      if (TC.streaming && id === TC.streamingThreadId && TC.currentController) {
+        TC.currentController.abort();
+      }
+      if (id === TC.activeThreadId && window.Attachments && typeof window.Attachments.reset === 'function') {
+        window.Attachments.reset();
+      }
+      TC.threads = TC.threads.filter(function (t) { return t.id !== id; });
+>>>>>>> REPLACE

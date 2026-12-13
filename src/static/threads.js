@@ -45,11 +45,19 @@ window.Threads = (function () {
   }
 
   function _fingerprint(t) {
-    return JSON.stringify({ id: t.id, title: t.title, messages: t.messages, locked: !!t.locked });
+    return JSON.stringify({ id: t.id, title: t.title, messages: t.messages.map(function (m) {
+      const copy = Object.assign({}, m);
+      if (copy.attachments) copy.attachments = copy.attachments.map(function (a) { return Object.assign({}, a); });
+      return copy;
+    }), locked: !!t.locked });
   }
 
   function _threadPayload(t) {
-    return { id: t.id, title: t.title, messages: t.messages, model: t.model || '', locked: !!t.locked };
+    return { id: t.id, title: t.title, messages: t.messages.map(function (m) {
+      const copy = Object.assign({}, m);
+      if (copy.attachments) copy.attachments = copy.attachments.map(function (a) { return Object.assign({}, a); });
+      return copy;
+    }), model: t.model || '', locked: !!t.locked };
   }
 
   function markHydrated(threads) {
@@ -63,7 +71,11 @@ window.Threads = (function () {
   // --- ERD-DELTA v73: snapshot capture helpers (called at enqueue time) ---
   function _captureSnapshot() {
     return TC.threads.map(function (t) {
-      return { id: t.id, title: t.title, messages: t.messages, model: t.model || '', locked: !!t.locked };
+      return { id: t.id, title: t.title, messages: t.messages.map(function (m) {
+        const copy = Object.assign({}, m);
+        if (copy.attachments) copy.attachments = copy.attachments.map(function (a) { return Object.assign({}, a); });
+        return copy;
+      }), model: t.model || '', locked: !!t.locked };
     });
   }
 
@@ -322,6 +334,20 @@ function addSources(bubble, sources, notice) {
         bubble.textContent = msg.content;
       }
       addBubbleChrome(bubble, copySource, msg.ts || 0, msg.role === 'assistant' ? (msg.model || '') : '', i);
+      if (msg.role === 'user' && msg.attachments && msg.attachments.length > 0) {
+        for (var ai = 0; ai < msg.attachments.length; ai++) {
+          var file = msg.attachments[ai];
+          if (window.Attachments && typeof window.Attachments.label === 'function') {
+            bubble.appendChild(window.Attachments.label(file));
+          } else {
+            const fallbackSpan = document.createElement('span');
+            fallbackSpan.className = 'attachment-saved';
+            fallbackSpan.setAttribute('data-testid', 'attachment-saved');
+            fallbackSpan.textContent = file.name + ' (' + Math.round(file.size / 1024) + ' KB)';
+            bubble.appendChild(fallbackSpan);
+          }
+        }
+      }
       if (msg.role === 'assistant' && msg.sources && msg.sources.length) addSources(bubble, msg.sources, '');
       container.appendChild(bubble);
     }
@@ -543,6 +569,9 @@ function addSources(bubble, sources, notice) {
       if (TC.streaming && id === TC.streamingThreadId && TC.currentController) {
         TC.currentController.abort();
       }
+      if (id === TC.activeThreadId && window.Attachments && typeof window.Attachments.reset === 'function') {
+        window.Attachments.reset();
+      }
       TC.threads = TC.threads.filter(function (t) { return t.id !== id; });
       // Re-render the sidebar immediately so the UI reflects the survivors.
       renderSidebar();
@@ -593,6 +622,7 @@ function addSources(bubble, sources, notice) {
   }
 
   function createThread() {
+    if (window.Attachments && typeof window.Attachments.reset === 'function') window.Attachments.reset();
     TC.threadCounter++;
     var modelSelect = el('model-select');
     var thread = {
@@ -618,6 +648,7 @@ function addSources(bubble, sources, notice) {
     // AC-118: an open header rename belongs to the thread being left, so it
     // has to land before activeThreadId moves.
     if (window.CurrentChat) window.CurrentChat.commitPending();
+    if (window.Attachments && typeof window.Attachments.reset === 'function') window.Attachments.reset();
     saveThreadModelState();
     TC.activeThreadId = id;
     var container = el('chat-container');
