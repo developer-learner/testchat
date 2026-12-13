@@ -360,6 +360,60 @@
         }
       }
     },
+    "144": {
+      "tasks": {
+        "T1": {
+          "file": "src/static/attachments.js",
+          "file_sha256": "c58f6a6558aa90a5ed377589a03adc74f0e3e2d5908f31968c6bb3c610fab5bc",
+          "fingerprint": "39851e5624749ea0139fb8e925f9e25887a3387105656a5f24cd8e781b7a8067"
+        },
+        "T10": {
+          "file": "src/static/index.html",
+          "file_sha256": "ac04054f6caf42f49c7a6c5eac32b63f5abea202d57c1d30b5fb47774f1f385e",
+          "fingerprint": "50f39b34b9f3fcc3002f4744994ddb0d940bb70f4cc1c6626a0bbac9f5b321d6"
+        },
+        "T2": {
+          "file": "src/api/chat.py",
+          "file_sha256": "86b5382300b671708857e82fb9a7a4f62ca04c0f8521ed5ac013f38192ef7827",
+          "fingerprint": "02bf82d483a1c87864847035355e26a9895c1122a9fdce3d726ed0abaa6bc3e1"
+        },
+        "T3": {
+          "file": "src/static/app.js",
+          "file_sha256": "070b30b7c44d5cd4799dd2706e7eace5a0b3f90e44031d63dc615c76b5195c55",
+          "fingerprint": "da2723c8dce3e1b8e876658a016d14adfc16514285d122838a19a821bb6aad78"
+        },
+        "T4": {
+          "file": "src/static/threads.js",
+          "file_sha256": "2fdd3320fde39277e65452709ad717a9876030ecac5e90a63a814e24bd656d11",
+          "fingerprint": "448849db0c9ca9b77dd0083818c201e8227f988e1f10c3721c50f5fcfd723bf9"
+        },
+        "T5": {
+          "file": "src/api/threads.py",
+          "file_sha256": "f1a3d3bee0e5218aaae3b409963ec6fadb62eedeaa78d4af868a185357456dd4",
+          "fingerprint": "e24ec9943e57389e489603dc0233f47661a95ad9c6d2cb21c08da9d75cb5a212"
+        },
+        "T6": {
+          "file": "src/services/attachments.py",
+          "file_sha256": "55e0f6e375f75f451e20b466882ade201f727c40f90ed5db51b9bcadd32a6249",
+          "fingerprint": "48ef6a2684f348c708d37573b377bb21339b84cb9cc558df95d9b6306464273a"
+        },
+        "T7": {
+          "file": "src/services/vision.py",
+          "file_sha256": "16d0543880689d1d1c1e59e588330ccdf16497662b093d99922ceaa97ea07ce8",
+          "fingerprint": "7abb8402cc75ca9a8aa033eb54d54bc06c0909c0a30ec1e85edf73e1b6d72d17"
+        },
+        "T8": {
+          "file": "src/services/imaging.py",
+          "file_sha256": "bbe75e8d01281f5fffadce9502dbe190feb48b51929ce2bd7e7aed31384da5b9",
+          "fingerprint": "4cc9f0968b6c953c284157a6acf10d0a5900f85ca8495124783e3f8db3003699"
+        },
+        "T9": {
+          "file": "src/services/llm.py",
+          "file_sha256": "30f8bee9e780f9291c537ed743b9a04ae947fc0d3b35ec1f51813e267da49d05",
+          "fingerprint": "009d7d7432d714b7a58d1567a8679a7476a77b9c8c0d7db8f2bfed405fa7784a"
+        }
+      }
+    },
     "77": {
       "tasks": {
         "T1": {
