@@ -15,7 +15,7 @@ from src.services.storage import (
     save_thread_snapshot,
     save_versioned_snapshot,
 )
-from src.services.attachments import Attachment as _Attachment
+from src.services.attachments import Attachment
 
 __all__ = [
     "Attachment",
