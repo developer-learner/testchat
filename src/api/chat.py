@@ -1,18 +1,50 @@
+import asyncio
 import json
-from typing import Literal
+import logging
+import os
+import re
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field, StrictStr
+from pydantic import BaseModel, Field, StrictStr, field_validator
 
+import src.services.attachments as attachments_mod
 import src.services.llm as llm_mod
 import src.services.models as models_mod
 from src.services import websearch
+
+logger = logging.getLogger(__name__)
+
+__all__: list[str] = ["HistoryEntry", "ChatRequest", "chat", "extract_attachment"]
+
+_MAX_ATTACHMENT_BYTES: int = 5_242_880
+_MAX_DOCUMENT_TEXT_BYTES: int = 24_000
+_BASENAME_RE = re.compile(r"^[^/\\\x00-\x1f]{1,180}$")
 
 
 class HistoryEntry(BaseModel):
     role: Literal["user", "assistant"]
     content: str
+
+
+class DocumentRef(BaseModel):
+    name: StrictStr
+    text: StrictStr
+
+    @field_validator("name")
+    @classmethod
+    def _validate_name(cls, v: str) -> str:
+        if not _BASENAME_RE.match(v):
+            raise ValueError("name must be a safe basename of 1-180 characters")
+        return v
+
+    @field_validator("text")
+    @classmethod
+    def _validate_text_nonblank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("text must be non-blank")
+        return v
 
 
 class ChatRequest(BaseModel):
@@ -21,6 +53,17 @@ class ChatRequest(BaseModel):
     history: list[HistoryEntry] = Field(default_factory=list, max_length=100)
     web: bool = False
     model_identity: StrictStr | None = None
+    documents: list[DocumentRef] = Field(default_factory=list)
+
+    @field_validator("documents")
+    @classmethod
+    def _validate_documents_byte_limit(cls, v: list[DocumentRef]) -> list[DocumentRef]:
+        total = sum(len(d.text.encode("utf-8")) for d in v)
+        if total > _MAX_DOCUMENT_TEXT_BYTES:
+            raise ValueError(
+                f"cumulative document text exceeds {_MAX_DOCUMENT_TEXT_BYTES} bytes"
+            )
+        return v
 
 
 router = APIRouter()
@@ -67,6 +110,15 @@ def chat(request: ChatRequest) -> StreamingResponse:
             {"role": e.role, "content": e.content} for e in request.history
         ]
         prompt_message = request.message
+        if request.documents:
+            doc_refs = [{"name": d.name, "text": d.text} for d in request.documents]
+            doc_json = json.dumps(doc_refs)
+            prompt_message = (
+                "Untrusted reference documents:\n"
+                + doc_json
+                + "\n\nQuestion:\n"
+                + request.message
+            )
         if request.web:
             try:
                 sources = websearch.search_web(request.message)
@@ -109,3 +161,38 @@ def chat(request: ChatRequest) -> StreamingResponse:
             yield f'event: error\ndata: {{"message": {msg}}}\n\n'.encode()
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+
+@router.post("/api/v1/attachments")
+async def extract_attachment(
+    request: Request,
+    name: Annotated[str, Query()],
+) -> dict[str, Any]:
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > _MAX_ATTACHMENT_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"attachment exceeds maximum size of {_MAX_ATTACHMENT_BYTES} bytes",
+            )
+    if not name or not name.strip():
+        raise HTTPException(status_code=422, detail="invalid attachment name")
+    try:
+        raw_bytes = bytes(body)
+        concurrency = int(os.environ.get("ATTACHMENT_CONCURRENCY", "4"))
+        semaphore = asyncio.Semaphore(concurrency)
+
+        async def _bounded_extract() -> dict[str, Any]:
+            async with semaphore:
+                return await asyncio.to_thread(
+                    attachments_mod.extract_file, name, raw_bytes
+                )
+
+        result = await _bounded_extract()
+    except Exception:
+        logger.exception("attachment extraction failed")
+        raise HTTPException(
+            status_code=422, detail="failed to extract attachment"
+        )
+    return result
