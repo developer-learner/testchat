@@ -1,0 +1,43 @@
+<<<<<<< SEARCH
+import re
+=======
+import re
+import threading
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+router = APIRouter()
+=======
+router = APIRouter()
+
+# One limit shared by every upload request (AC-242).
+_EXTRACT_LIMIT = threading.BoundedSemaphore(
+    int(os.environ.get("ATTACHMENT_CONCURRENCY", "4"))
+)
+
+
+def _limited_extract(name: str, raw: bytes) -> dict[str, str | int]:
+    with _EXTRACT_LIMIT:
+        return attachments_mod.extract_file(name, raw)
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                prompt_message = websearch.build_prompt(request.message, sources)
+=======
+                prompt_message = websearch.build_prompt(prompt_message, sources)
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        concurrency = int(os.environ.get("ATTACHMENT_CONCURRENCY", "4"))
+        semaphore = asyncio.Semaphore(concurrency)
+
+        async def _bounded_extract() -> dict[str, Any]:
+            async with semaphore:
+                return await asyncio.to_thread(
+                    attachments_mod.extract_file, name, raw_bytes
+                )
+
+        result = await _bounded_extract()
+=======
+        result = await asyncio.to_thread(_limited_extract, name, raw_bytes)
+>>>>>>> REPLACE

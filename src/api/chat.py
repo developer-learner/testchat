@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import re
+import threading
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -68,6 +69,16 @@ class ChatRequest(BaseModel):
 
 router = APIRouter()
 
+# One limit shared by every upload request (AC-242).
+_EXTRACT_LIMIT = threading.BoundedSemaphore(
+    int(os.environ.get("ATTACHMENT_CONCURRENCY", "4"))
+)
+
+
+def _limited_extract(name: str, raw: bytes) -> dict[str, str | int]:
+    with _EXTRACT_LIMIT:
+        return attachments_mod.extract_file(name, raw)
+
 
 # Sync handler on purpose: the router readiness probe below is a blocking
 # httpx call, and must not run on the event loop.
@@ -128,7 +139,7 @@ def chat(request: ChatRequest) -> StreamingResponse:
                 ]
                 payload = json.dumps({"sources": numbered})
                 yield f"event: sources\ndata: {payload}\n\n".encode()
-                prompt_message = websearch.build_prompt(request.message, sources)
+                prompt_message = websearch.build_prompt(prompt_message, sources)
             except websearch.WebSearchError:
                 yield b'event: sources\ndata: {"sources": [], "notice": "web search unavailable"}\n\n'
         try:
@@ -180,16 +191,7 @@ async def extract_attachment(
         raise HTTPException(status_code=422, detail="invalid attachment name")
     try:
         raw_bytes = bytes(body)
-        concurrency = int(os.environ.get("ATTACHMENT_CONCURRENCY", "4"))
-        semaphore = asyncio.Semaphore(concurrency)
-
-        async def _bounded_extract() -> dict[str, Any]:
-            async with semaphore:
-                return await asyncio.to_thread(
-                    attachments_mod.extract_file, name, raw_bytes
-                )
-
-        result = await _bounded_extract()
+        result = await asyncio.to_thread(_limited_extract, name, raw_bytes)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception:
