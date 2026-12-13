@@ -1,4 +1,4 @@
-# ERD-DELTA v137 — Conversation attachments (T1 no-op confirmation, exact T2 persistence edits)
+# ERD-DELTA v138 — Conversation attachments (readable upload errors, remove-button test id; T1/T2/T5 confirmations)
 
 ## Changed acceptance criteria
 
@@ -73,46 +73,33 @@ The repair this task needs is already present in src/services/attachments.py: th
 
 ### T2 — src/api/threads.py (edit)
 
-Make exactly these four edits to src/api/threads.py, each as its own SEARCH/REPLACE block whose SEARCH text is the single line quoted. The blocks must not overlap. Change nothing else: no __all__, no logging, no new exception classes, no edits to any route function or to _validate_snapshot_document. Pydantic already turns the ValueError below into a 422 for request bodies and into a rejected snapshot on load, and model_dump(exclude_none=True) already persists and returns attachments, so no route code changes are needed.
+The edits this task needs are already present in src/api/threads.py: it imports Attachment from src.services.attachments, defines a module-level validate_attachments(role, attachments), and class HistoryEntry has an attachments field plus a model_validator named _check_attachments that calls validate_attachments. Verify those facts in the file content you are given. If they hold, reply with exactly the single line === NO CHANGES === and nothing else.
 
-1. Replace the line
-from pydantic import BaseModel, Field
-with
-from pydantic import BaseModel, Field, model_validator
+### T3 — src/api/chat.py (edit)
 
-2. Replace the line
-from src.services.storage import (
+The extract_attachment route currently turns every extraction failure into the generic detail "failed to extract attachment", which hides the readable reason (for example the message starting "Unsupported") that extract_file raises as ValueError. Make exactly one edit, as one SEARCH/REPLACE block whose SEARCH text is the single line quoted. Change nothing else.
+
+Replace the line (eight leading spaces)
+        result = await _bounded_extract()
+with these three lines
+        result = await _bounded_extract()
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+The new except ValueError clause sits at four-space indentation, directly before the existing except Exception clause, which stays as the fallback. If the file already contains except ValueError as exc: followed by that raise inside extract_attachment, reply with exactly === NO CHANGES === instead.
+
+### T4 — src/static/attachments.js (replaces)
+
+The preview chip's remove button lacks its test id. Make exactly one edit, as one SEARCH/REPLACE block whose SEARCH text is the single line quoted. Change nothing else.
+
+Replace the line (eight leading spaces)
+        removeBtn.className = 'attachment-remove';
 with these two lines
-from src.services.attachments import Attachment
-from src.services.storage import (
+        removeBtn.className = 'attachment-remove';
+        removeBtn.setAttribute('data-testid', 'attachment-remove');
 
-3. Replace the line
-router = APIRouter()
-with
-router = APIRouter()
+If the file already contains removeBtn.setAttribute('data-testid', 'attachment-remove');, reply with exactly === NO CHANGES === instead.
 
+### T5 — src/static/index.html (edit)
 
-def validate_attachments(
-    role: str, attachments: list[Attachment] | None
-) -> list[Attachment] | None:
-    """Allow at most four attachments, and only on user messages."""
-    if attachments is None:
-        return None
-    if role != "user":
-        raise ValueError("Attachments are only allowed on user messages")
-    if len(attachments) > 4:
-        raise ValueError("At most four attachments per message")
-    return attachments
-
-4. Replace the line (four leading spaces, inside class HistoryEntry)
-    sources: list[SourceLink] | None = None
-with
-    sources: list[SourceLink] | None = None
-    attachments: list[Attachment] | None = None
-
-    @model_validator(mode="after")
-    def _check_attachments(self) -> "HistoryEntry":
-        validate_attachments(self.role, self.attachments)
-        return self
-
-Keep indentation exactly as shown: the def validate_attachments block is at module level, the attachments field and the _check_attachments method are indented four spaces inside HistoryEntry.
+src/static/index.html already satisfies this task: it has the type=button attach-btn with aria-label Attach files, the hidden multiple attachment-input with the allowed extensions, #attachment-list with aria-live=polite, the attachment-error alert, and loads /static/attachments.js as a module. The earlier failures of this task's tests came from src/api/chat.py and src/static/attachments.js, which tasks T3 and T4 now fix. Verify those elements in the file content you are given. If they are present, reply with exactly the single line === NO CHANGES === and nothing else.
