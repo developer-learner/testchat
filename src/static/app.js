@@ -49,11 +49,7 @@
       function addAttachmentLabels(bubble, pending) {
         if (!pending || !pending.length) return;
         for (let i = 0; i < pending.length; i++) {
-          const span = document.createElement('span');
-          span.className = 'attachment-label';
-          span.setAttribute('data-testid', 'attachment-saved');
-          span.textContent = '📎 ' + pending[i].name;
-          bubble.appendChild(span);
+          bubble.appendChild(window.Attachments.label(pending[i]));
         }
       }
 
@@ -223,7 +219,7 @@
         var userBubble = appendBubble(message, 'user', true);
         addAttachmentLabels(userBubble, attachmentCopy);
         Threads.addBubbleChrome(userBubble, message, Date.now() / 1000, '');
-        if (hasAttachments && window.Attachments && typeof window.Attachments.reset === 'function') {
+        if (window.Attachments && typeof window.Attachments.reset === 'function') {
           window.Attachments.reset();
         }
         input.value = '';
