@@ -82,6 +82,8 @@ function render() {
         removeBtn.setAttribute('data-testid', 'attachment-remove');
         removeBtn.setAttribute('aria-label', `Remove ${rec.name}`);
         removeBtn.textContent = '\u00d7';
+        removeBtn.style.minWidth = '1.5em';
+        removeBtn.style.minHeight = '1.5em';
         removeBtn.addEventListener('click', () => {
             records.splice(i, 1);
             render();
