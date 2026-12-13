@@ -326,6 +326,40 @@
         }
       }
     },
+    "143": {
+      "tasks": {
+        "T1": {
+          "file": "src/static/attachments.js",
+          "file_sha256": "95db4208965b505d388559982c025537599a4134a1e3f1906527c0eb70a1328f",
+          "fingerprint": "5bf2f944d942d80e4b739411b3cdccdbd0c576919a5ee76320cd56af7eace66e"
+        },
+        "T2": {
+          "file": "src/api/chat.py",
+          "file_sha256": "a5cd540b89d2e9b5e17fd566b31cb0db4b48de04496e6e459624b61382ae5696",
+          "fingerprint": "bc419ccbee3337ba0a968fc45cccfdd2876da3ddf1ab63b40aabaaacc6792ef8"
+        },
+        "T3": {
+          "file": "src/static/app.js",
+          "file_sha256": "7eac624763d01a70bb4108972221f6f6eb6aac221e760fb2e1c33499d16787fb",
+          "fingerprint": "e90e4181b0c8378673916d10b4b0e3c722cc4f2085003eb9d26215392823f720"
+        },
+        "T4": {
+          "file": "src/static/threads.js",
+          "file_sha256": "2fdd3320fde39277e65452709ad717a9876030ecac5e90a63a814e24bd656d11",
+          "fingerprint": "89bd4cf4f3b1d84728abd801f38ef1eb4a59c2b6e82ff99f45c8e9f0eed63e9c"
+        },
+        "T5": {
+          "file": "src/api/threads.py",
+          "file_sha256": "f1a3d3bee0e5218aaae3b409963ec6fadb62eedeaa78d4af868a185357456dd4",
+          "fingerprint": "802725ce01cf5c6d2071be8537ff4076751e4fbb37b226df1a0504677227a57e"
+        },
+        "T6": {
+          "file": "src/services/attachments.py",
+          "file_sha256": "c35a4bb92ac3a8f597d3c40560a5623b7c1175f0f9db60ff79874bb2fc8ab521",
+          "fingerprint": "d4c800d340c741f705ce1a178c714ee67d134f13470cec3a7383fd624915fda8"
+        }
+      }
+    },
     "77": {
       "tasks": {
         "T1": {
