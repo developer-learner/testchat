@@ -1,4 +1,4 @@
-# ERD-DELTA v136 — Conversation attachments (parser repair instructions only)
+# ERD-DELTA v137 — Conversation attachments (T1 no-op confirmation, exact T2 persistence edits)
 
 ## Changed acceptance criteria
 
@@ -69,20 +69,50 @@ Task order: T1 (src/services/attachments.py) -> T2 (src/api/threads.py) -> T3 (s
 
 ### T1 — src/services/attachments.py (replaces)
 
-Repair the existing src/services/attachments.py. The mypy error at line 103 (.decode on RawIOBase | BytesIO) comes from a wrong parameter annotation plus a wrong call argument. It is NOT fixed by casts, type-ignore comments, BufferedReader wrapping or .read() calls. Make exactly these three edits, each as its own SEARCH/REPLACE block whose SEARCH text is the single line quoted below. The three blocks must not overlap. Change nothing else.
+The repair this task needs is already present in src/services/attachments.py: the def line of _extract_text_bytes reads raw: bytes, extract_file calls _extract_text_bytes(raw, ext), and there is no typing import. Verify those three facts in the file content you are given. If all three hold, reply with exactly the single line === NO CHANGES === and nothing else. Only if one does not hold, emit the one single-line SEARCH/REPLACE block that makes it hold.
+
+### T2 — src/api/threads.py (edit)
+
+Make exactly these four edits to src/api/threads.py, each as its own SEARCH/REPLACE block whose SEARCH text is the single line quoted. The blocks must not overlap. Change nothing else: no __all__, no logging, no new exception classes, no edits to any route function or to _validate_snapshot_document. Pydantic already turns the ValueError below into a 422 for request bodies and into a rejected snapshot on load, and model_dump(exclude_none=True) already persists and returns attachments, so no route code changes are needed.
 
 1. Replace the line
-    def _extract_text_bytes(raw: io.RawIOBase | io.BytesIO, ext: str) -> str:
+from pydantic import BaseModel, Field
 with
-    def _extract_text_bytes(raw: bytes, ext: str) -> str:
-The function body stays unchanged: raw.decode("utf-8-sig") is then correct because raw is bytes.
+from pydantic import BaseModel, Field, model_validator
 
 2. Replace the line
-        text_content: str = _extract_text_bytes(io.BytesIO(raw), ext)
+from src.services.storage import (
+with these two lines
+from src.services.attachments import Attachment
+from src.services.storage import (
+
+3. Replace the line
+router = APIRouter()
 with
-        text_content: str = _extract_text_bytes(raw, ext)
+router = APIRouter()
 
-3. Delete the unused line
-from typing import Any
 
-Keep import io (the PDF and DOCX helpers still use it). Do not touch the PDF or DOCX helpers, the Attachment model, extract_file's validation or __all__. Those already implement the frozen contract: Attachment (strict Pydantic model; name, size, data, text) and extract_file(name: str, raw: bytes) -> dict[str, str | int], raising readable ValueError for every rejection.
+def validate_attachments(
+    role: str, attachments: list[Attachment] | None
+) -> list[Attachment] | None:
+    """Allow at most four attachments, and only on user messages."""
+    if attachments is None:
+        return None
+    if role != "user":
+        raise ValueError("Attachments are only allowed on user messages")
+    if len(attachments) > 4:
+        raise ValueError("At most four attachments per message")
+    return attachments
+
+4. Replace the line (four leading spaces, inside class HistoryEntry)
+    sources: list[SourceLink] | None = None
+with
+    sources: list[SourceLink] | None = None
+    attachments: list[Attachment] | None = None
+
+    @model_validator(mode="after")
+    def _check_attachments(self) -> "HistoryEntry":
+        validate_attachments(self.role, self.attachments)
+        return self
+
+Keep indentation exactly as shown: the def validate_attachments block is at module level, the attachments field and the _check_attachments method are indented four spaces inside HistoryEntry.
