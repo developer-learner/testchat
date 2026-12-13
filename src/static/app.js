@@ -51,6 +51,7 @@
         for (let i = 0; i < pending.length; i++) {
           const span = document.createElement('span');
           span.className = 'attachment-label';
+          span.setAttribute('data-testid', 'attachment-saved');
           span.textContent = '📎 ' + pending[i].name;
           bubble.appendChild(span);
         }
