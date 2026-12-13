@@ -15,7 +15,11 @@ import unicodedata
 import zipfile
 
 
-from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator, model_validator
+
+from src.services import vision
 
 __all__: list[str] = ["Attachment", "extract_file"]
 
@@ -301,6 +305,13 @@ class Attachment(BaseModel):
     size: int
     data: str
     text: str
+    kind: Literal["image", "scan"] | None = None
+    media_type: str | None = None
+
+    @model_validator(mode="after")
+    def _check_kind(self) -> "Attachment":
+        vision.check_record(self.kind, self.media_type, self.text)
+        return self
 
     @field_validator("name")
     @classmethod
@@ -335,8 +346,7 @@ class Attachment(BaseModel):
     @field_validator("text")
     @classmethod
     def _check_text(cls, v: str) -> str:
-        if not v or not v.strip():
-            raise ValueError("Text must be non-blank")
+        # Non-blank text is checked per kind in _check_kind (M2).
         byte_len: int = len(v.encode("utf-8"))
         if byte_len > _MAX_TEXT_BYTES:
             raise ValueError(
@@ -399,19 +409,26 @@ def extract_file(name: str, raw: bytes) -> dict[str, str | int]:
     ext: str = name[dot_pos:].lower()
 
     # -- Dispatch by extension ---------------------------------------------
+    kind: Literal["image", "scan"] | None = None
+    media_type: str | None = None
     if ext in _TEXT_EXTENSIONS:
         text_content: str = _extract_text_bytes(raw, ext)
     elif ext == ".pdf":
-        text_content = _extract_pdf(raw)
+        if vision.is_scanned_pdf(raw):
+            kind, media_type, text_content = "scan", "application/pdf", ""
+        else:
+            text_content = _extract_pdf(raw)
     elif ext == ".docx":
         text_content = _extract_docx(raw)
+    elif ext in vision.IMAGE_EXTENSIONS:
+        kind, media_type, text_content = "image", vision.image_media_type(raw, ext), ""
     else:
         raise ValueError(
             f"Unsupported file type '{ext}'. "
-            f"Supported extensions: {', '.join(sorted(_TEXT_EXTENSIONS | {'.pdf', '.docx'}))}"
+            f"Supported extensions: {', '.join(sorted(_TEXT_EXTENSIONS | {'.pdf', '.docx'} | set(vision.IMAGE_EXTENSIONS)))}"
         )
 
-    if not text_content or not text_content.strip():
+    if kind is None and not text_content.strip():
         raise ValueError("No extractable text found in file")
 
     # -- Build and validate the strict model -------------------------------
@@ -422,6 +439,8 @@ def extract_file(name: str, raw: bytes) -> dict[str, str | int]:
         size=len(raw),
         data=b64_data,
         text=text_content,
+        kind=kind,
+        media_type=media_type,
     )
 
     logger.debug(
@@ -431,4 +450,4 @@ def extract_file(name: str, raw: bytes) -> dict[str, str | int]:
         len(raw),
     )
 
-    return attachment.model_dump()
+    return attachment.model_dump(exclude_none=True)
