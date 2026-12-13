@@ -38,14 +38,25 @@ function documentsFor(messages, pending) {
     for (const msg of messages) {
         if (msg.role === 'user' && Array.isArray(msg.attachments)) {
             for (const att of msg.attachments) {
+                if (att.kind) continue;
                 result.push({ name: att.name, text: att.text });
             }
         }
     }
     for (const rec of pending) {
+        if (rec.kind) continue;
         result.push({ name: rec.name, text: rec.text });
     }
     return result;
+}
+
+function imagesFor(messages, pending) {
+    const all = [];
+    for (const msg of messages) {
+        if (msg.role === 'user' && Array.isArray(msg.attachments)) all.push(...msg.attachments);
+    }
+    all.push(...pending);
+    return all.filter((a) => a.kind).map((a) => ({ name: a.name, media_type: a.media_type, data: a.data }));
 }
 
 function formatSize(bytes) {
@@ -72,6 +83,14 @@ function render() {
         chip.style.color = 'var(--text-color, inherit)';
         chip.style.fontSize = '0.85em';
 
+        if (rec.kind === 'image') {
+            const thumb = document.createElement('img');
+            thumb.setAttribute('data-testid', 'attachment-thumb');
+            thumb.alt = '';
+            thumb.src = `data:${rec.media_type};base64,${rec.data}`;
+            thumb.style.height = '1.5em';
+            chip.appendChild(thumb);
+        }
         const nameSpan = document.createElement('span');
         nameSpan.textContent = `${rec.name} (${formatSize(rec.size)})`;
         chip.appendChild(nameSpan);
@@ -140,7 +159,9 @@ async function uploadFile(file, gen) {
 
     if (gen !== generation) return null;
 
-    return { name: data.name, size: data.size, text: data.text, data: data.data };
+    const record = { name: data.name, size: data.size, text: data.text, data: data.data };
+    if (data.kind) Object.assign(record, { kind: data.kind, media_type: data.media_type });
+    return record;
 }
 
 async function handleFiles(fileList) {
@@ -231,6 +252,6 @@ try {
     // Composer controls absent — standalone import is allowed
 }
 
-window.Attachments = { read, reset, label, documentsFor, error };
+window.Attachments = { read, reset, label, documentsFor, imagesFor, error };
 
-export { read, reset, label, documentsFor, error };
+export { read, reset, label, documentsFor, imagesFor, error };
