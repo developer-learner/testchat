@@ -276,6 +276,9 @@
         if (attachmentDocs.length > 0) {
           bodyObj.documents = attachmentDocs.map(function (d) { return { name: d.name, text: d.text }; });
         }
+        var attachmentImages = window.Attachments && window.Attachments.imagesFor
+          ? window.Attachments.imagesFor(currentThread.messages, pending) : [];
+        if (attachmentImages.length > 0) bodyObj.images = attachmentImages;
         if (modelSelect.value) {
           bodyObj.model = modelSelect.value;
         }
