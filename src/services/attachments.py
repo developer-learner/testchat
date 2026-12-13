@@ -13,7 +13,7 @@ import logging
 import re
 import unicodedata
 import zipfile
-from typing import Any
+
 
 from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
 
@@ -97,7 +97,7 @@ def _is_risky_path(path: str) -> bool:
     return ".." in parts
 
 
-def _extract_text_bytes(raw: io.RawIOBase | io.BytesIO, ext: str) -> str:
+def _extract_text_bytes(raw: bytes, ext: str) -> str:
     """Extract text content from raw bytes for a plain-text extension."""
     try:
         text: str = raw.decode("utf-8-sig")
@@ -400,7 +400,7 @@ def extract_file(name: str, raw: bytes) -> dict[str, str | int]:
 
     # -- Dispatch by extension ---------------------------------------------
     if ext in _TEXT_EXTENSIONS:
-        text_content: str = _extract_text_bytes(io.BytesIO(raw), ext)
+        text_content: str = _extract_text_bytes(raw, ext)
     elif ext == ".pdf":
         text_content = _extract_pdf(raw)
     elif ext == ".docx":
