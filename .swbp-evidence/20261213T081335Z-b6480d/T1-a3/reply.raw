@@ -1,0 +1,37 @@
+<<<<<<< SEARCH
+    @field_validator("data")
+    @classmethod
+    def _check_data(cls, v: str, info: Any) -> str:
+        decoded: bytes = _decode_base64_strict(v)
+        expected: int | None = info.data.get("size")
+=======
+    @field_validator("data")
+    @classmethod
+    def _check_data(cls, v: str, info: ValidationInfo) -> str:
+        decoded: bytes = _decode_base64_strict(v)
+        expected: int | None = info.data.get("size")
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+from pydantic import BaseModel, ConfigDict, field_validator
+=======
+from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    try:
+        reader = PdfReader(io.BytesIO(raw))
+    except Exception as exc:
+=======
+    try:
+        reader = PdfReader(io.BufferedReader(io.BytesIO(raw)))
+    except Exception as exc:
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        doc = Document(io.BytesIO(raw))
+    except Exception as exc:
+=======
+        doc = Document(io.BufferedReader(io.BytesIO(raw)))
+    except Exception as exc:
+>>>>>>> REPLACE

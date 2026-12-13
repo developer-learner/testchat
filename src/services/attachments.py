@@ -15,7 +15,7 @@ import unicodedata
 import zipfile
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
 
 __all__: list[str] = ["Attachment", "extract_file"]
 
@@ -134,7 +134,7 @@ def _extract_pdf(raw: bytes) -> str:
         ) from exc
 
     try:
-        reader = PdfReader(io.BytesIO(raw))
+        reader = PdfReader(io.BufferedReader(io.BytesIO(raw)))
     except Exception as exc:
         raise ValueError(f"Malformed PDF file: {exc}") from exc
 
@@ -237,7 +237,7 @@ def _extract_docx(raw: bytes) -> str:
 
     # --- Phase 2: parse document structure --------------------------------
     try:
-        doc = Document(io.BytesIO(raw))
+        doc = Document(io.BufferedReader(io.BytesIO(raw)))
     except Exception as exc:
         error_msg: str = str(exc).lower()
         if "encrypted" in error_msg or "password" in error_msg:
@@ -322,7 +322,7 @@ class Attachment(BaseModel):
 
     @field_validator("data")
     @classmethod
-    def _check_data(cls, v: str, info: Any) -> str:
+    def _check_data(cls, v: str, info: ValidationInfo) -> str:
         decoded: bytes = _decode_base64_strict(v)
         expected: int | None = info.data.get("size")
         if expected is not None and len(decoded) != expected:
