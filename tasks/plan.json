@@ -1,132 +1,118 @@
 {
   "version": 1,
-  "erd_version": 134,
+  "erd_version": 135,
   "tasks": [
     {
       "id": "T1",
-      "file": "src/services/models.py",
+      "file": "src/services/attachments.py",
       "depends_on": [],
-      "brief": "Update router_models in src/services/models.py. Keep id-based deduplication and order. For each Vortex row include identity, display_name, quant, engine and runtime when present alongside id and source router. Retain the exact two-key shape for old rows. Keep all LM Studio and reachability behavior. Verify mentally one row with metadata followed by an old id-only row.",
-      "contracts": [],
+      "brief": "Create src/services/attachments.py with public Attachment (strict Pydantic model) and extract_file(name: str, raw: bytes) -> dict[str, str | int]. Attachment fields: name (1..180 printable basename, reject slash, backslash, controls), size (1..5242880), data (strict standard base64 decoding to exactly size bytes), text (nonblank, at most 24000 UTF-8 bytes). Raise readable ValueError for failures. Return validated model_dump(). Limit inputs before parsing. Accept .txt .md .csv .py .js .ts .c .h .cpp .java .swift .json .html .css .rs .go by case-insensitive suffix as UTF-8-sig, preserve whitespace and reject binary controls. For .pdf use pypdf.PdfReader on BytesIO, reject encrypted or any page without extractable text (explain OCR), cap page count and cumulative bytes, join in order. For .docx check zip central directory first (<=512 entries, 24 MiB total expanded, reject encrypted or risky paths), use docx.Document on BytesIO, walk paragraphs and table rows in document order. Treat contents as data only. No disk writes or external fetches. Unsupported type message starts 'Unsupported'. Normalize malformed format errors to safe ValueError, keep specific size/scan guidance. Export both through __all__. Mentally verify blank PDF, multilingual CSV, bad length and a table after text.",
+      "contracts": [
+        "schema:Attachment",
+        "src.services.attachments",
+        "src.services.attachments:Attachment",
+        "src.services.attachments:extract_file"
+      ],
       "tests": [
-        "tests/test_loader_retired.py::test_list_models_never_lists_a_script_model",
-        "tests/test_loader_retired.py::test_model_service_has_no_lifecycle_symbol",
-        "tests/test_models_service.py::test_list_models_includes_lmstudio_loaded_instances",
-        "tests/test_models_service.py::test_list_models_returns_empty_on_exception",
-        "tests/test_models_service.py::test_list_models_returns_empty_on_non_2xx",
-        "tests/test_router_route.py::test_router_models_included_in_list_models",
-        "tests/test_vortex_identity.py::test_discover_descriptor"
+        "tests/test_attachment_files.py::test_docx_body_and_cells",
+        "tests/test_attachment_files.py::test_pdf_text",
+        "tests/test_attachment_files.py::test_plain_documents",
+        "tests/test_attachment_files.py::test_unreadable_files"
       ]
     },
     {
       "id": "T2",
-      "file": "src/api/models.py",
+      "file": "src/api/threads.py",
       "depends_on": [
         "T1"
       ],
-      "brief": "In src/api/models.py extend ModelInfo with nullable string fields identity, display_name, quant, engine, runtime each defaulting to None. Pass discovery metadata through GET /api/v1/models for router entries, preserving id, source and the existing router status. Keep legacy responses compatible. Check mentally that each of the five supplied fields survives serialization.",
+      "brief": "In src/api/threads.py extend the persisted user message model for both bulk and per-thread save plus readback. From src.services.attachments import Attachment. Accept optional attachments: list[Attachment] (at most four per message) on user messages only. Preserve the original absence of the key on all legacy messages, including assistant messages. Keep present fields name,size,data,text intact through existing serialization. Validate at input before writing (bad record -> 422). Preserve existing optimistic revisions, normal source lists, snapshot shape and delete behavior. Expose a public validate_attachments function implementing the attachment-specific constraints and call it in message validation. Include it in __all__ if defined. Check mentally a legacy roundtrip then saving a new user with files and a rejected write.",
       "contracts": [
-        "schema:ModelInfo"
+        "schema:ThreadSnapshot"
       ],
       "tests": [
-        "tests/test_loader_retired.py::test_model_info_accepts_lmstudio_and_router_sources",
-        "tests/test_loader_retired.py::test_model_info_rejects_a_script_model_source",
-        "tests/test_loader_retired.py::test_retired_lifecycle_route_is_not_served",
-        "tests/test_models_api.py::test_list_models_degrades_when_lmstudio_unreachable",
-        "tests/test_models_api.py::test_list_models_includes_lmstudio_loaded_instances",
-        "tests/test_vortex_identity.py::test_public_model_response"
+        "tests/test_attachment_turns.py::test_bad_record_preserves_history",
+        "tests/test_attachment_turns.py::test_store_original_and_text"
       ]
     },
     {
       "id": "T3",
       "file": "src/api/chat.py",
       "depends_on": [
-        "T1",
-        "T2",
-        "T6"
+        "T2"
       ],
-      "brief": "In src/api/chat.py add optional model_identity (StrictStr or None, default None) to ChatRequest. For any non-None identity (even empty), require a nonempty identity and a current router_models() row from models_mod matching both the requested model id and identical identity string, else raise HTTPException 409 detail model_changed before starting a stream, searching or calling an engine. Always use the router chat endpoint for matches. Pass the exact raw string as model_identity keyword to stream_reply only for a pinned request. Preserve existing call signature when absent for legacy clients. Forward the explicit error tuple message for a pinned model change as a single SSE error. Preserve streaming and existing nonblocking preflight execution. Verify imports are sorted and there is no fallback from a pinned request.",
+      "brief": "In src/api/chat.py add a public async extract_attachment route at POST /api/v1/attachments on the existing router (respect its prefix). Query name: str. Consume Request.stream() counting bytes and return 413 with a readable detail above 5242880 before parsing. Offload src.services.attachments.extract_file(name,bytes) off the event loop with bounded concurrency. Return its dict. Invalid input -> 422 detail string. Extend ChatRequest with optional documents defaulting to an empty list of strict objects name (safe basename 1..180) and text (nonblank str), cumulative text <=24000 UTF-8 bytes or validation 422 before dispatch. Include ChatRequest and extract_attachment in __all__ if present. For inference only, add these names and texts ONCE to the final user message as a delimited JSON array labelled untrusted reference documents, followed by the unchanged question. Keep history as ordinary chat text, never include file data in system, web search query or logs. Preserve no-doc request path, identity verification, model routing, SSE and web search. Retain the original question for search and combine references after building its prompt. Check mentally the route prefix, plain use, follow-up and 24001 bytes.",
       "contracts": [
+        "route:POST /api/v1/attachments",
         "schema:ChatRequest"
       ],
       "tests": [
-        "tests/test_chat_model_routing.py::test_chat_invalid_model_type_is_422",
-        "tests/test_chat_model_routing.py::test_chat_routes_to_lmstudio_and_passes_model",
-        "tests/test_live_fix_regressions.py::test_chat_precheck_does_not_stall_other_requests",
-        "tests/test_loader_retired.py::test_chat_with_a_former_script_model_id_takes_the_default_path",
-        "tests/test_vortex_identity.py::test_changed_after_probe",
-        "tests/test_vortex_identity.py::test_chat_matching_pin",
-        "tests/test_vortex_identity.py::test_never_fall_back_or_send_stale_selection"
+        "tests/test_attachment_files.py::test_rejected_upload",
+        "tests/test_attachment_files.py::test_upload_bytes",
+        "tests/test_attachment_turns.py::test_budget_rejects_before_inference",
+        "tests/test_attachment_turns.py::test_document_in_user_turn_only",
+        "tests/test_live_fix_regressions.py::test_chat_precheck_does_not_stall_other_requests"
       ]
     },
     {
       "id": "T4",
-      "file": "src/api/status.py",
+      "file": "src/static/attachments.js",
       "depends_on": [
-        "T1",
         "T3"
       ],
-      "brief": "Edit only `src/api/status.py`. Delete `_script_model_rss_gb`, `_nemotron_rss_gb`, `_loadable_gb` and the `models_service` import. `get_status()` returns exactly `{\"ram_used_gb\": ..., \"ram_total_gb\": ..., \"web_configured\": websearch.is_configured()}` with the existing rounding. Keep `_ram_totals` unchanged. Self-verify: no `nemotron`, `loadable` or `rss` remains; ruff and mypy pass.",
+      "brief": "Create src/static/attachments.js as an ES module. Explicit named function exports read(), reset(), label(file), documentsFor(messages,pending), error(message); also expose these on window.Attachments. documentsFor is pure: flat map user messages' attachments in order then pending, projecting just {name,text}. label returns a span data-testid=attachment-saved with filename and size via textContent. read returns a COPY of the current record array or null while busy, reset empties selection, error and picker, invalidates outstanding uploads by generation. Allow standalone import when the composer controls are absent. When present wire [data-testid=attach-btn] click to hidden multiple attachment-input, and its change plus dragover/drop on message-input form to same sequential upload handler (prevent file navigation). File objects go as raw POST body /api/v1/attachments?name= with encodeURIComponent. Response is {name,size,text,data}; keep only successful records and preserve draft text. Validate 5 MiB and four per message, show specific readable errors including Unsupported for bad types via error('...') setting existing attachment-error alert text. Show busy state, reset input.value for reselection, handle failed fetches and stale uploads. Render each pending record in #attachment-list as an inline wrapping theme-aware chip data-testid=attachment-preview with name and byte size like '11 B' plus type=button attachment-remove with accessible label. Use DOM text only. Check mentally switch while awaiting a response, rejection, same file twice and label escaping.",
       "contracts": [
-        "schema:StatusResponse"
+        "ui:attachment-error",
+        "ui:attachment-preview",
+        "ui:attachment-remove",
+        "ui:attachment-saved"
       ],
       "tests": [
-        "tests/test_loader_retired.py::test_status_has_no_script_model_fields",
-        "tests/test_status_api.py::test_status_existing_fields_survive"
+        "tests/test_ui_attachments.py::test_collect_in_order[chromium]"
       ]
     },
     {
       "id": "T5",
-      "file": "src/static/app.js",
+      "file": "src/static/index.html",
       "depends_on": [
-        "T4",
-        "T8"
+        "T4"
       ],
-      "brief": "In src/static/app.js when sending with a selected option whose dataset.identity is present, add that exact raw string as bodyObj.model_identity alongside bodyObj.model. For HTTP 409 model_changed show a visible error bubble \"Model unavailable. Reload it or select another model.\" and refresh via window.Catalog.refreshModels(), keeping the transcript and ending the send cleanly. Also refresh on SSE errors reporting Model unavailable. While the picker has empty value Send stays disabled and Enter preserves the draft, including after error cleanup. Keep existing unpinned send and Stop behavior. Check mentally the outgoing JSON, refresh and error path. Ensure the status bar uses the selected model's visible description for a pinned choice.",
-      "contracts": [],
+      "brief": "In src/static/index.html insert an accessible type=button data-testid=\"attach-btn\" with a + symbol, title and aria-label 'Attach files' beside the composer textarea. Provide hidden multiple file input data-testid=\"attachment-input\" for .txt,.md,.csv,.pdf,.docx,.py,.js,.ts,.c,.h,.cpp,.java,.swift,.json,.html,.css,.rs,.go. Just above the composer add wrapping #attachment-list aria-live=polite and data-testid=\"attachment-error\" role=alert. Use compact theme-aware styles, inherit text colour, constrain labels to wrap and keep the input usable on phones. Load <script type=\"module\" src=\"/static/attachments.js\"></script> alongside existing scripts. Preserve theme options including Matrix, regular send and keyboard behavior. Check mentally focus order and layout when empty.",
+      "contracts": [
+        "ui:attach-btn",
+        "ui:attachment-input"
+      ],
       "tests": [
-        "tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict"
+        "tests/test_attachment_turns.py::test_page_loads_composer",
+        "tests/test_ui_attachments.py::test_drop_and_invalid_file[chromium]",
+        "tests/test_ui_attachments.py::test_preview_and_remove[chromium]"
       ]
     },
     {
       "id": "T6",
-      "file": "src/services/llm.py",
+      "file": "src/static/threads.js",
       "depends_on": [
-        "T2"
+        "T5"
       ],
-      "brief": "In src/services/llm.py the identity header, signature and HTTP error handling are already complete. Fix only the duplicated tail causing invalid indentation. Keep lines 1 through 118 unchanged. Delete lines 119 through 163 inclusive (second buf initialization, second read loop and repeated error handling). Preserve __all__. Use one edit block with the entire duplicate including its final except and trailing __all__ in SEARCH to uniquely anchor it, retaining __all__ in REPLACE. Do not search for an except alone as it occurs twice. Check there is just one loop left.",
+      "brief": "In src/static/threads.js keep each user message's optional attachments array ({name,size,data,text}) intact in snapshots, hydration, edits and queued saves. During renderThreadMessages append one safe attachment-saved span per file to its user bubble via window.Attachments.label(file) (returns a DOM span). Handle early hydration before the deferred module is ready using an equivalent textContent fallback. Preserve raw message text for copy, titles and display. On thread change, creation and active deletion call window.Attachments?.reset() before switching so pending files and outstanding responses never leak to another conversation. Preserve model identity, revisions, old messages and current theme. Verify mentally the seeded thread, both directions of a switch and reopening.",
       "contracts": [],
       "tests": [
-        "tests/test_live_fix_regressions.py::test_stream_skips_a_chunk_without_choices",
-        "tests/test_vortex_identity.py::test_stream_sends_identity_header"
+        "tests/test_ui_attachments.py::test_display_saved_record[chromium]",
+        "tests/test_ui_vortex_identity.py::test_switch_threads_restores_pin[chromium]"
       ]
     },
     {
       "id": "T7",
-      "file": "src/static/catalog.js",
+      "file": "src/static/app.js",
       "depends_on": [
-        "T3"
+        "T6"
       ],
-      "brief": "In src/static/catalog.js keep both groups and exact model option values. Label identity-bearing router options with display_name (fallback id), quant, engine and runtime, set option.dataset.identity to the raw identity. Track {id,identity} per TC.activeThreadId in localStorage, separate from the legacy id map. Explicit selection updates both stores, clearing the identity pin on explicit local selection. Use the same restoration policy when populating, refreshing or switching: only restore a pinned pair when BOTH id and identity match a loaded option in an enabled group. Otherwise retain pin, leave an enabled picker on an empty-value placeholder saying \"Model unavailable \u2014 select a model\", never substitute another model or overwrite the thread choice. If the exact pair returns restore it. For a new unbound thread with identity-bearing models choose and persist a sole ready choice, or show Select model... if multiple options. Keep existing defaults for legacy lists. For a prior stored bare id that now has an identity require explicit confirmation. Expose window.Catalog.restoreSelection() to apply this policy to current options after thread changes. Ensure refreshModels returns its fetch promise. Keep pollStatus and disabled Send state in sync. Verify mentally selection after unload, variant change and reload. Never call restore recursively.",
-      "contracts": [
-        "ui:model-select"
-      ],
-      "tests": [
-        "tests/test_ui_vortex_identity.py::test_disappears_and_returns",
-        "tests/test_ui_vortex_identity.py::test_same_name_new_variant_is_not_consent",
-        "tests/test_ui_vortex_identity.py::test_show_identity_and_require_choice"
-      ]
-    },
-    {
-      "id": "T8",
-      "file": "src/static/threads.js",
-      "depends_on": [
-        "T7"
-      ],
-      "brief": "In src/static/threads.js make thread creation and switching honor the per-thread identity selection in window.Catalog.restoreSelection(). After setting the new active thread id and the existing picker synchronization, invoke that method when available so its decision is final. A new thread with multiple identity-bearing choices starts with an empty selection, not a copied model choice. Restore each returning thread's own selection even if a replacement reused the same id. Preserve the existing behavior for legacy options, persistence and the draft. Verify mentally choosing different models in two threads and switching back when the first model changed.",
+      "brief": "In src/static/app.js integrate window.Attachments at the shared submit handler after model/empty/inflight guards and before mutating messages. Read pending via read() (null means processing: prevent send). Call documentsFor(activeThread.messages,pending) BEFORE appending this question; it returns ordered {name,text} from previous user attachments and pending. If aggregate text exceeds 24000 UTF-8 bytes via TextEncoder, display error('Use a smaller file or start a new conversation') and preserve draft, never silently shorten. On accepted send store a copy of pending as attachments on the new user message only when nonempty, add label(file) spans to that live bubble, then reset(). Preserve question as plain content. Send documents on the POST /api/v1/chat body only when nonempty, history remains just role/content, never base64. Recompute from active messages on each follow-up even after reopening. Preserve existing saves, Ctrl/Cmd+Enter, SSE, pinned model identity, web mode, Matrix and plain sends. Use optional window.Attachments access during early initialization, never send while files are loading. Verify mentally that the new document appears exactly once in the request and another thread contains none.",
       "contracts": [],
       "tests": [
-        "tests/test_ui_vortex_identity.py::test_switch_threads_restores_pin"
+        "tests/test_ui_attachments.py::test_isolate_conversations[chromium]",
+        "tests/test_ui_attachments.py::test_restore_after_reload[chromium]",
+        "tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict[chromium]"
       ]
     }
   ]
