@@ -1,0 +1,16 @@
+<<<<<<< SEARCH
+    span.dataset.testid = 'attachment-saved';
+=======
+    span.dataset.testid = 'attachment-saved';
+    span.style.display = 'inline-block';
+    span.style.marginRight = '0.75em';
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    records = [];
+    busy = false;
+=======
+    records = [];
+    error('');
+    busy = false;
+>>>>>>> REPLACE

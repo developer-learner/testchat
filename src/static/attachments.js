@@ -12,6 +12,7 @@ function read() {
 function reset() {
     generation++;
     records = [];
+    error('');
     busy = false;
     const input = document.querySelector('[data-testid="attachment-input"]');
     if (input) input.value = '';
@@ -26,6 +27,8 @@ function error(message) {
 function label(file) {
     const span = document.createElement('span');
     span.dataset.testid = 'attachment-saved';
+    span.style.display = 'inline-block';
+    span.style.marginRight = '0.75em';
     span.textContent = `${file.name} (${file.size} bytes)`;
     return span;
 }
