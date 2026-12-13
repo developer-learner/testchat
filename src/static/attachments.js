@@ -135,7 +135,7 @@ async function uploadFile(file, gen) {
 
     if (gen !== generation) return null;
 
-    return { name: data.name, size: data.size, text: data.text };
+    return { name: data.name, size: data.size, text: data.text, data: data.data };
 }
 
 async function handleFiles(fileList) {
