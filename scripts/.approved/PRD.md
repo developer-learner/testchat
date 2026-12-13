@@ -810,3 +810,16 @@ defaults, management links, message history and the enabled picker stay.
 * **AC-245:** WHEN a message is sent, Testchat SHALL clear any earlier attachment error such that the alert is empty after the send.
 * **AC-246:** WHEN a conversation is opened before the composer module has loaded, Testchat SHALL render each saved attachment label in the same text and spacing as label() does, such that labels read 'name (N bytes)' and adjacent labels never touch.
 * **AC-247:** WHEN files are pending, Testchat SHALL show each chip with a visible remove control of at least 12 by 12 pixels carrying a visible symbol, such that adjacent chips never touch.
+
+## Conversation attachments M2 — images and scanned PDFs
+
+* **AC-248:** WHEN a PNG, JPEG or WebP image is supplied, Testchat SHALL keep its name, byte length and original bytes as an image record with its media type and no text.
+* **AC-249:** WHEN a PDF has any page without extractable text, Testchat SHALL keep it as a scanned-PDF record with no text instead of refusing it.
+* **AC-250:** IF input is blank, binary, unreadable, encrypted, oversized or unsupported, an image whose content does not match its extension, or a PDF with a blank page or more than 20 scanned pages, Testchat SHALL refuse it with a readable explanation and leave the draft usable.
+* **AC-251:** WHEN a user sends a question with images or scanned PDFs, Testchat SHALL save them with that user message beside any documents, and SHALL reject a record whose kind, media type and text disagree such that saved history remains unchanged.
+* **AC-252:** WHEN a question includes images and the selected model is listed in VISION_MODELS, Testchat SHALL send them in the current user turn after the question, each labelled with its file name, together with documents, history and web-search sources. Only the question may feed web search.
+* **AC-253:** WHEN a scanned PDF is sent, Testchat SHALL send each page as its own labelled image in page order, and SHALL resize every image so its longest edge is at most 1600 pixels.
+* **AC-254:** IF the selected model is not listed in VISION_MODELS, the conversation's images and scanned pages exceed 20, or image data is unreadable, Testchat SHALL refuse with a readable message before web search or inference, such that no model request is made. It SHALL never silently drop an image.
+* **AC-255:** WHEN choosing files, the picker SHALL offer PNG, JPEG and WebP alongside documents, and each pending image SHALL show a thumbnail beside its name and size.
+* **AC-256:** WHEN asking a follow-up in a conversation with images, including after a reload, Testchat SHALL send the saved images again without re-attaching them.
+* **AC-257:** WHEN preparing a request, Testchat SHALL send documents as text and images and scanned PDFs as images, never one as the other.

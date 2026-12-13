@@ -69,7 +69,7 @@ def test_docx_body_and_cells():
 
 
 def test_unreadable_files():
-    """AC-227."""
+    """AC-250."""
     from src.services.attachments import extract_file
 
     scanned = PdfWriter()

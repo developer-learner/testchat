@@ -223,6 +223,8 @@ def app_url(llm_stub, app_data_path):
             # M25: the app under test runs web-configured against the stub
             "TAVILY_API_KEY": "ui-test-key",
             "TAVILY_ENDPOINT": f"{llm_stub}/search",
+            # Attachments M2: every stub model reads images.
+            "VISION_MODELS": "alpha-model,beta-model,slow-model",
         },
     )
     try:
