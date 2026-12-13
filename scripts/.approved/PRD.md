@@ -782,3 +782,24 @@ with exactly one ready identified choice may bind automatically. A saved
 conversation without a verifiable identity must confirm the model once.
 AC-178 and AC-182 retain their legacy unpinned behavior. Existing local
 defaults, management links, message history and the enabled picker stay.
+
+
+## Conversation attachments M1
+
+* **AC-224:** WHEN an allowed UTF-8 text, Markdown, CSV or source file is supplied, Testchat SHALL preserve its Unicode text, filename, byte length and original bytes.
+* **AC-225:** WHEN a text PDF is supplied, Testchat SHALL extract page text in order and keep the original bytes.
+* **AC-226:** WHEN a DOCX is supplied, Testchat SHALL extract paragraphs and table cells.
+* **AC-227:** IF input is blank, binary, unreadable, encrypted, image-only, oversized or unsupported, Testchat SHALL refuse it with a readable explanation and leave the draft usable.
+* **AC-228:** WHEN a valid raw file is posted for extraction, Testchat SHALL return the parsed record without writing any conversation.
+* **AC-229:** IF an upload exceeds 5 MiB, Testchat SHALL return 413. Invalid content or an unsupported extension SHALL return 422 with a readable detail string.
+* **AC-230:** WHEN a user sends a question with files, Testchat SHALL save the original bytes and extracted text with that user message under existing thread revision control.
+* **AC-231:** IF a stored record has inconsistent length, Testchat SHALL reject the write such that saved history and revision remain unchanged.
+* **AC-232:** WHEN a question includes documents, Testchat SHALL include their names and extracted text once in the current user turn as untrusted reference material. Only the question may feed web search. Original bytes stay local.
+* **AC-233:** IF the combined document text exceeds 24000 UTF-8 bytes, Testchat SHALL refuse the request before inference with guidance to use a smaller file or start a fresh conversation. It SHALL never silently truncate.
+* **AC-234:** WHEN preparing a request, Testchat SHALL collect prior user attachments in this thread and the current selection in order, sending only name and text as documents.
+* **AC-235:** WHEN choosing files, users SHALL see their names, sizes and an accessible remove action before sending. Removing a file SHALL exclude it from the request.
+* **AC-236:** WHEN dropping files onto the composer, Testchat SHALL offer the same preview as the picker. Rejections SHALL preserve existing selections and typed questions.
+* **AC-237:** WHEN reopening a conversation, the user SHALL see attachment labels and be able to ask a follow-up about the saved text without attaching it again.
+* **AC-238:** WHEN switching conversations, Testchat SHALL isolate both draft and saved attachments such that a different conversation never inherits the previous files.
+* **AC-239:** WHEN loading the page, Testchat SHALL provide a keyboard-accessible attach button beside the message input and load the local composer module.
+* **AC-240:** WHEN opening an existing conversation, Testchat SHALL render the file name with its user message and keep the question readable. Legacy messages remain unchanged.
