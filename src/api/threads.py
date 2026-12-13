@@ -1,7 +1,10 @@
+import logging
 from typing import Any, Literal
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+
+logger = logging.getLogger(__name__)
 
 from src.services.storage import (
     SnapshotConflict,
@@ -14,11 +17,8 @@ from src.services.storage import (
 )
 from src.services.attachments import Attachment as _Attachment
 
-# Re-export so the public API surface includes Attachment.
-__all__.append("Attachment")
-Attachment = _Attachment
-
 __all__ = [
+    "Attachment",
     "SourceLink",
     "HistoryEntry",
     "ThreadSnapshot",
@@ -51,9 +51,9 @@ def validate_attachments(
         return
     if len(attachments) > 4:
         raise InvalidAttachmentError("at most four attachments per message")
-    for att in attachments:
+    for i, att in enumerate(attachments):
         if not isinstance(att, dict):
-            raise InvalidAttachmentError("attachment must be a mapping")
+            raise InvalidAttachmentError(f"attachment at index {i} must be a mapping")
         name = att.get("name")
         size = att.get("size")
         data = att.get("data")
@@ -79,7 +79,7 @@ class HistoryEntry(BaseModel):
     ts: float = 0
     model: str = ""
     sources: list[SourceLink] | None = None
-    attachments: list[dict[str, Any]] | None = Field(
+    attachments: list[Attachment] | None = Field(
         default=None, exclude=True
     )
 
@@ -125,8 +125,12 @@ def _validate_snapshot_document(document: Any) -> bool:
     for item in threads:
         snapshot = ThreadSnapshot.model_validate(item)
         for msg_data in snapshot.messages:
+            raw_atts = msg_data.attachments or []
+            dicts: list[dict[str, object]] = []
+            for a in raw_atts:
+                dicts.append(a if isinstance(a, dict) else a.model_dump())
             try:
-                validate_attachments(msg_data.attachments or [], msg_data.role)
+                validate_attachments(dicts, msg_data.role)
             except InvalidAttachmentError as exc:
                 raise ValueError(str(exc)) from exc
     return True
@@ -152,8 +156,12 @@ def put_threads(payload: ThreadsPayload) -> dict[str, Any]:
         for msg in t.messages:
             if msg.role not in ("user", "assistant"):
                 return JSONResponse(content={"detail": "Invalid role"}, status_code=422)
+            raw_atts = msg.attachments or []
+            dicts: list[dict[str, object]] = []
+            for a in raw_atts:
+                dicts.append(a if isinstance(a, dict) else a.model_dump())
             try:
-                validate_attachments(msg.attachments or [], msg.role)
+                validate_attachments(dicts, msg.role)
             except InvalidAttachmentError as exc:
                 return JSONResponse(
                     status_code=422, content={"detail": str(exc)}
@@ -227,6 +235,7 @@ def put_thread(thread_id: int, payload: ThreadSavePayload) -> dict[str, Any]:
                 a if isinstance(a, dict) else a.model_dump()
                 for a in msg.attachments
             ]
+    logger.debug("saving thread %d at revision %d", thread_id, payload.revision)
     try:
         new_revision = save_thread_snapshot(thread, payload.revision)
     except SnapshotConflict as exc:
@@ -248,6 +257,7 @@ def delete_thread(thread_id: int, body: ThreadsRevisionPrecondition | None = Non
         return JSONResponse(
             status_code=422, content={"detail": "Missing required field: revision"}
         )
+    logger.debug("deleting thread %d at revision %d", thread_id, body.revision)
     try:
         delete_thread_snapshot(thread_id, body.revision)
     except SnapshotConflict as exc:

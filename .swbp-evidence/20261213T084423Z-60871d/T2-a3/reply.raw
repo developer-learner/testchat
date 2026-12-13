@@ -1,0 +1,215 @@
+<<<<<<< SEARCH
+from typing import Any, Literal
+from fastapi import APIRouter
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+
+from src.services.storage import (
+=======
+import logging
+from typing import Any, Literal
+from fastapi import APIRouter
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+
+logger = logging.getLogger(__name__)
+
+from src.services.storage import (
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+# Re-export so the public API surface includes Attachment.
+__all__.append("Attachment")
+Attachment = _Attachment
+
+__all__ = [
+    "SourceLink",
+    "HistoryEntry",
+    "ThreadSnapshot",
+    "ThreadsListResponse",
+    "ThreadsPayload",
+    "ThreadsRevisionPrecondition",
+    "ThreadSavePayload",
+    "validate_attachments",
+]
+=======
+__all__ = [
+    "Attachment",
+    "SourceLink",
+    "HistoryEntry",
+    "ThreadSnapshot",
+    "ThreadsListResponse",
+    "ThreadsPayload",
+    "ThreadsRevisionPrecondition",
+    "ThreadSavePayload",
+    "validate_attachments",
+]
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    for att in attachments:
+        if not isinstance(att, dict):
+            raise InvalidAttachmentError("attachment must be a mapping")
+        name = att.get("name")
+        size = att.get("size")
+        data = att.get("data")
+        text = att.get("text")
+        if not isinstance(name, str) or not name:
+            raise InvalidAttachmentError("attachment name must be a non-empty string")
+        if not isinstance(size, int) or isinstance(size, bool) or size < 0:
+            raise InvalidAttachmentError("attachment size must be a non-negative integer")
+        if not isinstance(data, str):
+            raise InvalidAttachmentError("attachment data must be a string")
+        if text is not None and not isinstance(text, str):
+            raise InvalidAttachmentError("attachment text must be a string or null")
+=======
+    for i, att in enumerate(attachments):
+        if not isinstance(att, dict):
+            raise InvalidAttachmentError(f"attachment at index {i} must be a mapping")
+        name = att.get("name")
+        size = att.get("size")
+        data = att.get("data")
+        text = att.get("text")
+        if not isinstance(name, str) or not name:
+            raise InvalidAttachmentError("attachment name must be a non-empty string")
+        if not isinstance(size, int) or isinstance(size, bool) or size < 0:
+            raise InvalidAttachmentError("attachment size must be a non-negative integer")
+        if not isinstance(data, str):
+            raise InvalidAttachmentError("attachment data must be a string")
+        if text is not None and not isinstance(text, str):
+            raise InvalidAttachmentError("attachment text must be a string or null")
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    ts: float = 0
+    model: str = ""
+    sources: list[SourceLink] | None = None
+    attachments: list[dict[str, Any]] | None = Field(
+        default=None, exclude=True
+    )
+=======
+    ts: float = 0
+    model: str = ""
+    sources: list[SourceLink] | None = None
+    attachments: list[Attachment] | None = Field(
+        default=None, exclude=True
+    )
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    for item in threads:
+        snapshot = ThreadSnapshot.model_validate(item)
+        for msg_data in snapshot.messages:
+            try:
+                validate_attachments(msg_data.attachments or [], msg_data.role)
+            except InvalidAttachmentError as exc:
+                raise ValueError(str(exc)) from exc
+    return True
+=======
+    for item in threads:
+        snapshot = ThreadSnapshot.model_validate(item)
+        for msg_data in snapshot.messages:
+            raw_atts = msg_data.attachments or []
+            dicts: list[dict[str, object]] = []
+            for a in raw_atts:
+                dicts.append(a if isinstance(a, dict) else a.model_dump())
+            try:
+                validate_attachments(dicts, msg_data.role)
+            except InvalidAttachmentError as exc:
+                raise ValueError(str(exc)) from exc
+    return True
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+@router.put("/api/v1/threads")
+def put_threads(payload: ThreadsPayload) -> dict[str, Any]:
+    for t in payload.threads:
+        for msg in t.messages:
+            if msg.role not in ("user", "assistant"):
+                return JSONResponse(content={"detail": "Invalid role"}, status_code=422)
+            try:
+                validate_attachments(msg.attachments or [], msg.role)
+            except InvalidAttachmentError as exc:
+                return JSONResponse(
+                    status_code=422, content={"detail": str(exc)}
+                )
+    serialized = [t.model_dump(exclude_none=True) for t in payload.threads]
+    for i, t in enumerate(payload.threads):
+        for j, msg in enumerate(t.messages):
+            if msg.attachments is not None:
+                serialized[i]["messages"][j]["attachments"] = [
+                    a if isinstance(a, dict) else a.model_dump()
+                    for a in msg.attachments
+                ]
+    for item in serialized:
+=======
+@router.put("/api/v1/threads")
+def put_threads(payload: ThreadsPayload) -> dict[str, Any]:
+    for t in payload.threads:
+        for msg in t.messages:
+            if msg.role not in ("user", "assistant"):
+                return JSONResponse(content={"detail": "Invalid role"}, status_code=422)
+            raw_atts = msg.attachments or []
+            dicts: list[dict[str, object]] = []
+            for a in raw_atts:
+                dicts.append(a if isinstance(a, dict) else a.model_dump())
+            try:
+                validate_attachments(dicts, msg.role)
+            except InvalidAttachmentError as exc:
+                return JSONResponse(
+                    status_code=422, content={"detail": str(exc)}
+                )
+    serialized = [t.model_dump(exclude_none=True) for t in payload.threads]
+    for i, t in enumerate(payload.threads):
+        for j, msg in enumerate(t.messages):
+            if msg.attachments is not None:
+                serialized[i]["messages"][j]["attachments"] = [
+                    a if isinstance(a, dict) else a.model_dump()
+                    for a in msg.attachments
+                ]
+    for item in serialized:
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    thread.pop("revision", None)
+    for i, msg in enumerate(payload.thread.messages):
+        if msg.attachments is not None:
+            thread["messages"][i]["attachments"] = [
+                a if isinstance(a, dict) else a.model_dump()
+                for a in msg.attachments
+            ]
+    try:
+        new_revision = save_thread_snapshot(thread, payload.revision)
+=======
+    thread.pop("revision", None)
+    for i, msg in enumerate(payload.thread.messages):
+        if msg.attachments is not None:
+            thread["messages"][i]["attachments"] = [
+                a if isinstance(a, dict) else a.model_dump()
+                for a in msg.attachments
+            ]
+    logger.debug("saving thread %d at revision %d", thread_id, payload.revision)
+    try:
+        new_revision = save_thread_snapshot(thread, payload.revision)
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+@router.delete("/api/v1/threads/{thread_id}")
+def delete_thread(thread_id: int, body: ThreadsRevisionPrecondition | None = None):
+    if body is None:
+        return JSONResponse(
+            status_code=422, content={"detail": "Missing required field: revision"}
+        )
+    try:
+        delete_thread_snapshot(thread_id, body.revision)
+=======
+@router.delete("/api/v1/threads/{thread_id}")
+def delete_thread(thread_id: int, body: ThreadsRevisionPrecondition | None = None):
+    if body is None:
+        return JSONResponse(
+            status_code=422, content={"detail": "Missing required field: revision"}
+        )
+    logger.debug("deleting thread %d at revision %d", thread_id, body.revision)
+    try:
+        delete_thread_snapshot(thread_id, body.revision)
+>>>>>>> REPLACE
