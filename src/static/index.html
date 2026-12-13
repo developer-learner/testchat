@@ -41,8 +41,12 @@
         <button type="button" class="theme-toggle no-auto-margin" id="fullscreen-toggle" data-testid="fullscreen-toggle" title="Focus mode (Esc to exit)">⛶</button>
       </div>
       <div class="chat-container" id="chat-container"></div>
+      <div id="attachment-list" aria-live="polite" data-testid="attachment-list"></div>
+      <div id="attachment-error" role="alert" data-testid="attachment-error" hidden></div>
       <form class="input-area" id="chat-form">
+        <input type="file" id="attachment-input" data-testid="attachment-input" multiple accept=".txt,.md,.csv,.pdf,.docx,.py,.js,.ts,.c,.h,.cpp,.java,.swift,.json,.html,.css,.rs,.go" hidden>
         <textarea id="message-input" data-testid="message-input" placeholder="Type a message... (Enter to send, Shift+Enter for newline)" autocomplete="off" rows="1" required></textarea>
+        <button type="button" class="attach-btn" id="attach-btn" data-testid="attach-btn" title="Attach files" aria-label="Attach files">+</button>
         <button type="button" class="think-toggle" id="think-toggle" data-testid="think-toggle" title="Toggle thinking display">💭</button>
         <button type="button" class="think-toggle" id="web-toggle" data-testid="web-toggle" title="Search the web for this message">🌐</button>
         <button type="submit" id="send-btn" data-testid="send-btn">Send</button>
@@ -93,5 +97,6 @@
   <script src="/static/catalog.js"></script>
   <script src="/static/app.js"></script>
   <script src="/static/decode.js"></script>
+  <script type="module" src="/static/attachments.js"></script>
 </body>
 </html>
