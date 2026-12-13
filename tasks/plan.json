@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "erd_version": 141,
+  "version": 2,
+  "erd_version": 142,
   "tasks": [
     {
       "id": "T1",
@@ -66,6 +66,18 @@
       "brief": "No change. This file is carried as acceptance-only (no_edit_files); its existing tests and its smoke check gate it. If asked, reply with exactly the single line === NO CHANGES ===.",
       "contracts": [],
       "tests": []
+    },
+    {
+      "id": "T6",
+      "file": "src/static/threads.js",
+      "depends_on": [
+        "T5"
+      ],
+      "brief": "Make exactly one edit to src/static/threads.js. The coder receives the full file content and must emit a single anchored SEARCH/REPLACE block.\n\nConstraints: do NOT change any other line; do NOT add imports or new functions; preserve all existing indentation (twelve leading spaces on the target line).\n\nSEARCH block (the single existing line, with its twelve leading spaces):\n            fallbackSpan.textContent = file.name + ' (' + Math.round(file.size / 1024) + ' KB)';\n\nREPLACE block (three lines, same twelve leading spaces on each):\n            fallbackSpan.textContent = file.name + ' (' + file.size + ' bytes)';\n            fallbackSpan.style.display = 'inline-block';\n            fallbackSpan.style.marginRight = '0.75em';\n\nAcceptance: when a conversation is rendered before the composer module has loaded, saved attachment labels read 'name (N bytes)' instead of 'name (N KB)', and adjacent labels are visually separated by a 0.75em right margin.",
+      "contracts": [],
+      "tests": [
+        "tests/test_ui_attachment_fallback.py::test_saved_labels_without_composer_module[chromium]"
+      ]
     }
   ]
 }
