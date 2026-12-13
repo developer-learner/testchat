@@ -36,7 +36,7 @@
         const past = thread.messages
           .filter(function (m) { return m.role === 'user' && Array.isArray(m.attachments) && m.attachments.length > 0; })
           .map(function (m) { return m.attachments; });
-        return window.Attachments.documentsFor(past, pending || []);
+        return window.Attachments.documentsFor(thread.messages, pending || []);
       }
 
       function aggregateDocBytes(docs) {

@@ -1,0 +1,5 @@
+<<<<<<< SEARCH
+        return window.Attachments.documentsFor(past, pending || []);
+=======
+        return window.Attachments.documentsFor(thread.messages, pending || []);
+>>>>>>> REPLACE
