@@ -1,0 +1,309 @@
+Decompose the frozen ERD into atomic ONE-FILE tasks and reply with ONLY the plan as JSON matching the schema you were given — no prose, no markdown fence. SCHEMA — name these keys verbatim; the validator rejects any others. Top-level object: {"erd_version": N, "version": N, "tasks": [ ... ]} — the tasks array is under the key "tasks" (never "plan"). Each task object has EXACTLY these six keys: {"id": "...", "file": "...", "depends_on": [], "brief": "...", "contracts": [], "tests": ["<node-id>", ...]}. The names test_nodes, acceptance, regression, and status are NOT valid task keys and are rejected. CONTRACT IDS — the task "contracts" array holds ONLY exact strings from the valid-id list the shell prints after this rule (or is empty). Copy ids VERBATIM: a registered id is its exact string — never convert a file path to dotted form (src/api/models.py is a path; "src.api.models" is not a registered id), never add or drop a file extension, never invent a prefix. The validator rejects any contracts entry not on the list. Valid contract ids (copy verbatim): src/static/catalog.js, src/static/app.js, src/api/chat.py, src.api.chat, route:POST /api/v1/chat, route:POST /api/v1/attachments, schema:ChatRequest, schema:HistoryEntry, schema:SSESources, schema:SSEToken, schema:SSEThink, schema:SSEDone, schema:SSEError, error:422-validation, external:lmstudio-models, external:lmstudio-chat-stream, external:tavily-search, external:vortex-identity, external:vortex-changed, ui:new-thread-btn, ui:message-input, ui:send-btn, ui:think-toggle, ui:model-select, ui:msg-user, ui:msg-assistant, ui:status-strip, ui:web-toggle, ui:msg-error, ui:active-model-source ERD-DELTA active packet is the authoritative current-change slice; it includes every skipped freeze since the last successful milestone. The test-nodeids block is the required frozen milestone scope. Map every listed node-id. Requirements: exactly one task per file in this exact active inventory and no others: src/static/catalog.js, src/static/app.js, src/api/chat.py. Every test node-id in test-nodeids that exercises an active-inventory file maps to exactly one task (the task after which it should pass, given its depends_on) — node-ids testing only carried-forward files are handled by the shell: do NOT map them and do NOT emit a 'regression' key (the validator rejects it); the full-suite fallback may contain carried tests; the frozen milestone scope requires every listed test. Placement is gate-owned, never yours: a node-id pinned by contracts.json's test_mapping is auto-placed by the gate at the task owning its pinned file; a node-id from a Playwright-importing test file with no mapping entry is auto-placed at the DAG's final task (D-64) — map every node-id where natural and add NO depends_on edges for this. Every task's contracts list uses ids that exist in contracts.json; when no registered id covers a file, use an empty contracts array and never invent one. Every brief self-contained per BLUEPRINT.md Rule 8 (exact path, signatures, inputs/outputs, acceptance) — the coder sees only the brief. For an EXISTING file (D-59 edit mode: the coder gets the file content and emits anchored SEARCH/REPLACE blocks; carried behavior is structurally untouched) the brief describes ONLY the change from current behavior — do NOT restate what the file already does (the plan gate rejects an existing-file brief that backticks a symbol the file already defines but the active ERD-delta packet never names as changed — restated carried behavior, D-133); for a NEW file the brief describes the whole file (target under 150 lines). Do NOT include a smoke_check field — smoke checks are TPM-authored and live in contracts.json. Set erd_version to 145. Set the top-level version key to an integer >= 1 (1 for a fresh plan; bump it on every re-emit). NO status fields. The previous plan failed validation with these errors — fix all of them: PLAN GATE FAIL: plan is stale: erd_version=144 but frozen VERSION=145 — the EM must re-derive from the current ERD
+PLAN GATE FAIL: task T7: no mapped tests and no smoke_check in contracts for 'src/services/vision.py' — every task needs an acceptance signal
+PLAN GATE FAIL: task T8: no mapped tests and no smoke_check in contracts for 'src/services/imaging.py' — every task needs an acceptance signal
+PLAN GATE FAIL: task T9: no mapped tests and no smoke_check in contracts for 'src/services/llm.py' — every task needs an acceptance signal
+PLAN GATE FAIL: task T10: no mapped tests and no smoke_check in contracts for 'src/static/index.html' — every task needs an acceptance signal
+PLAN GATE FAIL: task T5: no mapped tests and no smoke_check in contracts for 'src/api/threads.py' — every task needs an acceptance signal
+
+### standing (.pipeline-state/standing-summary.md)
+```
+ERD — testchat (standing architecture)
+
+## Model-selector invariant
+
+**The `#model-select` element MUST NEVER be programmatically disabled by
+JavaScript based on a thread's `.locked` field or any per-thread state.** The
+only transient disable permitted is the load-in-progress pattern
+(`modelSelect.disabled = true` at load start, `modelSelect.disabled = false` at
+load completion, unconditionally re-enabled in the `.finally` handler) — a
+lifecycle-of-the-load state, not a lifecycle-of-the-thread state. The `.locked`
+boolean remains in the persistence schema for backward compatibility but is
+never read to disable the selector. Frozen tests assert this
+(`test_selector_stays_enabled_across_all_ui_states`,
+`test_mid_chat_switch_updates_thread_model_and_routes_next_send`).
+
+## File map
+
+- `src/static/chrome.js` — themes (10 including matrix and phosphor with their side effects: matrix-rain canvas start/stop, phosphor titlebar `display: flex`)...
+
+- `src/static/catalog.js` — model dropdown lifecycle: `fetchModels` (parallel `/api/v1/models` + `/api/v1/models/catalog` with LM-Studio-first merging)...
+
+- `src/static/current-chat.js` — owns the header title for the active thread: display + tooltip refresh, inline rename (click → input focused and pre-selected...
+
+- `src/static/current-chat.css` — header-title truncation (`max-width: 38%`, ellipsis, native tooltip carries the full string), edit-input styling, the `data-active`...
+
+- `src/static/sidebar-resize.js` — drag handle logic on `#sidebar-resizer`: drives a `--sidebar-w` CSS custom property, clamps to [250px, 50vw], persists the width to...
+
+- `src/static/sidebar-resize.css` — re-points `.sidebar`'s fixed width at `var(--sidebar-w, 250px)` with `max-width: 50vw`, and styles the 5px grab strip (hover/active...
+
+- `src/static/index.html` — links both new stylesheets after `style.css`, hosts the header title span + rename input (between the model field and the settings...
+
+- `src/static/threads.js` — sidebar rows carry `data-active="true|false"` and `data-thread-id`; `renderSidebar()` re-syncs the header via `CurrentChat.refresh()`...
+
+- `src/static/app.js` — the chat surface: initial-load hydration opens the **newest** thread (`threads[]` is oldest-first, so the last element — AC-123) and...
+
+- `src/services/storage.py` — public surface: `load_snapshot()` (list-only compatibility view for frozen imports), `save_snapshot()`, `quarantine_files()`...
+
+- `src/api/threads.py` — `ThreadsPayload` carries required `revision: int >= 0`; DELETE carries a body model with required `revision: int >= 0`. GET performs...
+
+- `src/services/models.py` — LM Studio discovery plus the script-model registry. `SCRIPT_MODELS` maps a model id to a launch/probe descriptor (`id`, `base_url`...
+
+- `src/api/models.py` — projects the registry to the UI. `ModelInfo` (`GET /api/v1/models`) and `CatalogEntry` (`GET /api/v1/models/catalog`) each pin a closed...
+
+```
+
+### ERD-delta (.pipeline-state/active-erd-delta.md)
+```
+## Active freeze instructions — v145
+# ERD-DELTA v145 — UI tests wait for history to load before picking a model
+
+Freeze context: a test-only recut (2026-12-13). No product behaviour changes,
+no acceptance criterion changes, no coder work.
+
+`tests/test_ui_vortex_identity.py::test_same_name_new_variant_is_not_consent`
+failed in CI (run 49133489030, attempt 1) and
+`test_switch_threads_restores_pin` failed on a host run under `pytest -n 4`.
+Cause: the tests picked a model before the page's first
+`GET /api/v1/threads` had loaded the saved history. Until then the page has
+no active thread, so the choice is recorded for no thread. Loading the history
+then restores the thread's earlier choice, and the assertion sees the
+"Model unavailable" placeholder. With that GET delayed by 1 s in the browser,
+the two vortex-identity tests and three `tests/test_ui.py` tests fail every
+run; with the wait below they all pass.
+
+## Design
+
+- `tests/conftest.py` gains a `hydrated` fixture. It returns a function that
+  waits for the first `thread-item` row. The sidebar draws those rows only
+  once the history has loaded (or once the new thread created for an empty
+  history exists), so a row's presence marks the page as ready. The fixture
+  uses only `page.get_by_test_id`; conftest still imports no playwright.
+- Every test that picks a model right after `page.goto` / `page.reload`
+  requests `hydrated` and calls it after each load, before touching the
+  model picker. Each assertion is unchanged.
+- Tests that pick a model only after a completed send are already past
+  hydration and are not touched.
+- `tests/test_attachment_integration.py::test_extraction_runs_at_most_four_at_once`
+  called `asyncio.run()` on the main thread. Run in one process after any
+  browser test (Playwright's sync API leaves an event loop running there), it
+  raised `RuntimeError: asyncio.run() cannot be called from a running event
+  loop`. This failed the v145 verdict run in suite order, and reproduces on
+  `main` with `pytest tests/test_ui.py tests/test_attachment_integration.py`.
+  The burst now runs on a one-worker thread pool; its assertions are
+  unchanged.
+
+## Changed acceptance criteria
+
+None. AC-48, AC-152, AC-168, AC-219..AC-223, AC-242 and the per-thread model ACs keep
+their text; only the tests' setup waits change.
+
+## Superseded acceptance criteria
+
+None.
+
+## Changed files
+
+None. `src/static/catalog.js`, `src/static/app.js` and `src/api/chat.py` are
+carried acceptance-only (no_edit) to own the recut tests' pins.
+
+## Task DAG
+
+No tasks: no source file changes.
+
+## Test-to-file mapping
+
+* `tests/test_ui_vortex_identity.py::test_show_identity_and_require_choice` -> `src/static/catalog.js`
+* `tests/test_ui_vortex_identity.py::test_disappears_and_returns` -> `src/static/catalog.js`
+* `tests/test_ui_vortex_identity.py::test_same_name_new_variant_is_not_consent` -> `src/static/catalog.js`
+* `tests/test_ui_vortex_identity.py::test_switch_threads_restores_pin` -> `src/static/catalog.js`
+* `tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict` -> `src/static/app.js`
+* `tests/test_ui.py::test_thread_model_selection_persists_across_reload_without_send` -> `src/static/catalog.js`
+* `tests/test_ui.py::test_stop_button_keeps_partial_reply` -> `src/static/app.js`
+* `tests/test_ui.py::test_message_input_shift_enter_inserts_newline_without_sending` -> `src/static/app.js`
+* `tests/test_ui.py::test_message_input_plain_enter_sends` -> `src/static/app.js`
+* `tests/test_ui.py::test_message_input_ctrl_enter_does_not_send` -> `src/static/app.js`
+* `tests/test_ui.py::test_message_input_cmd_enter_does_not_send` -> `src/static/app.js`
+* `tests/test_vortex_cutover.py::test_vortex_group_and_manage_disabled_when_unreachable` -> `src/static/catalog.js`
+* `tests/test_vortex_cutover.py::test_active_model_source_indicator` -> `src/static/catalog.js`
+* `tests/test_attachment_integration.py::test_extraction_runs_at_most_four_at_once` -> `src/api/chat.py`
+
+## Changed contracts (machine-computed from the active DELTA range)
+
+The milestone's DELTA snapshots declare NO contracts changed. Claim no self-owned contract: a task's contracts array holds only cross-file interfaces its work directly depends on (pinned to another file, or unpinned) — or is empty.
+
+```
+
+### contracts (.pipeline-state/contracts-delta.json)
+```
+{"files":["src/static/catalog.js","src/static/app.js","src/api/chat.py"],"changed_files":[],"erd_version":145,"entry_points":["src.api.chat"],"no_edit_files":["src/static/catalog.js","src/static/app.js","src/api/chat.py"],"test_mapping":{"tests/test_live_fix_regressions.py::test_chat_precheck_does_not_stall_other_requests":"src/api/chat.py","tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict":"src/static/app.js","tests/test_attachment_files.py::test_upload_bytes":"src/api/chat.py","tests/test_attachment_files.py::test_rejected_upload":"src/api/chat.py","tests/test_attachment_turns.py::test_document_in_user_turn_only":"src/api/chat.py","tests/test_attachment_turns.py::test_budget_rejects_before_inference":"src/api/chat.py","tests/test_ui_attachments.py::test_restore_after_reload":"src/static/app.js","tests/test_ui_attachments.py::test_isolate_conversations":"src/static/app.js","tests/test_attachment_integration.py::test_documents_survive_web_search":"src/api/chat.py","tests/test_attachment_integration.py::test_extraction_runs_at_most_four_at_once":"src/api/chat.py","tests/test_ui_attachment_polish.py::test_label_same_before_and_after_reload":"src/static/app.js","tests/test_attachment_images.py::test_images_reach_vision_model":"src/api/chat.py","tests/test_attachment_images.py::test_scan_pages_and_resizing":"src/api/chat.py","tests/test_attachment_images.py::test_refusals_before_inference":"src/api/chat.py","tests/test_ui_attachment_images.py::test_image_preview_and_send":"src/static/app.js","tests/test_ui_attachment_images.py::test_image_kept_for_follow_ups":"src/static/app.js","tests/test_ui_vortex_identity.py::test_show_identity_and_require_choice":"src/static/catalog.js","tests/test_ui_vortex_identity.py::test_disappears_and_returns":"src/static/catalog.js","tests/test_ui_vortex_identity.py::test_same_name_new_variant_is_not_consent":"src/static/catalog.js","tests/test_ui_vortex_identity.py::test_switch_threads_restores_pin":"src/static/catalog.js","tests/test_ui.py::test_thread_model_selection_persists_across_reload_without_send":"src/static/catalog.js","tests/test_ui.py::test_stop_button_keeps_partial_reply":"src/static/app.js","tests/test_ui.py::test_message_input_shift_enter_inserts_newline_without_sending":"src/static/app.js","tests/test_ui.py::test_message_input_plain_enter_sends":"src/static/app.js","tests/test_ui.py::test_message_input_ctrl_enter_does_not_send":"src/static/app.js","tests/test_ui.py::test_message_input_cmd_enter_does_not_send":"src/static/app.js","tests/test_vortex_cutover.py::test_vortex_group_and_manage_disabled_when_unreachable":"src/static/catalog.js","tests/test_vortex_cutover.py::test_active_model_source_indicator":"src/static/catalog.js"},"smoke_checks":{"src/api/chat.py":"! grep -q 'get_script_model' src/api/chat.py","src/static/app.js":"! grep -q 'loadable_gb' src/static/app.js","src/static/catalog.js":"grep -q 'function restoreSelection' src/static/catalog.js"},"externals":[{"id":"external:lmstudio-models","probe":"curl -sS http://localhost:1234/api/v1/models","capture":"captures/lmstudio-models.json","notes":"Backend reads models[].key and models[].loaded_instances (non-empty = loaded). The UI-test mock serves this shape."},{"id":"external:lmstudio-chat-stream","probe":"curl -sS -N -X POST http://localhost:1234/v1/chat/completions -H 'Content-Type: application/json' -d '{\"model\":\"qwen/qwen3.6-27b\",\"messages\":[{\"role\":\"user\",\"content\":\"/no_think Say hi in three words\"}],\"stream\":true}'","capture":"captures/lmstudio-chat-stream.txt","notes":"OpenAI chunk shape. Captured reality (2026-07-08): thinking arrives INLINE as <think>...</think> inside delta.content — this LM Studio config emits no reasoning_content. Think text therefore reaches the frontend through SSE 'token' events; the frontend must render it via the think toggle AND strip it from stored/POSTed history. The 'think' SSE event path (reasoning_content) remains contractually valid for configs that parse reasoning."},{"id":"external:tavily-search","probe":"curl -sS https://api.tavily.com/search -H 'Content-Type: application/json' -H \"Authorization: Bearer $TAVILY_API_KEY\" -d '{\"query\":\"latest stable Python version July 2026\",\"max_results\":4}'","capture":"captures/tavily-search.json","notes":"Captured 2026-07-17 against the live API. Backend reads top-level results[] only: url, title, content (extracted page prose — quality varies by page, hence the per-source char cap). score/raw_content/answer/images are present in the shape but unread. Key travels as Authorization: Bearer; TAVILY_ENDPOINT env overrides the URL so the sandboxed suite binds a loopback stub."},{"id":"external:vortex-identity","probe":"curl -sS http://127.0.0.1:9000/v1/models","capture":"captures/vortex-identity.json"},{"id":"external:vortex-changed","probe":"curl -sS -H 'Content-Type: application/json' -H 'X-Vortex-Model-Identity: stale' -d '{\"model\":\"qwen4-35b-a3b-splash\",\"messages\":[]}' http://127.0.0.1:9000/v1/chat/completions","capture":"captures/vortex-changed.json","notes":"HTTP 409"}],"modules":{"src/api/chat.py":{"exports":["ChatRequest","extract_attachment"]}},"module_boundaries":{"src/services/attachments.py":{"responsibility":"Validate and extract one local document","owns":"Filename, bytes, decoded body","compatibility":"extract_file(name, raw) returns name,size,data (standard base64),text. Shared Attachment model checks saved records.","failure":"Reject invalid input with ValueError and a safe explanation.","producer_tests":["tests/test_attachment_files.py::test_plain_documents","tests/test_attachment_files.py::test_pdf_text","tests/test_attachment_files.py::test_docx_body_and_cells","tests/test_attachment_files.py::test_unreadable_files"],"consumers":{"src/api/chat.py":["tests/test_attachment_files.py::test_upload_bytes","tests/test_attachment_files.py::test_rejected_upload"],"src/api/threads.py":["tests/test_attachment_turns.py::test_store_original_and_text","tests/test_attachment_turns.py::test_bad_record_preserves_history"]}},"src/api/threads.py":{"responsibility":"Save message attachments","owns":"User message attachments in revisioned snapshots","compatibility":"Both save routes preserve optional Attachment arrays. Old rows omit the field.","failure":"Invalid writes return 422 and stale writes retain conflict handling.","producer_tests":["tests/test_attachment_turns.py::test_store_original_and_text","tests/test_attachment_turns.py::test_bad_record_preserves_history"],"consumers":{"src/static/threads.js":["tests/test_ui_attachments.py::test_display_saved_record"],"src/static/app.js":["tests/test_ui_attachments.py::test_restore_after_reload"]}},"src/api/chat.py":{"responsibility":"Extract raw uploads and deliver selected text to inference","owns":"POST attachments uses a name query and bytes. ChatRequest accepts optional documents.","compatibility":"Extraction produces an Attachment. Chat accepts name/text pairs. Missing documents retain legacy behavior.","failure":"413 or 422 before model dispatch. Keep model identity checks.","producer_tests":["tests/test_attachment_files.py::test_upload_bytes","tests/test_attachment_files.py::test_rejected_upload","tests/test_attachment_turns.py::test_document_in_user_turn_only","tests/test_attachment_turns.py::test_budget_rejects_before_inference"],"consumers":{"src/static/attachments.js":["tests/test_ui_attachments.py::test_drop_and_invalid_file"],"src/static/app.js":["tests/test_ui_attachments.py::test_restore_after_reload","tests/test_ui_attachments.py::test_isolate_conversations"]}},"src/static/attachments.js":{"responsibility":"Own the current file selection and document projection","owns":"Per-composer pending records and upload status","compatibility":"documentsFor(messages,pending) returns ordered name/text pairs. Window facade exposes read, reset, label, documentsFor and error.","failure":"Invalid data stays out of the selection. Reset invalidates pending responses.","producer_tests":["tests/test_ui_attachments.py::test_collect_in_order"],"consumers":{"src/static/index.html":["tests/test_ui_attachments.py::test_preview_and_remove","tests/test_ui_attachments.py::test_drop_and_invalid_file"],"src/static/threads.js":["tests/test_ui_attachments.py::test_display_saved_record"],"src/static/app.js":["tests/test_ui_attachments.py::test_restore_after_reload","tests/test_ui_attachments.py::test_isolate_conversations"]}}},"host_checks":["browser"],"routes":[{"id":"route:POST /api/v1/chat","method":"POST","path":"/api/v1/chat","file":"src/api/chat.py"},{"id":"route:POST /api/v1/attachments","method":"POST","path":"/api/v1/attachments","file":"src/api/chat.py"}],"schemas":[{"id":"schema:ChatRequest","fields":{"message":"string","history":"array of HistoryEntry, optional, default []","model":"string, optional, default null","web":"boolean, optional, default false — when true the backend performs one Tavily search before the LLM call (AC-86)","model_identity":"optional string, default null","documents":"optional ordered list of {name, text} from this thread"},"file":"src/api/chat.py"},{"id":"schema:HistoryEntry","fields":{"role":"string, literal 'user' or 'assistant'","content":"string"},"file":"src/api/chat.py"},{"id":"schema:SSESources","fields":{"event":"literal 'sources' — emitted at most once, BEFORE any token event, only when the request had web=true","sources":"array of {n: integer 1-based, title, url}; empty on search failure","notice":"string, present only on search failure: 'web search unavailable' (AC-89)"},"file":"src/api/chat.py"},{"id":"schema:SSEToken","fields":{"event":"literal 'token'","content":"string"},"file":"src/api/chat.py"},{"id":"schema:SSEThink","fields":{"event":"literal 'think'","content":"string"},"file":"src/api/chat.py"},{"id":"schema:SSEDone","fields":{"event":"literal 'done'"},"file":"src/api/chat.py"},{"id":"schema:SSEError","fields":{"event":"literal 'error'","message":"string"},"file":"src/api/chat.py"}],"errors":[{"id":"error:422-validation","status":422,"file":"src/api/chat.py"}],"ui":[{"id":"ui:new-thread-btn","testid":"new-thread-btn","description":"sidebar 'New Chat' button","file":"src/static/app.js"},{"id":"ui:message-input","testid":"message-input","description":"chat text input","file":"src/static/app.js"},{"id":"ui:send-btn","testid":"send-btn","description":"send button","file":"src/static/app.js"},{"id":"ui:think-toggle","testid":"think-toggle","description":"global thinking-visibility toggle button","file":"src/static/app.js"},{"id":"ui:model-select","testid":"model-select","description":"Ready model selector grouped by source. Show variant and engine. Restore the same id and identity per conversation or pause on an unavailable placeholder. Require user choice among multiple identified options. Preserve local-only legacy defaults.","file":"src/static/catalog.js"},{"id":"ui:msg-user","testid":"msg-user","description":"each user message bubble in the chat container","file":"src/static/app.js"},{"id":"ui:msg-assistant","testid":"msg-assistant","description":"each assistant reply bubble in the chat container","file":"src/static/app.js"},{"id":"ui:status-strip","testid":"status-strip","description":"footer status strip (model / RAM / tok-s)","file":"src/static/app.js"},{"id":"ui:web-toggle","testid":"web-toggle","description":"composer globe button arming web search for the NEXT message only; default OFF, carries class 'active' while armed, resets to OFF on send (AC-84); disabled while the backend reports web_configured false (AC-90)","file":"src/static/app.js"},{"id":"ui:msg-error","testid":"msg-error","description":"guidance/error bubble in the chat container (AC-131); distinct from msg-assistant","file":"src/static/app.js"},{"id":"ui:active-model-source","testid":"active-model-source","description":"Status-strip indicator reading 'via Vortex' for the selected option in an enabled Vortex group, else 'via local'; updates after models load, refresh, thread selection and picker change (AC-187).","file":"src/static/app.js"}]}
+
+```
+
+### test-nodeids (.pipeline-state/nodeids-scope.txt)
+```
+tests/test_attachment_integration.py::test_extraction_runs_at_most_four_at_once
+tests/test_ui.py::test_message_input_cmd_enter_does_not_send[chromium]
+tests/test_ui.py::test_message_input_ctrl_enter_does_not_send[chromium]
+tests/test_ui.py::test_message_input_plain_enter_sends[chromium]
+tests/test_ui.py::test_message_input_shift_enter_inserts_newline_without_sending[chromium]
+tests/test_ui.py::test_stop_button_keeps_partial_reply[chromium]
+tests/test_ui.py::test_thread_model_selection_persists_across_reload_without_send[chromium]
+tests/test_ui_vortex_identity.py::test_disappears_and_returns[chromium]
+tests/test_ui_vortex_identity.py::test_same_name_new_variant_is_not_consent[chromium]
+tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict[chromium]
+tests/test_ui_vortex_identity.py::test_show_identity_and_require_choice[chromium]
+tests/test_ui_vortex_identity.py::test_switch_threads_restores_pin[chromium]
+tests/test_vortex_cutover.py::test_active_model_source_indicator[chromium]
+tests/test_vortex_cutover.py::test_vortex_group_and_manage_disabled_when_unreachable[chromium]
+
+```
+
+### plan-being-revised (tasks/plan.json)
+```
+{
+  "version": 4,
+  "erd_version": 144,
+  "tasks": [
+    {
+      "id": "T7",
+      "file": "src/services/vision.py",
+      "depends_on": [],
+      "brief": "Create src/services/vision.py with exactly this content. Write nothing else.\n\n```python\n\"\"\"Attachment image checks (M2).\"\"\"\n\nimport io\nimport os\n\nimport pypdfium2 as pdfium  # type: ignore[import-untyped]\nfrom PIL import Image\n\nIMAGE_EXTENSIONS: dict[str, tuple[str, str]] = {\n    \".png\": (\"PNG\", \"image/png\"),\n    \".jpg\": (\"JPEG\", \"image/jpeg\"),\n    \".jpeg\": (\"JPEG\", \"image/jpeg\"),\n    \".webp\": (\"WEBP\", \"image/webp\"),\n}\nNO_VISION_MESSAGE = (\n    \"The selected model can't read images. Choose a model that supports \"\n    \"images, or start a new conversation without them.\"\n)\n\n\ndef image_media_type(raw: bytes, ext: str) -> str:\n    fmt, media_type = IMAGE_EXTENSIONS[ext]\n    try:\n        with Image.open(io.BytesIO(raw)) as image:\n            actual = image.format\n            image.verify()\n    except Exception as exc:\n        raise ValueError(\"File is not a readable image\") from exc\n    if actual != fmt:\n        raise ValueError(f\"File content is {actual}, which does not match its {ext} extension\")\n    return media_type\n\n\ndef is_scanned_pdf(raw: bytes) -> bool:\n    try:\n        pdf = pdfium.PdfDocument(raw)\n    except pdfium.PdfiumError as exc:\n        raise ValueError(\"PDF is encrypted or damaged\") from exc\n    pages = [pdf[i] for i in range(len(pdf))]\n    textless = [p for p in pages if p.get_textpage().count_chars() == 0]\n    if not textless:\n        return False\n    if len(pages) > 20:\n        raise ValueError(f\"Scanned PDF has {len(pages)} pages; maximum is 20\")\n    for i, page in enumerate(pages):\n        if page in textless and not list(page.get_objects(filter=(pdfium.raw.FPDF_PAGEOBJ_IMAGE,))):\n            raise ValueError(f\"Page {i + 1} is blank\")\n    return True\n\n\ndef check_record(kind: str | None, media_type: str | None, text: str) -> None:\n    if kind is None and (not text.strip() or media_type is not None):\n        raise ValueError(\"Bad document record\")\n    if kind == \"image\" and media_type not in (\"image/png\", \"image/jpeg\", \"image/webp\"):\n        raise ValueError(\"Bad image media type\")\n    if kind == \"scan\" and media_type != \"application/pdf\":\n        raise ValueError(\"Bad scan media type\")\n    if kind is not None and text:\n        raise ValueError(\"Image records carry no text\")\n\n\ndef is_vision_model(model: str | None) -> bool:\n    name = model or os.environ.get(\"LLM_MODEL\", \"\")\n    allowed = [m.strip() for m in os.environ.get(\"VISION_MODELS\", \"\").split(\",\")]\n    return bool(name) and name in allowed\n```",
+      "contracts": [
+        "src.services.vision"
+      ],
+      "tests": []
+    },
+    {
+      "id": "T8",
+      "file": "src/services/imaging.py",
+      "depends_on": [
+        "T7"
+      ],
+      "brief": "Create src/services/imaging.py with exactly this content. Write nothing else.\n\n```python\n\"\"\"Prepare attached images and scanned PDFs for a vision model (M2).\"\"\"\n\nimport base64\nimport io\n\nimport pypdfium2 as pdfium  # type: ignore[import-untyped]\nfrom PIL import Image, ImageOps\n\nfrom src.services import vision\n\nMAX_IMAGE_PARTS = 20\nMAX_EDGE = 1600\n\n\ndef _data_url(image: Image.Image) -> str:\n    image = ImageOps.exif_transpose(image)\n    rgba = image.convert(\"RGBA\")\n    flat = Image.new(\"RGB\", rgba.size, \"white\")\n    flat.paste(rgba, mask=rgba.getchannel(\"A\"))\n    flat.thumbnail((MAX_EDGE, MAX_EDGE))\n    out = io.BytesIO()\n    flat.save(out, \"PNG\")\n    return \"data:image/png;base64,\" + base64.b64encode(out.getvalue()).decode()\n\n\ndef _parts(name: str, media_type: str, raw: bytes) -> list[tuple[str, str]]:\n    if media_type not in (\"application/pdf\", \"image/png\", \"image/jpeg\", \"image/webp\"):\n        raise ValueError(f\"Unsupported image type {media_type}\")\n    if media_type == \"application/pdf\":\n        pdf = pdfium.PdfDocument(raw)\n        result = []\n        for i in range(len(pdf)):\n            page = pdf[i]\n            scale = min(MAX_EDGE / max(page.get_size()), 2.0)\n            result.append((f\"{name} page {i + 1}\", _data_url(page.render(scale=scale).to_pil())))\n        return result\n    with Image.open(io.BytesIO(raw)) as image:\n        return [(name, _data_url(image))]\n\n\ndef prepare_images(model: str | None, refs: list[dict[str, str]]) -> list[tuple[str, str]]:\n    if not vision.is_vision_model(model):\n        raise ValueError(vision.NO_VISION_MESSAGE)\n    parts: list[tuple[str, str]] = []\n    for ref in refs:\n        try:\n            raw = base64.b64decode(ref[\"data\"], validate=True)\n            parts.extend(_parts(ref[\"name\"], ref[\"media_type\"], raw))\n        except Exception as exc:\n            raise ValueError(f\"{ref['name']} could not be read as an image\") from exc\n        if len(parts) > MAX_IMAGE_PARTS:\n            raise ValueError(\n                f\"This conversation has more than {MAX_IMAGE_PARTS} images or scanned \"\n                f\"pages; the limit is {MAX_IMAGE_PARTS}. Start a new conversation.\"\n            )\n    return parts\n```",
+      "contracts": [
+        "src.services.imaging"
+      ],
+      "tests": []
+    },
+    {
+      "id": "T6",
+      "file": "src/services/attachments.py",
+      "depends_on": [
+        "T8"
+      ],
+      "brief": "Reply with exactly these 10 SEARCH/REPLACE blocks for src/services/attachments.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\nfrom pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator\n=======\nfrom typing import Literal\n\nfrom pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator, model_validator\n\nfrom src.services import vision\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n    text: str\n=======\n    text: str\n    kind: Literal[\"image\", \"scan\"] | None = None\n    media_type: str | None = None\n\n    @model_validator(mode=\"after\")\n    def _check_kind(self) -> \"Attachment\":\n        vision.check_record(self.kind, self.media_type, self.text)\n        return self\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n        if not v or not v.strip():\n            raise ValueError(\"Text must be non-blank\")\n=======\n        # Non-blank text is checked per kind in _check_kind (M2).\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n    if ext in _TEXT_EXTENSIONS:\n=======\n    kind: Literal[\"image\", \"scan\"] | None = None\n    media_type: str | None = None\n    if ext in _TEXT_EXTENSIONS:\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n        text_content = _extract_pdf(raw)\n=======\n        if vision.is_scanned_pdf(raw):\n            kind, media_type, text_content = \"scan\", \"application/pdf\", \"\"\n        else:\n            text_content = _extract_pdf(raw)\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n        text_content = _extract_docx(raw)\n=======\n        text_content = _extract_docx(raw)\n    elif ext in vision.IMAGE_EXTENSIONS:\n        kind, media_type, text_content = \"image\", vision.image_media_type(raw, ext), \"\"\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n{'.pdf', '.docx'}))}\"\n=======\n{'.pdf', '.docx'} | set(vision.IMAGE_EXTENSIONS)))}\"\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n    if not text_content or not text_content.strip():\n=======\n    if kind is None and not text_content.strip():\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n        text=text_content,\n=======\n        text=text_content,\n        kind=kind,\n        media_type=media_type,\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n    return attachment.model_dump()\n=======\n    return attachment.model_dump(exclude_none=True)\n>>>>>>> REPLACE\n```",
+      "contracts": [],
+      "tests": [
+        "tests/test_attachment_files.py::test_docx_body_and_cells",
+        "tests/test_attachment_files.py::test_pdf_text",
+        "tests/test_attachment_files.py::test_plain_documents",
+        "tests/test_attachment_files.py::test_unreadable_files",
+        "tests/test_attachment_images.py::test_image_record",
+        "tests/test_attachment_images.py::test_saved_image_record",
+        "tests/test_attachment_images.py::test_scanned_pdf_record",
+        "tests/test_attachment_images.py::test_unusable_images_refused"
+      ]
+    },
+    {
+      "id": "T9",
+      "file": "src/services/llm.py",
+      "depends_on": [
+        "T6"
+      ],
+      "brief": "Reply with exactly these 3 SEARCH/REPLACE blocks for src/services/llm.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n    model_identity: str | None = None,\n) -> Iterator[StreamChunk]:\n=======\n    model_identity: str | None = None,\n    images: Sequence[tuple[str, str]] = (),\n) -> Iterator[StreamChunk]:\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n    messages: list[dict[str, str]] = []\n=======\n    messages: list[dict[str, object]] = []\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n    messages.append({\"role\": \"user\", \"content\": message})\n=======\n    if images:\n        # M2: the question, then each labelled image, as content parts.\n        parts: list[dict[str, object]] = [{\"type\": \"text\", \"text\": message}]\n        for label, url in images:\n            parts.append({\"type\": \"text\", \"text\": f\"[Image: {label}]\"})\n            parts.append({\"type\": \"image_url\", \"image_url\": {\"url\": url}})\n        messages.append({\"role\": \"user\", \"content\": parts})\n    else:\n        messages.append({\"role\": \"user\", \"content\": message})\n>>>>>>> REPLACE\n```",
+      "contracts": [],
+      "tests": []
+    },
+    {
+      "id": "T2",
+      "file": "src/api/chat.py",
+      "depends_on": [
+        "T9"
+      ],
+      "brief": "Reply with exactly these 5 SEARCH/REPLACE blocks for src/api/chat.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\nimport src.services.attachments as attachments_mod\n=======\nimport src.services.attachments as attachments_mod\nimport src.services.imaging as imaging_mod\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\nclass ChatRequest(BaseModel):\n=======\nclass ImageRef(BaseModel):\n    name: StrictStr\n    media_type: StrictStr\n    data: StrictStr\n\n\nclass ChatRequest(BaseModel):\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n    documents: list[DocumentRef] = Field(default_factory=list)\n=======\n    documents: list[DocumentRef] = Field(default_factory=list)\n    images: list[ImageRef] = Field(default_factory=list, max_length=100)\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n        prompt_message = request.message\n=======\n        image_parts: list[tuple[str, str]] = []\n        if request.images:\n            try:\n                refs = [ref.model_dump() for ref in request.images]\n                image_parts = imaging_mod.prepare_images(request.model, refs)\n            except ValueError as exc:\n                problem = json.dumps(str(exc))\n                yield f'event: error\\ndata: {{\"message\": {problem}}}\\n\\n'.encode()\n                return\n        prompt_message = request.message\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n                kwargs[\"model_identity\"] = pinned_identity\n=======\n                kwargs[\"model_identity\"] = pinned_identity\n            if image_parts:\n                kwargs[\"images\"] = image_parts\n>>>>>>> REPLACE\n```",
+      "contracts": [],
+      "tests": [
+        "tests/test_attachment_files.py::test_rejected_upload",
+        "tests/test_attachment_files.py::test_upload_bytes",
+        "tests/test_attachment_images.py::test_images_reach_vision_model",
+        "tests/test_attachment_images.py::test_refusals_before_inference",
+        "tests/test_attachment_images.py::test_scan_pages_and_resizing",
+        "tests/test_attachment_integration.py::test_documents_survive_web_search",
+        "tests/test_attachment_integration.py::test_extraction_runs_at_most_four_at_once",
+        "tests/test_attachment_turns.py::test_budget_rejects_before_inference",
+        "tests/test_attachment_turns.py::test_document_in_user_turn_only",
+        "tests/test_live_fix_regressions.py::test_chat_precheck_does_not_stall_other_requests"
+      ]
+    },
+    {
+      "id": "T1",
+      "file": "src/static/attachments.js",
+      "depends_on": [
+        "T2"
+      ],
+      "brief": "Reply with exactly these 7 SEARCH/REPLACE blocks for src/static/attachments.js, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n                result.push({ name: att.name, text: att.text });\n=======\n                if (att.kind) continue;\n                result.push({ name: att.name, text: att.text });\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n        result.push({ name: rec.name, text: rec.text });\n=======\n        if (rec.kind) continue;\n        result.push({ name: rec.name, text: rec.text });\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\nfunction formatSize(bytes) {\n=======\nfunction imagesFor(messages, pending) {\n    const all = [];\n    for (const msg of messages) {\n        if (msg.role === 'user' && Array.isArray(msg.attachments)) all.push(...msg.attachments);\n    }\n    all.push(...pending);\n    return all.filter((a) => a.kind).map((a) => ({ name: a.name, media_type: a.media_type, data: a.data }));\n}\n\nfunction formatSize(bytes) {\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n        const nameSpan = document.createElement('span');\n=======\n        if (rec.kind === 'image') {\n            const thumb = document.createElement('img');\n            thumb.setAttribute('data-testid', 'attachment-thumb');\n            thumb.alt = '';\n            thumb.src = `data:${rec.media_type};base64,${rec.data}`;\n            thumb.style.height = '1.5em';\n            chip.appendChild(thumb);\n        }\n        const nameSpan = document.createElement('span');\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n    return { name: data.name, size: data.size, text: data.text, data: data.data };\n=======\n    const record = { name: data.name, size: data.size, text: data.text, data: data.data };\n    if (data.kind) Object.assign(record, { kind: data.kind, media_type: data.media_type });\n    return record;\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\nwindow.Attachments = { read, reset, label, documentsFor, error };\n=======\nwindow.Attachments = { read, reset, label, documentsFor, imagesFor, error };\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\nexport { read, reset, label, documentsFor, error };\n=======\nexport { read, reset, label, documentsFor, imagesFor, error };\n>>>>>>> REPLACE\n```",
+      "contracts": [
+        "ui:attachment-thumb"
+      ],
+      "tests": [
+        "tests/test_ui_attachment_images.py::test_images_and_documents_split[chromium]",
+        "tests/test_ui_attachment_polish.py::test_labels_are_visually_separate[chromium]",
+        "tests/test_ui_attachment_polish.py::test_send_clears_attachment_error[chromium]",
+        "tests/test_ui_attachment_preview_visible.py::test_preview_chips_and_remove_are_visible[chromium]",
+        "tests/test_ui_attachments.py::test_collect_in_order[chromium]"
+      ]
+    },
+    {
+      "id": "T10",
+      "file": "src/static/index.html",
+      "depends_on": [
+        "T1"
+      ],
+      "brief": "Reply with exactly these 1 SEARCH/REPLACE blocks for src/static/index.html, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n.rs,.go\" hidden>\n=======\n.rs,.go,.png,.jpg,.jpeg,.webp\" hidden>\n>>>>>>> REPLACE\n```",
+      "contracts": [],
+      "tests": []
+    },
+    {
+      "id": "T3",
+      "file": "src/static/app.js",
+      "depends_on": [
+        "T10"
+      ],
+      "brief": "Reply with exactly these 1 SEARCH/REPLACE blocks for src/static/app.js, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n        if (modelSelect.value) {\n          bodyObj.model = modelSelect.value;\n=======\n        var attachmentImages = window.Attachments && window.Attachments.imagesFor\n          ? window.Attachments.imagesFor(currentThread.messages, pending) : [];\n        if (attachmentImages.length > 0) bodyObj.images = attachmentImages;\n        if (modelSelect.value) {\n          bodyObj.model = modelSelect.value;\n>>>>>>> REPLACE\n```",
+      "contracts": [],
+      "tests": [
+        "tests/test_ui_attachment_images.py::test_image_kept_for_follow_ups[chromium]",
+        "tests/test_ui_attachment_images.py::test_image_preview_and_send[chromium]",
+        "tests/test_ui_attachment_polish.py::test_label_same_before_and_after_reload[chromium]",
+        "tests/test_ui_attachments.py::test_isolate_conversations[chromium]",
+        "tests/test_ui_attachments.py::test_restore_after_reload[chromium]",
+        "tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict[chromium]"
+      ]
+    },
+    {
+      "id": "T5",
+      "file": "src/api/threads.py",
+      "depends_on": [
+        "T3"
+      ],
+      "brief": "No change. This file is carried as acceptance-only (no_edit_files); its tests and smoke check gate it. If asked, reply with exactly the single line === NO CHANGES ===",
+      "contracts": [],
+      "tests": []
+    },
+    {
+      "id": "T4",
+      "file": "src/static/threads.js",
+      "depends_on": [
+        "T5"
+      ],
+      "brief": "No change. This file is carried as acceptance-only (no_edit_files); its tests and smoke check gate it. If asked, reply with exactly the single line === NO CHANGES ===",
+      "contracts": [],
+      "tests": [
+        "tests/test_ui.py::test_reload_after_current_deleted_opens_newest_remaining[chromium]"
+      ]
+    }
+  ]
+}
+
+```
