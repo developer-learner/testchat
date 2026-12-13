@@ -91,6 +91,7 @@ tests/test_ui_attachment_fallback.py::test_saved_labels_without_composer_module[
 tests/test_ui_attachment_polish.py::test_label_same_before_and_after_reload[chromium]
 tests/test_ui_attachment_polish.py::test_labels_are_visually_separate[chromium]
 tests/test_ui_attachment_polish.py::test_send_clears_attachment_error[chromium]
+tests/test_ui_attachment_preview_visible.py::test_preview_chips_and_remove_are_visible[chromium]
 tests/test_ui_attachments.py::test_collect_in_order[chromium]
 tests/test_ui_attachments.py::test_preview_and_remove[chromium]
 tests/test_ui_attachments.py::test_drop_and_invalid_file[chromium]

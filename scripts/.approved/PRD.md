@@ -809,3 +809,4 @@ defaults, management links, message history and the enabled picker stay.
 * **AC-244:** WHEN a user message shows several attachment labels, Testchat SHALL render them visually separate such that adjacent labels never touch.
 * **AC-245:** WHEN a message is sent, Testchat SHALL clear any earlier attachment error such that the alert is empty after the send.
 * **AC-246:** WHEN a conversation is opened before the composer module has loaded, Testchat SHALL render each saved attachment label in the same text and spacing as label() does, such that labels read 'name (N bytes)' and adjacent labels never touch.
+* **AC-247:** WHEN files are pending, Testchat SHALL show each chip with a visible remove control of at least 12 by 12 pixels carrying a visible symbol, such that adjacent chips never touch.

@@ -1,0 +1,21 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_ui_attachment_preview_visible.py::test_preview_chips_and_remove_are_visible[chromium]"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/static/attachments.js"
+  ],
+  "inventory_files": [
+    "src/static/attachments.js",
+    "src/api/chat.py",
+    "src/static/app.js",
+    "src/static/threads.js",
+    "src/api/threads.py",
+    "src/services/attachments.py"
+  ]
+}

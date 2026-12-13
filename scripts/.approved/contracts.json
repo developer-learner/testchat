@@ -1,16 +1,16 @@
 {
   "files": [
-    "src/static/threads.js",
+    "src/static/attachments.js",
     "src/api/chat.py",
     "src/static/app.js",
-    "src/static/attachments.js",
+    "src/static/threads.js",
     "src/api/threads.py",
     "src/services/attachments.py"
   ],
   "changed_files": [
-    "src/static/threads.js"
+    "src/static/attachments.js"
   ],
-  "erd_version": 142,
+  "erd_version": 143,
   "entry_points": [
     "src.main:app",
     "src.services.llm",
@@ -54,7 +54,7 @@
     "src/api/threads.py",
     "src/services/attachments.py",
     "src/static/app.js",
-    "src/static/attachments.js"
+    "src/static/threads.js"
   ],
   "test_mapping": {
     "tests/test_live_fix_regressions.py::test_chat_precheck_does_not_stall_other_requests": "src/api/chat.py",
@@ -77,14 +77,16 @@
     "tests/test_ui_attachment_polish.py::test_label_same_before_and_after_reload": "src/static/app.js",
     "tests/test_ui_attachment_polish.py::test_labels_are_visually_separate": "src/static/attachments.js",
     "tests/test_ui_attachment_polish.py::test_send_clears_attachment_error": "src/static/attachments.js",
-    "tests/test_ui_attachment_fallback.py::test_saved_labels_without_composer_module": "src/static/threads.js"
+    "tests/test_ui_attachment_fallback.py::test_saved_labels_without_composer_module": "src/static/threads.js",
+    "tests/test_ui_attachment_preview_visible.py::test_preview_chips_and_remove_are_visible": "src/static/attachments.js"
   },
   "smoke_checks": {
     "src/api/chat.py": "! grep -q 'get_script_model' src/api/chat.py",
     "src/static/app.js": "! grep -q 'loadable_gb' src/static/app.js",
     "src/api/threads.py": "grep -q 'def validate_attachments' src/api/threads.py",
     "src/services/attachments.py": "grep -q 'def extract_file' src/services/attachments.py",
-    "src/static/attachments.js": "grep -q 'function label' src/static/attachments.js"
+    "src/static/attachments.js": "grep -q 'function label' src/static/attachments.js",
+    "src/static/threads.js": "grep -q 'function renderThreadMessages' src/static/threads.js"
   },
   "externals": [
     {
