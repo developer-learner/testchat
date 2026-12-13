@@ -45,8 +45,8 @@ status.py and catalog.js.
 **Delivery:** TPM spec + refreeze (tests and ACs change), then a milestone
 run or D-132 direct deletion if the TPM judges it deterministic.
 
-### Fix CI flake: delete-then-reload browser test
-**Priority:** P2 — rides the next refreeze
+### ~~Fix CI flake: delete-then-reload browser test~~ — DONE 2026-12-13, spec v144
+**Priority:** ~~P2~~ — delivered in the attachments M2 refreeze: the test now waits until the server holds one thread before `page.reload()`. Original entry retained.
 
 `tests/test_ui.py::test_reload_after_current_deleted_opens_newest_remaining`
 reloads before the per-thread DELETE settles; failed once on `main` CI at
@@ -252,7 +252,8 @@ unrelated subsystems.
 **Rough size:** `check-test-surface.py` or a new refreeze lint — shipped as the
 latter.
 
-### S6 residual — 9 sandbox-frozen whole-world mocks still held in the suite
+### ~~S6 residual — 9 sandbox-frozen whole-world mocks still held in the suite~~ — OBSOLETE 2026-12-13
+**Closed:** the cited sites were deleted with the local loader in v129; the mocks left in `test_models_api.py` / `test_models_service.py` answer only `/v1/models` URLs (verified 2026-12-13). Original entry retained.
 **Priority:** P3
 **Why:** D-128 scopes S6's whole-world-mock check to delta-touched tests;
 test_models_api.py:140,166,319 and test_models_service.py:159,181,190,202,214,357
@@ -450,7 +451,8 @@ already in the inventory pre-v66. See
 needs TPM spec coverage if pipeline work resumes
 **Rough size:** Spec-only (code done)
 
-### status.py RAM-helper coverage — the standing gap behind the coverage floor
+### ~~status.py RAM-helper coverage — the standing gap behind the coverage floor~~ — OBSOLETE 2026-12-13
+**Closed:** the loader removal (v129) shrank `src/api/status.py` to 34 statements, now 88% covered (only the two exception branches miss). Total coverage 88%; the CI floor moved 79 → 85 on 2026-12-13. Original entry retained.
 **Priority:** P2
 **Why:** `src/api/status.py` sits at **38% (61 of 99 statements never executed
 by any test)** — far the worst file in the tree; next worst is storage.py at
@@ -551,6 +553,7 @@ per the repo rules.
 ## Later (existing)
 
 - ~~Mobile/responsive layout (sidebar needs touch treatment)~~ — REMOVED 2026-08-08 (CEO: not needed)
+- Excel attachments (`.xlsx`; decide whether legacy `.xls` matters) — next attachments milestone (M3)
 - Export/import conversations
 - ~~Search across threads~~ — DONE: shipped M18–M20 (AC-63..71); the sidebar search matches
   BOTH thread titles and message content (`src/static/threads.js:374-377`), hit
@@ -572,7 +575,8 @@ show that this intentional safety fallback creates material recurring cost.
 
 ## Icebox (someday/maybe)
 
-- Image/file upload support
+- ~~Image/file upload support~~ — DONE: documents in attachments M1 (v135–v143), images and scanned PDFs in M2 (v144)
+- PowerPoint (`.pptx`) attachments
 - Voice input
 - Conversation branching / forking
 
