@@ -1,23 +1,42 @@
 {
   "files": [
-    "src/services/attachments.py",
-    "src/api/threads.py",
     "src/api/chat.py",
+    "src/static/app.js",
     "src/static/attachments.js",
-    "src/static/index.html",
-    "src/static/threads.js",
-    "src/static/app.js"
+    "src/api/threads.py",
+    "src/services/attachments.py"
   ],
   "changed_files": [
-    "src/services/attachments.py",
-    "src/api/threads.py",
     "src/api/chat.py",
-    "src/static/attachments.js",
-    "src/static/index.html",
-    "src/static/threads.js",
-    "src/static/app.js"
+    "src/static/app.js",
+    "src/static/attachments.js"
   ],
-  "erd_version": 135,
+  "erd_version": 140,
+  "test_mapping": {
+    "tests/test_live_fix_regressions.py::test_chat_precheck_does_not_stall_other_requests": "src/api/chat.py",
+    "tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict": "src/static/app.js",
+    "tests/test_attachment_files.py::test_plain_documents": "src/services/attachments.py",
+    "tests/test_attachment_files.py::test_pdf_text": "src/services/attachments.py",
+    "tests/test_attachment_files.py::test_docx_body_and_cells": "src/services/attachments.py",
+    "tests/test_attachment_files.py::test_unreadable_files": "src/services/attachments.py",
+    "tests/test_attachment_files.py::test_upload_bytes": "src/api/chat.py",
+    "tests/test_attachment_files.py::test_rejected_upload": "src/api/chat.py",
+    "tests/test_attachment_turns.py::test_store_original_and_text": "src/api/threads.py",
+    "tests/test_attachment_turns.py::test_bad_record_preserves_history": "src/api/threads.py",
+    "tests/test_attachment_turns.py::test_document_in_user_turn_only": "src/api/chat.py",
+    "tests/test_attachment_turns.py::test_budget_rejects_before_inference": "src/api/chat.py",
+    "tests/test_ui_attachments.py::test_collect_in_order": "src/static/attachments.js",
+    "tests/test_ui_attachments.py::test_restore_after_reload": "src/static/app.js",
+    "tests/test_ui_attachments.py::test_isolate_conversations": "src/static/app.js",
+    "tests/test_attachment_integration.py::test_documents_survive_web_search": "src/api/chat.py",
+    "tests/test_attachment_integration.py::test_extraction_runs_at_most_four_at_once": "src/api/chat.py",
+    "tests/test_ui_attachment_polish.py::test_label_same_before_and_after_reload": "src/static/app.js",
+    "tests/test_ui_attachment_polish.py::test_labels_are_visually_separate": "src/static/attachments.js",
+    "tests/test_ui_attachment_polish.py::test_send_clears_attachment_error": "src/static/attachments.js"
+  },
+  "host_checks": [
+    "browser"
+  ],
   "entry_points": [
     "src.main:app",
     "src.services.llm",
@@ -56,27 +75,44 @@
     "src.services.attachments:extract_file",
     "src.services.attachments:Attachment"
   ],
-  "test_mapping": {
-    "tests/test_live_fix_regressions.py::test_chat_precheck_does_not_stall_other_requests": "src/api/chat.py",
-    "tests/test_ui_vortex_identity.py::test_switch_threads_restores_pin": "src/static/threads.js",
-    "tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict": "src/static/app.js",
-    "tests/test_attachment_files.py::test_plain_documents": "src/services/attachments.py",
-    "tests/test_attachment_files.py::test_pdf_text": "src/services/attachments.py",
-    "tests/test_attachment_files.py::test_docx_body_and_cells": "src/services/attachments.py",
-    "tests/test_attachment_files.py::test_unreadable_files": "src/services/attachments.py",
-    "tests/test_attachment_files.py::test_upload_bytes": "src/api/chat.py",
-    "tests/test_attachment_files.py::test_rejected_upload": "src/api/chat.py",
-    "tests/test_attachment_turns.py::test_store_original_and_text": "src/api/threads.py",
-    "tests/test_attachment_turns.py::test_bad_record_preserves_history": "src/api/threads.py",
-    "tests/test_attachment_turns.py::test_document_in_user_turn_only": "src/api/chat.py",
-    "tests/test_attachment_turns.py::test_budget_rejects_before_inference": "src/api/chat.py",
-    "tests/test_ui_attachments.py::test_collect_in_order": "src/static/attachments.js",
-    "tests/test_ui_attachments.py::test_preview_and_remove": "src/static/index.html",
-    "tests/test_ui_attachments.py::test_drop_and_invalid_file": "src/static/index.html",
-    "tests/test_ui_attachments.py::test_restore_after_reload": "src/static/app.js",
-    "tests/test_ui_attachments.py::test_isolate_conversations": "src/static/app.js",
-    "tests/test_attachment_turns.py::test_page_loads_composer": "src/static/index.html",
-    "tests/test_ui_attachments.py::test_display_saved_record": "src/static/threads.js"
+  "no_edit_files": [
+    "src/api/threads.py",
+    "src/services/attachments.py"
+  ],
+  "externals": [
+    {
+      "id": "external:lmstudio-models",
+      "probe": "curl -sS http://localhost:1234/api/v1/models",
+      "capture": "captures/lmstudio-models.json",
+      "notes": "Backend reads models[].key and models[].loaded_instances (non-empty = loaded). The UI-test mock serves this shape."
+    },
+    {
+      "id": "external:lmstudio-chat-stream",
+      "probe": "curl -sS -N -X POST http://localhost:1234/v1/chat/completions -H 'Content-Type: application/json' -d '{\"model\":\"qwen/qwen3.6-27b\",\"messages\":[{\"role\":\"user\",\"content\":\"/no_think Say hi in three words\"}],\"stream\":true}'",
+      "capture": "captures/lmstudio-chat-stream.txt",
+      "notes": "OpenAI chunk shape. Captured reality (2026-07-08): thinking arrives INLINE as <think>...</think> inside delta.content — this LM Studio config emits no reasoning_content. Think text therefore reaches the frontend through SSE 'token' events; the frontend must render it via the think toggle AND strip it from stored/POSTed history. The 'think' SSE event path (reasoning_content) remains contractually valid for configs that parse reasoning."
+    },
+    {
+      "id": "external:tavily-search",
+      "probe": "curl -sS https://api.tavily.com/search -H 'Content-Type: application/json' -H \"Authorization: Bearer $TAVILY_API_KEY\" -d '{\"query\":\"latest stable Python version July 2026\",\"max_results\":4}'",
+      "capture": "captures/tavily-search.json",
+      "notes": "Captured 2026-07-17 against the live API. Backend reads top-level results[] only: url, title, content (extracted page prose — quality varies by page, hence the per-source char cap). score/raw_content/answer/images are present in the shape but unread. Key travels as Authorization: Bearer; TAVILY_ENDPOINT env overrides the URL so the sandboxed suite binds a loopback stub."
+    },
+    {
+      "id": "external:vortex-identity",
+      "probe": "curl -sS http://127.0.0.1:9000/v1/models",
+      "capture": "captures/vortex-identity.json"
+    },
+    {
+      "id": "external:vortex-changed",
+      "probe": "curl -sS -H 'Content-Type: application/json' -H 'X-Vortex-Model-Identity: stale' -d '{\"model\":\"qwen4-35b-a3b-splash\",\"messages\":[]}' http://127.0.0.1:9000/v1/chat/completions",
+      "capture": "captures/vortex-changed.json",
+      "notes": "HTTP 409"
+    }
+  ],
+  "smoke_checks": {
+    "src/api/chat.py": "! grep -q 'get_script_model' src/api/chat.py",
+    "src/static/app.js": "! grep -q 'loadable_gb' src/static/app.js"
   },
   "modules": {
     "src/services/attachments.py": {
@@ -464,6 +500,23 @@
       }
     }
   ],
+  "errors": [
+    {
+      "id": "error:422-validation",
+      "status": 422,
+      "file": "src/api/chat.py"
+    },
+    {
+      "id": "error:409-revision-conflict",
+      "status": 409,
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "error:503-snapshot-unavailable",
+      "status": 503,
+      "file": "src/api/threads.py"
+    }
+  ],
   "ui": [
     {
       "id": "ui:new-thread-btn",
@@ -752,59 +805,6 @@
       "testid": "attachment-saved",
       "file": "src/static/attachments.js",
       "description": "One file label on a sent message"
-    }
-  ],
-  "no_edit_files": [],
-  "externals": [
-    {
-      "id": "external:lmstudio-models",
-      "probe": "curl -sS http://localhost:1234/api/v1/models",
-      "capture": "captures/lmstudio-models.json",
-      "notes": "Backend reads models[].key and models[].loaded_instances (non-empty = loaded). The UI-test mock serves this shape."
-    },
-    {
-      "id": "external:lmstudio-chat-stream",
-      "probe": "curl -sS -N -X POST http://localhost:1234/v1/chat/completions -H 'Content-Type: application/json' -d '{\"model\":\"qwen/qwen3.6-27b\",\"messages\":[{\"role\":\"user\",\"content\":\"/no_think Say hi in three words\"}],\"stream\":true}'",
-      "capture": "captures/lmstudio-chat-stream.txt",
-      "notes": "OpenAI chunk shape. Captured reality (2026-07-08): thinking arrives INLINE as <think>...</think> inside delta.content — this LM Studio config emits no reasoning_content. Think text therefore reaches the frontend through SSE 'token' events; the frontend must render it via the think toggle AND strip it from stored/POSTed history. The 'think' SSE event path (reasoning_content) remains contractually valid for configs that parse reasoning."
-    },
-    {
-      "id": "external:tavily-search",
-      "probe": "curl -sS https://api.tavily.com/search -H 'Content-Type: application/json' -H \"Authorization: Bearer $TAVILY_API_KEY\" -d '{\"query\":\"latest stable Python version July 2026\",\"max_results\":4}'",
-      "capture": "captures/tavily-search.json",
-      "notes": "Captured 2026-07-17 against the live API. Backend reads top-level results[] only: url, title, content (extracted page prose — quality varies by page, hence the per-source char cap). score/raw_content/answer/images are present in the shape but unread. Key travels as Authorization: Bearer; TAVILY_ENDPOINT env overrides the URL so the sandboxed suite binds a loopback stub."
-    },
-    {
-      "id": "external:vortex-identity",
-      "probe": "curl -sS http://127.0.0.1:9000/v1/models",
-      "capture": "captures/vortex-identity.json"
-    },
-    {
-      "id": "external:vortex-changed",
-      "probe": "curl -sS -H 'Content-Type: application/json' -H 'X-Vortex-Model-Identity: stale' -d '{\"model\":\"qwen4-35b-a3b-splash\",\"messages\":[]}' http://127.0.0.1:9000/v1/chat/completions",
-      "capture": "captures/vortex-changed.json",
-      "notes": "HTTP 409"
-    }
-  ],
-  "smoke_checks": {
-    "src/api/chat.py": "! grep -q 'get_script_model' src/api/chat.py",
-    "src/static/app.js": "! grep -q 'loadable_gb' src/static/app.js"
-  },
-  "errors": [
-    {
-      "id": "error:422-validation",
-      "status": 422,
-      "file": "src/api/chat.py"
-    },
-    {
-      "id": "error:409-revision-conflict",
-      "status": 409,
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "error:503-snapshot-unavailable",
-      "status": 503,
-      "file": "src/api/threads.py"
     }
   ]
 }

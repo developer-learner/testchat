@@ -4,6 +4,8 @@ tests/test_attachment_files.py::test_docx_body_and_cells
 tests/test_attachment_files.py::test_unreadable_files
 tests/test_attachment_files.py::test_upload_bytes
 tests/test_attachment_files.py::test_rejected_upload
+tests/test_attachment_integration.py::test_documents_survive_web_search
+tests/test_attachment_integration.py::test_extraction_runs_at_most_four_at_once
 tests/test_attachment_turns.py::test_store_original_and_text
 tests/test_attachment_turns.py::test_bad_record_preserves_history
 tests/test_attachment_turns.py::test_document_in_user_turn_only
@@ -85,6 +87,9 @@ tests/test_ui.py::test_message_input_ctrl_enter_does_not_send[chromium]
 tests/test_ui.py::test_message_input_cmd_enter_does_not_send[chromium]
 tests/test_ui.py::test_message_input_placeholder_states_send_shortcut[chromium]
 tests/test_ui.py::test_thread_model_selection_persists_across_reload_without_send[chromium]
+tests/test_ui_attachment_polish.py::test_label_same_before_and_after_reload[chromium]
+tests/test_ui_attachment_polish.py::test_labels_are_visually_separate[chromium]
+tests/test_ui_attachment_polish.py::test_send_clears_attachment_error[chromium]
 tests/test_ui_attachments.py::test_collect_in_order[chromium]
 tests/test_ui_attachments.py::test_preview_and_remove[chromium]
 tests/test_ui_attachments.py::test_drop_and_invalid_file[chromium]

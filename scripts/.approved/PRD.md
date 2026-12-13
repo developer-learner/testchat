@@ -803,3 +803,8 @@ defaults, management links, message history and the enabled picker stay.
 * **AC-238:** WHEN switching conversations, Testchat SHALL isolate both draft and saved attachments such that a different conversation never inherits the previous files.
 * **AC-239:** WHEN loading the page, Testchat SHALL provide a keyboard-accessible attach button beside the message input and load the local composer module.
 * **AC-240:** WHEN opening an existing conversation, Testchat SHALL render the file name with its user message and keep the question readable. Legacy messages remain unchanged.
+* **AC-241:** WHEN a question includes documents and web search succeeds, Testchat SHALL send the web results, the document names and texts once, and the question together in the current user turn, such that the inference request contains each document text exactly once and the search query is the question alone.
+* **AC-242:** WHILE attachment uploads are processed, Testchat SHALL run at most four extractions at once across all requests, such that a burst of uploads never exceeds four concurrent extractions.
+* **AC-243:** WHEN a question with files is sent, Testchat SHALL show each file's label on the new user message in the same text as after reopening the conversation.
+* **AC-244:** WHEN a user message shows several attachment labels, Testchat SHALL render them visually separate such that adjacent labels never touch.
+* **AC-245:** WHEN a message is sent, Testchat SHALL clear any earlier attachment error such that the alert is empty after the send.
