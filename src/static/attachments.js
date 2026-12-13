@@ -76,6 +76,7 @@ function render() {
         const removeBtn = document.createElement('button');
         removeBtn.type = 'button';
         removeBtn.className = 'attachment-remove';
+        removeBtn.setAttribute('data-testid', 'attachment-remove');
         removeBtn.setAttribute('aria-label', `Remove ${rec.name}`);
         removeBtn.textContent = '\u00d7';
         removeBtn.addEventListener('click', () => {
