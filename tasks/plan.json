@@ -1,1 +1,145 @@
-{"version":3,"erd_version":143,"tasks":[{"id":"T1","file":"src/static/attachments.js","depends_on":[],"brief":"Make exactly one edit to src/static/attachments.js in renderList, as one SEARCH/REPLACE block whose SEARCH text is the single line quoted. Change nothing else.\n\nReplace the line (eight leading spaces)\n        removeBtn.textContent = '×';\nwith\n        removeBtn.textContent = '×';\n        removeBtn.style.minWidth = '1.5em';\n        removeBtn.style.minHeight = '1.5em';","contracts":[],"tests":["tests/test_ui_attachment_polish.py::test_labels_are_visually_separate[chromium]","tests/test_ui_attachment_polish.py::test_send_clears_attachment_error[chromium]","tests/test_ui_attachment_preview_visible.py::test_preview_chips_and_remove_are_visible[chromium]","tests/test_ui_attachments.py::test_collect_in_order[chromium]"]},{"id":"T2","file":"src/api/chat.py","depends_on":["T1"],"brief":"No change. This file is carried as acceptance-only (no_edit_files); its tests and smoke check gate it. If asked, reply with exactly the single line === NO CHANGES ===.","contracts":[],"tests":[]},{"id":"T3","file":"src/static/app.js","depends_on":["T2"],"brief":"No change. This file is carried as acceptance-only (no_edit_files); its tests and smoke check gate it. If asked, reply with exactly the single line === NO CHANGES ===.","contracts":[],"tests":[]},{"id":"T4","file":"src/static/threads.js","depends_on":["T3"],"brief":"No change. This file is carried as acceptance-only (no_edit_files); its tests and smoke check gate it. If asked, reply with exactly the single line === NO CHANGES ===.","contracts":[],"tests":[]},{"id":"T5","file":"src/api/threads.py","depends_on":["T4"],"brief":"No change. This file is carried as acceptance-only (no_edit_files); its tests and smoke check gate it. If asked, reply with exactly the single line === NO CHANGES ===.","contracts":[],"tests":[]},{"id":"T6","file":"src/services/attachments.py","depends_on":["T5"],"brief":"No change. This file is carried as acceptance-only (no_edit_files); its tests and smoke check gate it. If asked, reply with exactly the single line === NO CHANGES ===.","contracts":[],"tests":[]}]}
+{
+  "version": 4,
+  "erd_version": 144,
+  "tasks": [
+    {
+      "id": "T7",
+      "file": "src/services/vision.py",
+      "depends_on": [],
+      "brief": "Create src/services/vision.py with exactly this content. Write nothing else.\n\n```python\n\"\"\"Attachment image checks (M2).\"\"\"\n\nimport io\nimport os\n\nimport pypdfium2 as pdfium  # type: ignore[import-untyped]\nfrom PIL import Image\n\nIMAGE_EXTENSIONS: dict[str, tuple[str, str]] = {\n    \".png\": (\"PNG\", \"image/png\"),\n    \".jpg\": (\"JPEG\", \"image/jpeg\"),\n    \".jpeg\": (\"JPEG\", \"image/jpeg\"),\n    \".webp\": (\"WEBP\", \"image/webp\"),\n}\nNO_VISION_MESSAGE = (\n    \"The selected model can't read images. Choose a model that supports \"\n    \"images, or start a new conversation without them.\"\n)\n\n\ndef image_media_type(raw: bytes, ext: str) -> str:\n    fmt, media_type = IMAGE_EXTENSIONS[ext]\n    try:\n        with Image.open(io.BytesIO(raw)) as image:\n            actual = image.format\n            image.verify()\n    except Exception as exc:\n        raise ValueError(\"File is not a readable image\") from exc\n    if actual != fmt:\n        raise ValueError(f\"File content is {actual}, which does not match its {ext} extension\")\n    return media_type\n\n\ndef is_scanned_pdf(raw: bytes) -> bool:\n    try:\n        pdf = pdfium.PdfDocument(raw)\n    except pdfium.PdfiumError as exc:\n        raise ValueError(\"PDF is encrypted or damaged\") from exc\n    pages = [pdf[i] for i in range(len(pdf))]\n    textless = [p for p in pages if p.get_textpage().count_chars() == 0]\n    if not textless:\n        return False\n    if len(pages) > 20:\n        raise ValueError(f\"Scanned PDF has {len(pages)} pages; maximum is 20\")\n    for i, page in enumerate(pages):\n        if page in textless and not list(page.get_objects(filter=(pdfium.raw.FPDF_PAGEOBJ_IMAGE,))):\n            raise ValueError(f\"Page {i + 1} is blank\")\n    return True\n\n\ndef check_record(kind: str | None, media_type: str | None, text: str) -> None:\n    if kind is None and (not text.strip() or media_type is not None):\n        raise ValueError(\"Bad document record\")\n    if kind == \"image\" and media_type not in (\"image/png\", \"image/jpeg\", \"image/webp\"):\n        raise ValueError(\"Bad image media type\")\n    if kind == \"scan\" and media_type != \"application/pdf\":\n        raise ValueError(\"Bad scan media type\")\n    if kind is not None and text:\n        raise ValueError(\"Image records carry no text\")\n\n\ndef is_vision_model(model: str | None) -> bool:\n    name = model or os.environ.get(\"LLM_MODEL\", \"\")\n    allowed = [m.strip() for m in os.environ.get(\"VISION_MODELS\", \"\").split(\",\")]\n    return bool(name) and name in allowed\n```",
+      "contracts": [
+        "src.services.vision"
+      ],
+      "tests": []
+    },
+    {
+      "id": "T8",
+      "file": "src/services/imaging.py",
+      "depends_on": [
+        "T7"
+      ],
+      "brief": "Create src/services/imaging.py with exactly this content. Write nothing else.\n\n```python\n\"\"\"Prepare attached images and scanned PDFs for a vision model (M2).\"\"\"\n\nimport base64\nimport io\n\nimport pypdfium2 as pdfium  # type: ignore[import-untyped]\nfrom PIL import Image, ImageOps\n\nfrom src.services import vision\n\nMAX_IMAGE_PARTS = 20\nMAX_EDGE = 1600\n\n\ndef _data_url(image: Image.Image) -> str:\n    image = ImageOps.exif_transpose(image)\n    rgba = image.convert(\"RGBA\")\n    flat = Image.new(\"RGB\", rgba.size, \"white\")\n    flat.paste(rgba, mask=rgba.getchannel(\"A\"))\n    flat.thumbnail((MAX_EDGE, MAX_EDGE))\n    out = io.BytesIO()\n    flat.save(out, \"PNG\")\n    return \"data:image/png;base64,\" + base64.b64encode(out.getvalue()).decode()\n\n\ndef _parts(name: str, media_type: str, raw: bytes) -> list[tuple[str, str]]:\n    if media_type not in (\"application/pdf\", \"image/png\", \"image/jpeg\", \"image/webp\"):\n        raise ValueError(f\"Unsupported image type {media_type}\")\n    if media_type == \"application/pdf\":\n        pdf = pdfium.PdfDocument(raw)\n        result = []\n        for i in range(len(pdf)):\n            page = pdf[i]\n            scale = min(MAX_EDGE / max(page.get_size()), 2.0)\n            result.append((f\"{name} page {i + 1}\", _data_url(page.render(scale=scale).to_pil())))\n        return result\n    with Image.open(io.BytesIO(raw)) as image:\n        return [(name, _data_url(image))]\n\n\ndef prepare_images(model: str | None, refs: list[dict[str, str]]) -> list[tuple[str, str]]:\n    if not vision.is_vision_model(model):\n        raise ValueError(vision.NO_VISION_MESSAGE)\n    parts: list[tuple[str, str]] = []\n    for ref in refs:\n        try:\n            raw = base64.b64decode(ref[\"data\"], validate=True)\n            parts.extend(_parts(ref[\"name\"], ref[\"media_type\"], raw))\n        except Exception as exc:\n            raise ValueError(f\"{ref['name']} could not be read as an image\") from exc\n        if len(parts) > MAX_IMAGE_PARTS:\n            raise ValueError(\n                f\"This conversation has more than {MAX_IMAGE_PARTS} images or scanned \"\n                f\"pages; the limit is {MAX_IMAGE_PARTS}. Start a new conversation.\"\n            )\n    return parts\n```",
+      "contracts": [
+        "src.services.imaging"
+      ],
+      "tests": []
+    },
+    {
+      "id": "T6",
+      "file": "src/services/attachments.py",
+      "depends_on": [
+        "T8"
+      ],
+      "brief": "Reply with exactly these 10 SEARCH/REPLACE blocks for src/services/attachments.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\nfrom pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator\n=======\nfrom typing import Literal\n\nfrom pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator, model_validator\n\nfrom src.services import vision\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n    text: str\n=======\n    text: str\n    kind: Literal[\"image\", \"scan\"] | None = None\n    media_type: str | None = None\n\n    @model_validator(mode=\"after\")\n    def _check_kind(self) -> \"Attachment\":\n        vision.check_record(self.kind, self.media_type, self.text)\n        return self\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n        if not v or not v.strip():\n            raise ValueError(\"Text must be non-blank\")\n=======\n        # Non-blank text is checked per kind in _check_kind (M2).\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n    if ext in _TEXT_EXTENSIONS:\n=======\n    kind: Literal[\"image\", \"scan\"] | None = None\n    media_type: str | None = None\n    if ext in _TEXT_EXTENSIONS:\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n        text_content = _extract_pdf(raw)\n=======\n        if vision.is_scanned_pdf(raw):\n            kind, media_type, text_content = \"scan\", \"application/pdf\", \"\"\n        else:\n            text_content = _extract_pdf(raw)\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n        text_content = _extract_docx(raw)\n=======\n        text_content = _extract_docx(raw)\n    elif ext in vision.IMAGE_EXTENSIONS:\n        kind, media_type, text_content = \"image\", vision.image_media_type(raw, ext), \"\"\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n{'.pdf', '.docx'}))}\"\n=======\n{'.pdf', '.docx'} | set(vision.IMAGE_EXTENSIONS)))}\"\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n    if not text_content or not text_content.strip():\n=======\n    if kind is None and not text_content.strip():\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n        text=text_content,\n=======\n        text=text_content,\n        kind=kind,\n        media_type=media_type,\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n    return attachment.model_dump()\n=======\n    return attachment.model_dump(exclude_none=True)\n>>>>>>> REPLACE\n```",
+      "contracts": [],
+      "tests": [
+        "tests/test_attachment_files.py::test_docx_body_and_cells",
+        "tests/test_attachment_files.py::test_pdf_text",
+        "tests/test_attachment_files.py::test_plain_documents",
+        "tests/test_attachment_files.py::test_unreadable_files",
+        "tests/test_attachment_images.py::test_image_record",
+        "tests/test_attachment_images.py::test_saved_image_record",
+        "tests/test_attachment_images.py::test_scanned_pdf_record",
+        "tests/test_attachment_images.py::test_unusable_images_refused"
+      ]
+    },
+    {
+      "id": "T9",
+      "file": "src/services/llm.py",
+      "depends_on": [
+        "T6"
+      ],
+      "brief": "Reply with exactly these 3 SEARCH/REPLACE blocks for src/services/llm.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n    model_identity: str | None = None,\n) -> Iterator[StreamChunk]:\n=======\n    model_identity: str | None = None,\n    images: Sequence[tuple[str, str]] = (),\n) -> Iterator[StreamChunk]:\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n    messages: list[dict[str, str]] = []\n=======\n    messages: list[dict[str, object]] = []\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n    messages.append({\"role\": \"user\", \"content\": message})\n=======\n    if images:\n        # M2: the question, then each labelled image, as content parts.\n        parts: list[dict[str, object]] = [{\"type\": \"text\", \"text\": message}]\n        for label, url in images:\n            parts.append({\"type\": \"text\", \"text\": f\"[Image: {label}]\"})\n            parts.append({\"type\": \"image_url\", \"image_url\": {\"url\": url}})\n        messages.append({\"role\": \"user\", \"content\": parts})\n    else:\n        messages.append({\"role\": \"user\", \"content\": message})\n>>>>>>> REPLACE\n```",
+      "contracts": [],
+      "tests": []
+    },
+    {
+      "id": "T2",
+      "file": "src/api/chat.py",
+      "depends_on": [
+        "T9"
+      ],
+      "brief": "Reply with exactly these 5 SEARCH/REPLACE blocks for src/api/chat.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\nimport src.services.attachments as attachments_mod\n=======\nimport src.services.attachments as attachments_mod\nimport src.services.imaging as imaging_mod\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\nclass ChatRequest(BaseModel):\n=======\nclass ImageRef(BaseModel):\n    name: StrictStr\n    media_type: StrictStr\n    data: StrictStr\n\n\nclass ChatRequest(BaseModel):\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n    documents: list[DocumentRef] = Field(default_factory=list)\n=======\n    documents: list[DocumentRef] = Field(default_factory=list)\n    images: list[ImageRef] = Field(default_factory=list, max_length=100)\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n        prompt_message = request.message\n=======\n        image_parts: list[tuple[str, str]] = []\n        if request.images:\n            try:\n                refs = [ref.model_dump() for ref in request.images]\n                image_parts = imaging_mod.prepare_images(request.model, refs)\n            except ValueError as exc:\n                problem = json.dumps(str(exc))\n                yield f'event: error\\ndata: {{\"message\": {problem}}}\\n\\n'.encode()\n                return\n        prompt_message = request.message\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n                kwargs[\"model_identity\"] = pinned_identity\n=======\n                kwargs[\"model_identity\"] = pinned_identity\n            if image_parts:\n                kwargs[\"images\"] = image_parts\n>>>>>>> REPLACE\n```",
+      "contracts": [],
+      "tests": [
+        "tests/test_attachment_files.py::test_rejected_upload",
+        "tests/test_attachment_files.py::test_upload_bytes",
+        "tests/test_attachment_images.py::test_images_reach_vision_model",
+        "tests/test_attachment_images.py::test_refusals_before_inference",
+        "tests/test_attachment_images.py::test_scan_pages_and_resizing",
+        "tests/test_attachment_integration.py::test_documents_survive_web_search",
+        "tests/test_attachment_integration.py::test_extraction_runs_at_most_four_at_once",
+        "tests/test_attachment_turns.py::test_budget_rejects_before_inference",
+        "tests/test_attachment_turns.py::test_document_in_user_turn_only",
+        "tests/test_live_fix_regressions.py::test_chat_precheck_does_not_stall_other_requests"
+      ]
+    },
+    {
+      "id": "T1",
+      "file": "src/static/attachments.js",
+      "depends_on": [
+        "T2"
+      ],
+      "brief": "Reply with exactly these 7 SEARCH/REPLACE blocks for src/static/attachments.js, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n                result.push({ name: att.name, text: att.text });\n=======\n                if (att.kind) continue;\n                result.push({ name: att.name, text: att.text });\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n        result.push({ name: rec.name, text: rec.text });\n=======\n        if (rec.kind) continue;\n        result.push({ name: rec.name, text: rec.text });\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\nfunction formatSize(bytes) {\n=======\nfunction imagesFor(messages, pending) {\n    const all = [];\n    for (const msg of messages) {\n        if (msg.role === 'user' && Array.isArray(msg.attachments)) all.push(...msg.attachments);\n    }\n    all.push(...pending);\n    return all.filter((a) => a.kind).map((a) => ({ name: a.name, media_type: a.media_type, data: a.data }));\n}\n\nfunction formatSize(bytes) {\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n        const nameSpan = document.createElement('span');\n=======\n        if (rec.kind === 'image') {\n            const thumb = document.createElement('img');\n            thumb.setAttribute('data-testid', 'attachment-thumb');\n            thumb.alt = '';\n            thumb.src = `data:${rec.media_type};base64,${rec.data}`;\n            thumb.style.height = '1.5em';\n            chip.appendChild(thumb);\n        }\n        const nameSpan = document.createElement('span');\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n    return { name: data.name, size: data.size, text: data.text, data: data.data };\n=======\n    const record = { name: data.name, size: data.size, text: data.text, data: data.data };\n    if (data.kind) Object.assign(record, { kind: data.kind, media_type: data.media_type });\n    return record;\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\nwindow.Attachments = { read, reset, label, documentsFor, error };\n=======\nwindow.Attachments = { read, reset, label, documentsFor, imagesFor, error };\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\nexport { read, reset, label, documentsFor, error };\n=======\nexport { read, reset, label, documentsFor, imagesFor, error };\n>>>>>>> REPLACE\n```",
+      "contracts": [
+        "ui:attachment-thumb"
+      ],
+      "tests": [
+        "tests/test_ui_attachment_images.py::test_images_and_documents_split[chromium]",
+        "tests/test_ui_attachment_polish.py::test_labels_are_visually_separate[chromium]",
+        "tests/test_ui_attachment_polish.py::test_send_clears_attachment_error[chromium]",
+        "tests/test_ui_attachment_preview_visible.py::test_preview_chips_and_remove_are_visible[chromium]",
+        "tests/test_ui_attachments.py::test_collect_in_order[chromium]"
+      ]
+    },
+    {
+      "id": "T10",
+      "file": "src/static/index.html",
+      "depends_on": [
+        "T1"
+      ],
+      "brief": "Reply with exactly these 1 SEARCH/REPLACE blocks for src/static/index.html, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n.rs,.go\" hidden>\n=======\n.rs,.go,.png,.jpg,.jpeg,.webp\" hidden>\n>>>>>>> REPLACE\n```",
+      "contracts": [],
+      "tests": []
+    },
+    {
+      "id": "T3",
+      "file": "src/static/app.js",
+      "depends_on": [
+        "T10"
+      ],
+      "brief": "Reply with exactly these 1 SEARCH/REPLACE blocks for src/static/app.js, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n        if (modelSelect.value) {\n          bodyObj.model = modelSelect.value;\n=======\n        var attachmentImages = window.Attachments && window.Attachments.imagesFor\n          ? window.Attachments.imagesFor(currentThread.messages, pending) : [];\n        if (attachmentImages.length > 0) bodyObj.images = attachmentImages;\n        if (modelSelect.value) {\n          bodyObj.model = modelSelect.value;\n>>>>>>> REPLACE\n```",
+      "contracts": [],
+      "tests": [
+        "tests/test_ui_attachment_images.py::test_image_kept_for_follow_ups[chromium]",
+        "tests/test_ui_attachment_images.py::test_image_preview_and_send[chromium]",
+        "tests/test_ui_attachment_polish.py::test_label_same_before_and_after_reload[chromium]",
+        "tests/test_ui_attachments.py::test_isolate_conversations[chromium]",
+        "tests/test_ui_attachments.py::test_restore_after_reload[chromium]",
+        "tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict[chromium]"
+      ]
+    },
+    {
+      "id": "T5",
+      "file": "src/api/threads.py",
+      "depends_on": [
+        "T3"
+      ],
+      "brief": "No change. This file is carried as acceptance-only (no_edit_files); its tests and smoke check gate it. If asked, reply with exactly the single line === NO CHANGES ===",
+      "contracts": [],
+      "tests": []
+    },
+    {
+      "id": "T4",
+      "file": "src/static/threads.js",
+      "depends_on": [
+        "T5"
+      ],
+      "brief": "No change. This file is carried as acceptance-only (no_edit_files); its tests and smoke check gate it. If asked, reply with exactly the single line === NO CHANGES ===",
+      "contracts": [],
+      "tests": [
+        "tests/test_ui.py::test_reload_after_current_deleted_opens_newest_remaining[chromium]"
+      ]
+    }
+  ]
+}
