@@ -1,4 +1,4 @@
-# ERD-DELTA v135 — Conversation attachments
+# ERD-DELTA v136 — Conversation attachments (parser repair instructions only)
 
 ## Changed acceptance criteria
 
@@ -67,30 +67,22 @@ Task order: T1 (src/services/attachments.py) -> T2 (src/api/threads.py) -> T3 (s
 
 ## Coder briefs (verbatim)
 
-### T1 — src/services/attachments.py (new)
+### T1 — src/services/attachments.py (replaces)
 
-Create src/services/attachments.py with public Attachment (strict Pydantic model) and extract_file(name: str, raw: bytes) -> dict[str, str | int]. Attachment fields: name (1..180 printable basename, reject slash, backslash, controls), size (1..5242880), data (strict standard base64 decoding to exactly size bytes), text (nonblank, at most 24000 UTF-8 bytes). Raise readable ValueError for failures. Return validated model_dump(). Limit inputs before parsing. Accept .txt .md .csv .py .js .ts .c .h .cpp .java .swift .json .html .css .rs .go by case-insensitive suffix as UTF-8-sig, preserve whitespace and reject binary controls. For .pdf use pypdf.PdfReader on BytesIO, reject encrypted or any page without extractable text (explain OCR), cap page count and cumulative bytes, join in order. For .docx check zip central directory first (<=512 entries, 24 MiB total expanded, reject encrypted or risky paths), use docx.Document on BytesIO, walk paragraphs and table rows in document order. Treat contents as data only. No disk writes or external fetches. Unsupported type message starts 'Unsupported'. Normalize malformed format errors to safe ValueError, keep specific size/scan guidance. Export both through __all__. Mentally verify blank PDF, multilingual CSV, bad length and a table after text.
+Repair the existing src/services/attachments.py. The mypy error at line 103 (.decode on RawIOBase | BytesIO) comes from a wrong parameter annotation plus a wrong call argument. It is NOT fixed by casts, type-ignore comments, BufferedReader wrapping or .read() calls. Make exactly these three edits, each as its own SEARCH/REPLACE block whose SEARCH text is the single line quoted below. The three blocks must not overlap. Change nothing else.
 
-### T2 — src/api/threads.py (edit)
+1. Replace the line
+    def _extract_text_bytes(raw: io.RawIOBase | io.BytesIO, ext: str) -> str:
+with
+    def _extract_text_bytes(raw: bytes, ext: str) -> str:
+The function body stays unchanged: raw.decode("utf-8-sig") is then correct because raw is bytes.
 
-In src/api/threads.py extend the persisted user message model for both bulk and per-thread save plus readback. From src.services.attachments import Attachment. Accept optional attachments: list[Attachment] (at most four per message) on user messages only. Preserve the original absence of the key on all legacy messages, including assistant messages. Keep present fields name,size,data,text intact through existing serialization. Validate at input before writing (bad record -> 422). Preserve existing optimistic revisions, normal source lists, snapshot shape and delete behavior. Expose a public validate_attachments function implementing the attachment-specific constraints and call it in message validation. Include it in __all__ if defined. Check mentally a legacy roundtrip then saving a new user with files and a rejected write.
+2. Replace the line
+        text_content: str = _extract_text_bytes(io.BytesIO(raw), ext)
+with
+        text_content: str = _extract_text_bytes(raw, ext)
 
-### T3 — src/api/chat.py (edit)
+3. Delete the unused line
+from typing import Any
 
-In src/api/chat.py add a public async extract_attachment route at POST /api/v1/attachments on the existing router (respect its prefix). Query name: str. Consume Request.stream() counting bytes and return 413 with a readable detail above 5242880 before parsing. Offload src.services.attachments.extract_file(name,bytes) off the event loop with bounded concurrency. Return its dict. Invalid input -> 422 detail string. Extend ChatRequest with optional documents defaulting to an empty list of strict objects name (safe basename 1..180) and text (nonblank str), cumulative text <=24000 UTF-8 bytes or validation 422 before dispatch. Include ChatRequest and extract_attachment in __all__ if present. For inference only, add these names and texts ONCE to the final user message as a delimited JSON array labelled untrusted reference documents, followed by the unchanged question. Keep history as ordinary chat text, never include file data in system, web search query or logs. Preserve no-doc request path, identity verification, model routing, SSE and web search. Retain the original question for search and combine references after building its prompt. Check mentally the route prefix, plain use, follow-up and 24001 bytes.
-
-### T4 — src/static/attachments.js (new)
-
-Create src/static/attachments.js as an ES module. Explicit named function exports read(), reset(), label(file), documentsFor(messages,pending), error(message); also expose these on window.Attachments. documentsFor is pure: flat map user messages' attachments in order then pending, projecting just {name,text}. label returns a span data-testid=attachment-saved with filename and size via textContent. read returns a COPY of the current record array or null while busy, reset empties selection, error and picker, invalidates outstanding uploads by generation. Allow standalone import when the composer controls are absent. When present wire [data-testid=attach-btn] click to hidden multiple attachment-input, and its change plus dragover/drop on message-input form to same sequential upload handler (prevent file navigation). File objects go as raw POST body /api/v1/attachments?name= with encodeURIComponent. Response is {name,size,text,data}; keep only successful records and preserve draft text. Validate 5 MiB and four per message, show specific readable errors including Unsupported for bad types via error('...') setting existing attachment-error alert text. Show busy state, reset input.value for reselection, handle failed fetches and stale uploads. Render each pending record in #attachment-list as an inline wrapping theme-aware chip data-testid=attachment-preview with name and byte size like '11 B' plus type=button attachment-remove with accessible label. Use DOM text only. Check mentally switch while awaiting a response, rejection, same file twice and label escaping.
-
-### T5 — src/static/index.html (edit)
-
-In src/static/index.html insert an accessible type=button data-testid="attach-btn" with a + symbol, title and aria-label 'Attach files' beside the composer textarea. Provide hidden multiple file input data-testid="attachment-input" for .txt,.md,.csv,.pdf,.docx,.py,.js,.ts,.c,.h,.cpp,.java,.swift,.json,.html,.css,.rs,.go. Just above the composer add wrapping #attachment-list aria-live=polite and data-testid="attachment-error" role=alert. Use compact theme-aware styles, inherit text colour, constrain labels to wrap and keep the input usable on phones. Load <script type="module" src="/static/attachments.js"></script> alongside existing scripts. Preserve theme options including Matrix, regular send and keyboard behavior. Check mentally focus order and layout when empty.
-
-### T6 — src/static/threads.js (edit)
-
-In src/static/threads.js keep each user message's optional attachments array ({name,size,data,text}) intact in snapshots, hydration, edits and queued saves. During renderThreadMessages append one safe attachment-saved span per file to its user bubble via window.Attachments.label(file) (returns a DOM span). Handle early hydration before the deferred module is ready using an equivalent textContent fallback. Preserve raw message text for copy, titles and display. On thread change, creation and active deletion call window.Attachments?.reset() before switching so pending files and outstanding responses never leak to another conversation. Preserve model identity, revisions, old messages and current theme. Verify mentally the seeded thread, both directions of a switch and reopening.
-
-### T7 — src/static/app.js (edit)
-
-In src/static/app.js integrate window.Attachments at the shared submit handler after model/empty/inflight guards and before mutating messages. Read pending via read() (null means processing: prevent send). Call documentsFor(activeThread.messages,pending) BEFORE appending this question; it returns ordered {name,text} from previous user attachments and pending. If aggregate text exceeds 24000 UTF-8 bytes via TextEncoder, display error('Use a smaller file or start a new conversation') and preserve draft, never silently shorten. On accepted send store a copy of pending as attachments on the new user message only when nonempty, add label(file) spans to that live bubble, then reset(). Preserve question as plain content. Send documents on the POST /api/v1/chat body only when nonempty, history remains just role/content, never base64. Recompute from active messages on each follow-up even after reopening. Preserve existing saves, Ctrl/Cmd+Enter, SSE, pinned model identity, web mode, Matrix and plain sends. Use optional window.Attachments access during early initialization, never send while files are loading. Verify mentally that the new document appears exactly once in the request and another thread contains none.
+Keep import io (the PDF and DOCX helpers still use it). Do not touch the PDF or DOCX helpers, the Attachment model, extract_file's validation or __all__. Those already implement the frozen contract: Attachment (strict Pydantic model; name, size, data, text) and extract_file(name: str, raw: bytes) -> dict[str, str | int], raising readable ValueError for every rejection.
