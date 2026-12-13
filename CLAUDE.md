@@ -76,7 +76,7 @@ types, or coverage, so a locally green suite can still fail CI:
 
 ```bash
 ruff check src/ && mypy --explicit-package-bases src/ && \
-  PYTHONPATH=. pytest -n 4 --cov=src --cov-fail-under=79 -q
+  PYTHONPATH=. pytest -n 4 --cov=src --cov-fail-under=85 -q
 ```
 
 The pipeline runs the suite in an isolated sandbox as
