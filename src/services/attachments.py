@@ -11,7 +11,6 @@ import binascii
 import io
 import logging
 import re
-import stat
 import unicodedata
 import zipfile
 from typing import Any
