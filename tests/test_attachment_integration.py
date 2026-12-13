@@ -5,6 +5,7 @@ only. The Tavily stub and LLM stub share one pytest HTTPServer, as in
 test_websearch_api.py.
 """
 import asyncio
+import concurrent.futures
 import json
 import threading
 import time
@@ -86,6 +87,9 @@ def test_extraction_runs_at_most_four_at_once(monkeypatch):
                 for i in range(8)
             ])
 
-    responses = asyncio.run(burst())
+    # A browser test earlier in the same process can leave an event loop
+    # running on this thread; run the burst on a thread of its own.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        responses = pool.submit(asyncio.run, burst()).result()
     assert all(r.status_code == 200 for r in responses)
     assert 1 <= state["peak"] <= 4

@@ -203,8 +203,9 @@ def test_thread_delete_removes_thread(page: Page, app_url: str) -> None:
 
 # AC-48 [M10 ratify — stop button keeps the partial reply]
 # UPDATED 2026-08-08: re-cut text restored to PRD (post-condition clause).
-def test_stop_button_keeps_partial_reply(page: Page, app_url: str) -> None:
+def test_stop_button_keeps_partial_reply(page: Page, app_url: str, hydrated) -> None:
     page.goto(app_url)
+    hydrated()
     select = page.get_by_test_id("model-select")
     expect(select).to_have_value("alpha-model")
     select.select_option("slow-model")
@@ -1039,9 +1040,10 @@ def test_mid_chat_switch_updates_thread_model_and_routes_next_send(
 
 # AC-168: Shift+Enter inserts a newline — never sends
 def test_message_input_shift_enter_inserts_newline_without_sending(
-    page: Page, app_url: str
+    page: Page, app_url: str, hydrated
 ) -> None:
     page.goto(app_url)
+    hydrated()
     page.get_by_test_id("model-select").select_option("beta-model")
     box = page.get_by_test_id("message-input")
     box.fill("first line")
@@ -1054,9 +1056,10 @@ def test_message_input_shift_enter_inserts_newline_without_sending(
 
 # AC-152 (v104): plain Enter sends — the same dispatch path as the Send button
 def test_message_input_plain_enter_sends(
-    page: Page, app_url: str
+    page: Page, app_url: str, hydrated
 ) -> None:
     page.goto(app_url)
+    hydrated()
     page.get_by_test_id("model-select").select_option("beta-model")
     box = page.get_by_test_id("message-input")
     box.fill("sent via enter")
@@ -1067,9 +1070,10 @@ def test_message_input_plain_enter_sends(
 
 # AC-168: Ctrl+Enter no longer sends — only the Send button and plain Enter send
 def test_message_input_ctrl_enter_does_not_send(
-    page: Page, app_url: str
+    page: Page, app_url: str, hydrated
 ) -> None:
     page.goto(app_url)
+    hydrated()
     page.get_by_test_id("model-select").select_option("beta-model")
     box = page.get_by_test_id("message-input")
     box.fill("sent via ctrl enter")
@@ -1080,9 +1084,10 @@ def test_message_input_ctrl_enter_does_not_send(
 
 # AC-168 (macOS modifier): Cmd+Enter is a no-op too
 def test_message_input_cmd_enter_does_not_send(
-    page: Page, app_url: str
+    page: Page, app_url: str, hydrated
 ) -> None:
     page.goto(app_url)
+    hydrated()
     page.get_by_test_id("model-select").select_option("beta-model")
     box = page.get_by_test_id("message-input")
     box.fill("sent via cmd enter")
@@ -1115,9 +1120,10 @@ def test_message_input_placeholder_states_send_shortcut(
 # (per-thread sticky model survives reload) previously held only once a send
 # had PUT the thread to the server; a bare switch was lost on reload.]
 def test_thread_model_selection_persists_across_reload_without_send(
-    page: Page, app_url: str
+    page: Page, app_url: str, hydrated
 ) -> None:
     page.goto(app_url)
+    hydrated()
     select = page.get_by_test_id("model-select")
     expect(select).to_have_value("alpha-model")  # default loaded model
     # Bare switch to another loaded model — no message is ever sent, so nothing
@@ -1125,6 +1131,7 @@ def test_thread_model_selection_persists_across_reload_without_send(
     select.select_option("beta-model")
     expect(select).to_have_value("beta-model")
     page.reload()
+    hydrated()
     expect(select).to_have_value("beta-model")
 
 
