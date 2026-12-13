@@ -190,6 +190,8 @@ async def extract_attachment(
                 )
 
         result = await _bounded_extract()
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception:
         logger.exception("attachment extraction failed")
         raise HTTPException(

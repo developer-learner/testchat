@@ -1,0 +1,9 @@
+<<<<<<< SEARCH
+        result = await _bounded_extract()
+    except Exception:
+=======
+        result = await _bounded_extract()
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception:
+>>>>>>> REPLACE
