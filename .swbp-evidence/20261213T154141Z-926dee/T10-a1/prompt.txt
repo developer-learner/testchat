@@ -1,0 +1,143 @@
+
+### existing (src/static/index.html)
+```
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chat</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/current-chat.css">
+  <link rel="stylesheet" href="/static/sidebar-resize.css">
+</head>
+<body>
+  <div class="app-wrapper">
+    <aside class="sidebar">
+      <button type="button" class="new-thread-btn" id="new-thread-btn" data-testid="new-thread-btn">+ New Chat</button>
+      <input type="text" id="thread-search" class="thread-search" data-testid="thread-search-input" placeholder="Search threads...">
+      <div class="search-hit-nav" hidden>
+        <button type="button" class="hit-nav-btn" data-testid="search-prev-btn">▲</button>
+        <span data-testid="search-hit-count"></span>
+        <button type="button" class="hit-nav-btn" data-testid="search-next-btn">▼</button>
+      </div>
+      <div class="thread-list" id="thread-list"></div>
+    </aside>
+    <div class="sidebar-resizer" id="sidebar-resizer" data-testid="sidebar-resizer" role="separator" aria-orientation="vertical" title="Drag to resize · double-click to reset"></div>
+    <main class="chat-panel">
+      <div class="terminal-titlebar" data-testid="terminal-titlebar">
+        <span class="tl-dot"></span>
+        <span class="tl-dot"></span>
+        <span class="tl-dot"></span>
+        <span class="tl-title">testchat — local session</span>
+      </div>
+      <div class="top-bar">
+        <div class="model-field">
+          <select id="model-select" data-testid="model-select"><option value="">Loading models...</option></select>
+          <a id="manage-in-vortex" data-testid="manage-in-vortex" href="http://127.0.0.1:9000/" target="_blank" rel="noopener">Manage models in Vortex ↗</a>
+        </div>
+        <span class="current-chat-title" id="current-thread-title" data-testid="current-thread-title" title=""></span>
+        <input type="text" class="current-chat-title-input" id="current-thread-title-input" data-testid="current-thread-title-input" autocomplete="off" hidden>
+        <button type="button" class="theme-toggle" id="settings-toggle" data-testid="settings-toggle" title="System prompt">⚙</button>
+        <button type="button" class="theme-toggle no-auto-margin" id="theme-toggle" data-testid="theme-toggle" title="Switch theme">☀️</button>
+        <button type="button" class="theme-toggle no-auto-margin rain-toggle" id="rain-toggle" data-testid="rain-toggle" title="3D rain (matrix only)" aria-pressed="false" hidden>3D</button>
+        <button type="button" class="theme-toggle no-auto-margin" id="fullscreen-toggle" data-testid="fullscreen-toggle" title="Focus mode (Esc to exit)">⛶</button>
+      </div>
+      <div class="chat-container" id="chat-container"></div>
+      <div id="attachment-list" aria-live="polite" data-testid="attachment-list"></div>
+      <div id="attachment-error" role="alert" data-testid="attachment-error"></div>
+      <form class="input-area" id="chat-form">
+        <input type="file" id="attachment-input" data-testid="attachment-input" multiple accept=".txt,.md,.csv,.pdf,.docx,.py,.js,.ts,.c,.h,.cpp,.java,.swift,.json,.html,.css,.rs,.go" hidden>
+        <textarea id="message-input" data-testid="message-input" placeholder="Type a message... (Enter to send, Shift+Enter for newline)" autocomplete="off" rows="1" required></textarea>
+        <button type="button" class="attach-btn" id="attach-btn" data-testid="attach-btn" title="Attach files" aria-label="Attach files">+</button>
+        <button type="button" class="think-toggle" id="think-toggle" data-testid="think-toggle" title="Toggle thinking display">💭</button>
+        <button type="button" class="think-toggle" id="web-toggle" data-testid="web-toggle" title="Search the web for this message">🌐</button>
+        <button type="submit" id="send-btn" data-testid="send-btn">Send</button>
+      </form>
+      <div class="status-strip" id="status-strip" data-testid="status-strip">
+        <span id="status-model">no model</span>
+        <span id="active-model-source" data-testid="active-model-source"></span>
+        <span id="status-ram"></span>
+        <span id="status-save" data-testid="save-status"></span>
+        <span id="status-history" data-testid="history-status"></span>
+        <span class="status-spacer"></span>
+        <span id="status-tps"></span>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-overlay" id="settings-modal" hidden>
+    <div class="modal">
+      <div class="modal-title">System prompt</div>
+      <p class="modal-hint">Sent as the system message at the start of every request — all threads, all models. Leave empty for none.</p>
+      <textarea id="system-prompt-input" data-testid="system-prompt-input" rows="7" placeholder="e.g. You are a concise assistant. Prefer plain language and short answers."></textarea>
+      <p id="settings-status" data-testid="settings-status" class="modal-status" hidden></p>
+      <div class="modal-actions">
+        <button type="button" id="settings-cancel" data-testid="settings-cancel">Cancel</button>
+        <button type="button" id="settings-save" data-testid="settings-save" class="primary">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="delete-confirm-modal" data-testid="delete-confirm-modal" hidden>
+    <div class="modal">
+      <div class="modal-title">Delete?</div>
+      <p id="delete-confirm-text" class="modal-hint"></p>
+      <div class="modal-actions">
+        <button type="button" id="delete-cancel" data-testid="delete-cancel">Cancel</button>
+        <button type="button" id="delete-confirm" data-testid="delete-confirm" class="danger">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/rain.js"></script>
+  <script src="/static/rain3d.js"></script>
+  <script src="/static/markdown.js"></script>
+  <script src="/static/threads.js"></script>
+  <script src="/static/current-chat.js"></script>
+  <script src="/static/sidebar-resize.js"></script>
+  <script src="/static/chrome.js"></script>
+  <script src="/static/catalog.js"></script>
+  <script src="/static/app.js"></script>
+  <script src="/static/decode.js"></script>
+  <script type="module" src="/static/attachments.js"></script>
+</body>
+</html>
+```
+
+### interface (src/static/attachments.js) — its interface; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+export { read, reset, label, documentsFor, imagesFor, error }
+```
+Reply with exactly these 1 SEARCH/REPLACE blocks for src/static/index.html, copied exactly, in order. Change nothing else.
+
+```
+<<<<<<< SEARCH
+.rs,.go" hidden>
+=======
+.rs,.go,.png,.jpg,.jpeg,.webp" hidden>
+>>>>>>> REPLACE
+```
+
+Write EXACTLY one file: src/static/index.html — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this HTML file: keep every id, data-* attribute and element the scripts and tests rely on unless the brief changes it; semantic elements and accessible names (labels, aria-label for icon buttons); load scripts as ES modules; no inline event handlers (onclick=...) and no inline scripts unless the brief says so.
+
+This file already defines and wires: #new-thread-btn; #thread-search; #thread-list; #sidebar-resizer; #model-select; #manage-in-vortex; #current-thread-title; #current-thread-title-input; #settings-toggle; #theme-toggle; #rain-toggle; #fullscreen-toggle; #chat-container; #attachment-list; #attachment-error; #chat-form; #attachment-input; #message-input; #attach-btn; #think-toggle; #web-toggle; #send-btn; #status-strip; #status-model; #active-model-source; #status-ram; #status-save; #status-history; #status-tps; #settings-modal; #system-prompt-input; #settings-status; #settings-cancel; #settings-save; #delete-confirm-modal; #delete-confirm-text; #delete-cancel; #delete-confirm; [data-testid="new-thread-btn"]; [data-testid="thread-search-input"]; [data-testid="search-prev-btn"]; [data-testid="search-hit-count"]; [data-testid="search-next-btn"]; [data-testid="sidebar-resizer"]; [data-testid="terminal-titlebar"]; [data-testid="model-select"]; [data-testid="manage-in-vortex"]; [data-testid="current-thread-title"]; [data-testid="current-thread-title-input"]; [data-testid="settings-toggle"]; [data-testid="theme-toggle"]; [data-testid="rain-toggle"]; [data-testid="fullscreen-toggle"]; [data-testid="attachment-list"]; [data-testid="attachment-error"]; [data-testid="attachment-input"]; [data-testid="message-input"]; [data-testid="attach-btn"]; [data-testid="think-toggle"]; [data-testid="web-toggle"]; [data-testid="send-btn"]; [data-testid="status-strip"]; [data-testid="active-model-source"]; [data-testid="save-status"]; [data-testid="history-status"]; [data-testid="system-prompt-input"]; [data-testid="settings-status"]; [data-testid="settings-cancel"]; [data-testid="settings-save"]; [data-testid="delete-confirm-modal"]; [data-testid="delete-cancel"]; [data-testid="delete-confirm"]. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.
