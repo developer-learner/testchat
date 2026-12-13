@@ -343,7 +343,9 @@ function addSources(bubble, sources, notice) {
             const fallbackSpan = document.createElement('span');
             fallbackSpan.className = 'attachment-saved';
             fallbackSpan.setAttribute('data-testid', 'attachment-saved');
-            fallbackSpan.textContent = file.name + ' (' + Math.round(file.size / 1024) + ' KB)';
+            fallbackSpan.textContent = file.name + ' (' + file.size + ' bytes)';
+            fallbackSpan.style.display = 'inline-block';
+            fallbackSpan.style.marginRight = '0.75em';
             bubble.appendChild(fallbackSpan);
           }
         }
