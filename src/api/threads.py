@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -12,8 +12,56 @@ from src.services.storage import (
     save_thread_snapshot,
     save_versioned_snapshot,
 )
+from src.services.attachments import Attachment
+
+__all__ = [
+    "SourceLink",
+    "HistoryEntry",
+    "ThreadSnapshot",
+    "ThreadsListResponse",
+    "ThreadsPayload",
+    "ThreadsRevisionPrecondition",
+    "ThreadSavePayload",
+    "validate_attachments",
+]
 
 router = APIRouter()
+
+
+class InvalidAttachmentError(Exception):
+    """Raised when an attachment record violates constraints."""
+
+
+def validate_attachments(
+    attachments: list[dict[str, Any]], role: str
+) -> None:
+    """Validate attachment-specific constraints for a message.
+
+    Raises InvalidAttachmentError on any violation.
+    """
+    if role != "user":
+        if attachments:
+            raise InvalidAttachmentError(
+                "attachments are only allowed on user messages"
+            )
+        return
+    if len(attachments) > 4:
+        raise InvalidAttachmentError("at most four attachments per message")
+    for att in attachments:
+        if not isinstance(att, dict):
+            raise InvalidAttachmentError("attachment must be a mapping")
+        name = att.get("name")
+        size = att.get("size")
+        data = att.get("data")
+        text = att.get("text")
+        if not isinstance(name, str) or not name:
+            raise InvalidAttachmentError("attachment name must be a non-empty string")
+        if not isinstance(size, int) or isinstance(size, bool) or size < 0:
+            raise InvalidAttachmentError("attachment size must be a non-negative integer")
+        if not isinstance(data, str):
+            raise InvalidAttachmentError("attachment data must be a string")
+        if text is not None and not isinstance(text, str):
+            raise InvalidAttachmentError("attachment text must be a string or null")
 
 
 class SourceLink(BaseModel):
@@ -27,6 +75,9 @@ class HistoryEntry(BaseModel):
     ts: float = 0
     model: str = ""
     sources: list[SourceLink] | None = None
+    attachments: list[dict[str, Any]] | None = Field(
+        default=None, exclude=True
+    )
 
 
 class ThreadSnapshot(BaseModel):
@@ -58,7 +109,7 @@ class ThreadSavePayload(BaseModel):
     thread: ThreadSnapshot
 
 
-def _validate_snapshot_document(document) -> bool:
+def _validate_snapshot_document(document: Any) -> bool:
     if isinstance(document, dict):
         threads = document.get("threads")
         if not isinstance(threads, list):
@@ -68,7 +119,12 @@ def _validate_snapshot_document(document) -> bool:
     else:
         raise ValueError("invalid document shape")
     for item in threads:
-        ThreadSnapshot.model_validate(item)
+        snapshot = ThreadSnapshot.model_validate(item)
+        for msg_data in snapshot.messages:
+            try:
+                validate_attachments(msg_data.attachments or [], msg_data.role)
+            except InvalidAttachmentError as exc:
+                raise ValueError(str(exc)) from exc
     return True
 
 
@@ -87,12 +143,25 @@ def get_threads():
 
 
 @router.put("/api/v1/threads")
-def put_threads(payload: ThreadsPayload):
+def put_threads(payload: ThreadsPayload) -> dict[str, Any]:
     for t in payload.threads:
         for msg in t.messages:
             if msg.role not in ("user", "assistant"):
                 return JSONResponse(content={"detail": "Invalid role"}, status_code=422)
+            try:
+                validate_attachments(msg.attachments or [], msg.role)
+            except InvalidAttachmentError as exc:
+                return JSONResponse(
+                    status_code=422, content={"detail": str(exc)}
+                )
     serialized = [t.model_dump(exclude_none=True) for t in payload.threads]
+    for i, t in enumerate(payload.threads):
+        for j, msg in enumerate(t.messages):
+            if msg.attachments is not None:
+                serialized[i]["messages"][j]["attachments"] = [
+                    a if isinstance(a, dict) else a.model_dump()
+                    for a in msg.attachments
+                ]
     for item in serialized:
         try:
             ThreadSnapshot(**item)
@@ -134,13 +203,26 @@ def delete_threads(body: ThreadsRevisionPrecondition | None = None):
 
 
 @router.put("/api/v1/threads/{thread_id}")
-def put_thread(thread_id: int, payload: ThreadSavePayload):
+def put_thread(thread_id: int, payload: ThreadSavePayload) -> dict[str, Any]:
     if payload.thread.id != thread_id:
         return JSONResponse(
             status_code=422, content={"detail": "thread id mismatch"}
         )
+    for msg in payload.thread.messages:
+        try:
+            validate_attachments(msg.attachments or [], msg.role)
+        except InvalidAttachmentError as exc:
+            return JSONResponse(
+                status_code=422, content={"detail": str(exc)}
+            )
     thread = payload.thread.model_dump(exclude_none=True)
     thread.pop("revision", None)
+    for i, msg in enumerate(payload.thread.messages):
+        if msg.attachments is not None:
+            thread["messages"][i]["attachments"] = [
+                a if isinstance(a, dict) else a.model_dump()
+                for a in msg.attachments
+            ]
     try:
         new_revision = save_thread_snapshot(thread, payload.revision)
     except SnapshotConflict as exc:
