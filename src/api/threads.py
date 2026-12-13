@@ -12,7 +12,11 @@ from src.services.storage import (
     save_thread_snapshot,
     save_versioned_snapshot,
 )
-from src.services.attachments import Attachment
+from src.services.attachments import Attachment as _Attachment
+
+# Re-export so the public API surface includes Attachment.
+__all__.append("Attachment")
+Attachment = _Attachment
 
 __all__ = [
     "SourceLink",
