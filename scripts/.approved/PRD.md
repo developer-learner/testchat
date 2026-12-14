@@ -823,3 +823,11 @@ defaults, management links, message history and the enabled picker stay.
 * **AC-255:** WHEN choosing files, the picker SHALL offer PNG, JPEG and WebP alongside documents, and each pending image SHALL show a thumbnail beside its name and size.
 * **AC-256:** WHEN asking a follow-up in a conversation with images, including after a reload, Testchat SHALL send the saved images again without re-attaching them.
 * **AC-257:** WHEN preparing a request, Testchat SHALL send documents as text and images and scanned PDFs as images, never one as the other.
+
+## Conversation attachments M3 — Excel (.xlsx) and startup picker lock
+
+* **AC-258:** WHEN an unencrypted `.xlsx` workbook is supplied, Testchat SHALL extract each non-empty worksheet's name and cell text in sheet and row order (using cached values or formula text) while keeping the filename, byte length and original bytes as a document record.
+* **AC-259:** IF an `.xlsx` workbook is blank, malformed, encrypted, suspicious in archive path or expanded size, or produces more than 24000 UTF-8 bytes of text, or if a legacy `.xls` file is supplied, Testchat SHALL refuse it with a readable explanation and leave the draft usable.
+* **AC-260:** WHEN choosing files, the picker SHALL offer `.xlsx` alongside existing documents and images, and pending `.xlsx` files SHALL appear as document chips without image thumbnails.
+* **AC-261:** WHEN a user sends a question with an `.xlsx` attachment, Testchat SHALL save the workbook with that user message and send its extracted worksheet text as a document on the initial turn, across follow-ups and reloads, and together with web search when armed.
+* **AC-262:** WHILE initial conversation history (`GET /api/v1/threads`) has not yet loaded, including while `history unavailable — retrying` is shown, Testchat SHALL keep `model-select` disabled, and WHEN initial history loads it SHALL enable `model-select` after restoring or creating the open conversation.

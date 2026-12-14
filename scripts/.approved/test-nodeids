@@ -18,6 +18,9 @@ tests/test_attachment_turns.py::test_bad_record_preserves_history
 tests/test_attachment_turns.py::test_document_in_user_turn_only
 tests/test_attachment_turns.py::test_budget_rejects_before_inference
 tests/test_attachment_turns.py::test_page_loads_composer
+tests/test_attachment_xlsx.py::test_xlsx_sheets_and_cells
+tests/test_attachment_xlsx.py::test_xlsx_upload_and_rejections
+tests/test_attachment_xlsx.py::test_xlsx_chat_with_web_search
 tests/test_chat_api.py::TestM3ChatRouteCarried::test_chat_opens_event_stream_200
 tests/test_chat_api.py::TestM3ChatRouteCarried::test_chat_streams_token_events_in_order
 tests/test_chat_api.py::TestM3ChatRouteCarried::test_chat_emits_done_after_tokens
@@ -102,6 +105,8 @@ tests/test_ui_attachment_polish.py::test_label_same_before_and_after_reload[chro
 tests/test_ui_attachment_polish.py::test_labels_are_visually_separate[chromium]
 tests/test_ui_attachment_polish.py::test_send_clears_attachment_error[chromium]
 tests/test_ui_attachment_preview_visible.py::test_preview_chips_and_remove_are_visible[chromium]
+tests/test_ui_attachment_xlsx.py::test_xlsx_picker_preview_send_and_followup[chromium]
+tests/test_ui_attachment_xlsx.py::test_model_picker_disabled_until_history_loads[chromium]
 tests/test_ui_attachments.py::test_collect_in_order[chromium]
 tests/test_ui_attachments.py::test_preview_and_remove[chromium]
 tests/test_ui_attachments.py::test_drop_and_invalid_file[chromium]
