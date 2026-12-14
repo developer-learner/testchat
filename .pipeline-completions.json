@@ -433,6 +433,30 @@
         }
       }
     },
+    "146": {
+      "tasks": {
+        "T2": {
+          "file": "src/static/app.js",
+          "file_sha256": "86e13336fb45b3df8d03f3eb44fa7c3b94da42b893533b3e5ad953904a632067",
+          "fingerprint": "191516d66fbbc13d74f36a127414f946c49f2acb10e84da1d273a860afc6fd28"
+        },
+        "T4": {
+          "file": "src/services/xlsx.py",
+          "file_sha256": "ae8d5eb836b31e91db1f03182a0e23984b47c4512ec6292230781e92b9f239a7",
+          "fingerprint": "dc1a9902514c04b715bceebcc75ab2250ab2d83a116a5e138a5dc122daeb1ad0"
+        },
+        "T5": {
+          "file": "src/services/attachments.py",
+          "file_sha256": "2df69614cd1eec1b2830feedd28f1a6c3da6fc78d3d9b3e5e3cc908343daa22a",
+          "fingerprint": "7e5f745b8833bc6d52e7a5bc8540b87dbf1e12f16a08430e970d96c096566ff5"
+        },
+        "T6": {
+          "file": "src/static/index.html",
+          "file_sha256": "819c73f3ba94da85e74c45d129dc0809d8d42f72ce41bb05abcc91e301fa966b",
+          "fingerprint": "3415d17d75fcef81b030219b71fb2975c4d65899e5baa47ce1f039ae131bdac7"
+        }
+      }
+    },
     "77": {
       "tasks": {
         "T1": {
