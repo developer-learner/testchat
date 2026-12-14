@@ -1,0 +1,33 @@
+<<<<<<< SEARCH
+        if (!TC.streaming) {
+          sendBtn.disabled = !currentLoaded;
+        }
+=======
+        if (!TC.streaming) {
+          sendBtn.disabled = modelSelect.disabled || !currentLoaded;
+        }
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        var historyStatus = document.querySelector('[data-testid="history-status"]');
+        if (historyStatus) historyStatus.textContent = 'history unavailable — retrying';
+
+        fetch('/api/v1/threads')
+=======
+        var historyStatus = document.querySelector('[data-testid="history-status"]');
+        if (historyStatus) historyStatus.textContent = 'history unavailable — retrying';
+        modelSelect.disabled = true;
+
+        fetch('/api/v1/threads')
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+              Threads.renderThreadMessages(newest);
+              Threads.restoreThreadModelState(newest);
+              Threads.renderSidebar();
+=======
+              Threads.renderThreadMessages(newest);
+              Threads.restoreThreadModelState(newest);
+              modelSelect.disabled = false;
+              Threads.renderSidebar();
+>>>>>>> REPLACE
