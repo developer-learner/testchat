@@ -50,3 +50,6 @@ python-docx==1.2.0
 lxml==6.1.2
 pypdfium2==5.15.2
 pillow==13.0.0
+et-xmlfile==2.0.0
+openpyxl==3.1.5
+types-openpyxl==3.1.5.20261204
