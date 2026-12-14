@@ -7,8 +7,8 @@
 
 ## Up Next
 
-### A model picked before history loads is silently dropped
-**Priority:** P3. Found 2026-12-13 while fixing the vortex-identity test flake (spec v145).
+### ~~A model picked before history loads is silently dropped~~ — DONE 2026-12-14, spec v146
+**Priority:** ~~P3~~ — delivered in spec v146 (CEO decision: disable `model-select` until initial `GET /api/v1/threads` hydration completes, including throughout `history unavailable — retrying`). Original entry retained.
 
 **What happens:** when the page opens, the model picker is usable before the
 saved conversations have finished loading. If you pick a model in that
@@ -584,7 +584,7 @@ per the repo rules.
 ## Later (existing)
 
 - ~~Mobile/responsive layout (sidebar needs touch treatment)~~ — REMOVED 2026-08-08 (CEO: not needed)
-- Excel attachments (`.xlsx`; decide whether legacy `.xls` matters) — next attachments milestone (M3)
+- ~~Excel attachments (`.xlsx`; decide whether legacy `.xls` matters) — next attachments milestone (M3)~~ — DONE 2026-12-14, spec v146 (CEO: `.xlsx` only; legacy `.xls` refused with 422)
 - Export/import conversations
 - ~~Search across threads~~ — DONE: shipped M18–M20 (AC-63..71); the sidebar search matches
   BOTH thread titles and message content (`src/static/threads.js:374-377`), hit
@@ -606,7 +606,7 @@ show that this intentional safety fallback creates material recurring cost.
 
 ## Icebox (someday/maybe)
 
-- ~~Image/file upload support~~ — DONE: documents in attachments M1 (v135–v143), images and scanned PDFs in M2 (v144)
+- ~~Image/file upload support~~ — DONE: documents in attachments M1 (v135–v143), images and scanned PDFs in M2 (v144), Excel `.xlsx` in M3 (v146)
 - PowerPoint (`.pptx`) attachments
 - Voice input
 - Conversation branching / forking

@@ -5,6 +5,40 @@
 
 ---
 
+## 2026-12-14 — Conversation attachments M3 (.xlsx) + pre-hydration model-picker lock (v146)
+
+- **Scope & CEO decisions:** `.xlsx` only (`openpyxl==3.1.5`, `et-xmlfile==2.0.0`,
+  `types-openpyxl==3.1.5.20261204`; legacy `.xls` refused with HTTP 422); disable
+  `model-select` until initial `GET /api/v1/threads` finishes hydrating (including
+  across `history unavailable — retrying`), then enable once the open conversation
+  is restored or created. New `AC-258`..`AC-262`; `AC-133` superseded for the
+  pre-hydration startup window only.
+- **Seats:** Gemini 4 Carbon (Antigravity) as TPM and conductor; `Qwen4 35B A3B (Splash)`
+  via Vortex (`local/qwen4-35b-a3b` on `:8301` / `:9000`, both `seat-check.sh coder`
+  and `em` admitted) as EM and coder.
+- **Pre-freeze proof:** scratch reference worktree verified all 5 new tests and both
+  new smoke checks RED on pre-milestone `68c8b2c`, verbatim briefs (`<=2465` chars)
+  applied cleanly via `apply-edit-blocks.py`, `282/282` GREEN, `ruff` + `mypy` clean.
+- **Pipeline build (`dev-vm`, run `20261214T160548Z-b0870e`):** `refreeze --diff` all
+  preflights GREEN (`DIFF-SHA 4085a65fa55e...`), frozen as `007c236 [refreeze v146]`,
+  B3 mechanical plan (`27d4f60`), all 4 tasks (`T4 src/services/xlsx.py`,
+  `T5 src/services/attachments.py`, `T6 src/static/index.html`,
+  `T2 src/static/app.js`) passed on attempt 1 in 98 s, full frozen suite `282/282`
+  in Linux, `a2cfb5b [success] spec v146`, D-245 ledger verified.
+- **Host & live verification:** `VORTEX_URL=""` host suite `282/282` under `-n 4`,
+  total coverage `88.74%` (`src/services/xlsx.py` `94%`, CI floor `85%`), `ruff` +
+  `mypy` clean, `swbp-guard` 0 findings over `main..HEAD`, `swbp readiness` `ready`
+  (host `browser` pass). Live isolated server on `:8095` against Vortex `:9000`
+  (`qwen4-35b-a3b-splash`) uploaded a 2-sheet `.xlsx` workbook, rejected `.xls` with
+  422, answered Turn 1 invoice sum + contact lead accurately, answered Turn 2
+  follow-up accurately, and answered Turn 3 combining the `.xlsx` workbook with live
+  Tavily web search (4 sources cited).
+- **Host test notes:** (1) `tests/conftest.py` `app_url` inherits `os.environ` without
+  blanking `VORTEX_URL`, so `src/main.py`'s `load_dotenv()` reads `VORTEX_URL` from
+  local `.env` unless `VORTEX_URL=""` is passed on the host command line. (2) Observed
+  one `-n 4` load race in `tests/test_ui_thread_saves.py:170-171` (`tab_b.reload()`
+  followed immediately by un-waited `.all_text_contents()`); passes on re-run.
+
 ## 2026-12-12 — Vortex client milestone 2 (v134)
 
 - AC-213 through AC-223 cover discovery, per-thread selection, stale
