@@ -32,9 +32,10 @@ def _refresh(page):
     page.evaluate("() => window.Catalog.refreshModels()")
 
 
-def test_show_identity_and_require_choice(page: Page, app_url):
+def test_show_identity_and_require_choice(page: Page, app_url, hydrated):
     """AC-219."""
     select = _open(page, app_url, [A, B])
+    hydrated()
     expect(select).to_contain_text("Q8")
     expect(select).to_contain_text("splash")
     expect(select).to_have_value("")
@@ -43,10 +44,11 @@ def test_show_identity_and_require_choice(page: Page, app_url):
     expect(select).to_have_value("alternate")
 
 
-def test_disappears_and_returns(page: Page, app_url):
+def test_disappears_and_returns(page: Page, app_url, hydrated):
     """AC-220."""
     rows = [A]
     select = _open(page, app_url, rows)
+    hydrated()
     expect(select).to_have_value("chosen")
     rows[:] = [B]
     _refresh(page)
@@ -54,6 +56,7 @@ def test_disappears_and_returns(page: Page, app_url):
     expect(select).to_contain_text("unavailable")
     expect(page.get_by_test_id("send-btn")).to_be_disabled()
     page.reload()
+    hydrated()
     expect(select).to_contain_text("Other")
     expect(select).to_have_value("")
     rows[:] = [B, A]
@@ -61,25 +64,29 @@ def test_disappears_and_returns(page: Page, app_url):
     expect(select).to_have_value("chosen")
 
 
-def test_same_name_new_variant_is_not_consent(page: Page, app_url):
+def test_same_name_new_variant_is_not_consent(page: Page, app_url, hydrated):
     """AC-221."""
     rows = [A]
     select = _open(page, app_url, rows)
+    hydrated()
     expect(select).to_have_value("chosen")
     rows[:] = [C]
     page.reload()
+    hydrated()
     expect(select).to_contain_text("Q4")
     expect(select).to_have_value("")
     expect(page.get_by_test_id("send-btn")).to_be_disabled()
     select.select_option("chosen")
     page.reload()
+    hydrated()
     expect(select).to_have_value("chosen")
 
 
-def test_switch_threads_restores_pin(page: Page, app_url):
+def test_switch_threads_restores_pin(page: Page, app_url, hydrated):
     """AC-222."""
     rows = [A, B]
     select = _open(page, app_url, rows)
+    hydrated()
     select.select_option("chosen")
     page.get_by_test_id("new-thread-btn").click()
     expect(select).to_have_value("")
@@ -95,7 +102,7 @@ def test_switch_threads_restores_pin(page: Page, app_url):
     expect(select).to_have_value("alternate")
 
 
-def test_send_exact_choice_and_pause_on_conflict(page: Page, app_url):
+def test_send_exact_choice_and_pause_on_conflict(page: Page, app_url, hydrated):
     """AC-223."""
     rows = [A]
     calls = []
@@ -107,6 +114,7 @@ def test_send_exact_choice_and_pause_on_conflict(page: Page, app_url):
 
     page.route("**/api/v1/chat", conflict)
     select = _open(page, app_url, rows)
+    hydrated()
     expect(select).to_have_value("chosen")
     page.get_by_test_id("message-input").fill("hello")
     page.get_by_test_id("send-btn").click()

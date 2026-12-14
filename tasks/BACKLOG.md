@@ -7,6 +7,37 @@
 
 ## Up Next
 
+### A model picked before history loads is silently dropped
+**Priority:** P3. Found 2026-12-13 while fixing the vortex-identity test flake (spec v145).
+
+**What happens:** when the page opens, the model picker is usable before the
+saved conversations have finished loading. If you pick a model in that
+window, the choice belongs to no conversation. When the conversations
+arrive, the page shows the open conversation's earlier choice instead (or
+"Model unavailable — select a model"), and your pick is gone without a
+message. Normally the window is a few milliseconds. It stays open while the
+status bar shows "history unavailable — retrying": the picker works
+throughout, and every pick made then is lost.
+
+**Why (code):** `src/static/catalog.js` stores a pick under
+`TC.activeThreadId`, which is still `null` until `GET /api/v1/threads`
+hydrates (`src/static/app.js`, initial load). The hydrate path then calls
+`restoreSelection()` for the newest thread, which reads that thread's own
+stored pick.
+
+**Repro:** delay the page's first `GET /api/v1/threads` by 1 s (a browser
+init script that wraps `fetch`), open the app with one identity-bearing model,
+reload with a new variant of it, pick the model, reload: the picker shows
+"Model unavailable" instead of the pick. The unchanged v144 bodies of
+`tests/test_ui_vortex_identity.py::test_same_name_new_variant_is_not_consent`
+and `::test_switch_threads_restores_pin` fail every run under that delay;
+the v145 tests avoid it by waiting for history to load (`hydrated` fixture).
+
+**Done when (to decide):** either the picker is disabled until history has
+loaded, or a pick made before then is applied to the thread that opens. Needs
+a product call, then a TPM spec with a frozen test that delays the threads
+GET.
+
 ### ~~Retire testchat's local model loader (Vortex owns lifecycle)~~ — DONE 2026-12-02, spec v129
 **Priority:** ~~P1~~ — delivered: refreeze v129 + D-132 direct deletion; see `tasks/CURRENT.md` and `docs/archive/local-loader.md`. Original entry retained.
 
