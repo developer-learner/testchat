@@ -831,3 +831,7 @@ defaults, management links, message history and the enabled picker stay.
 * **AC-260:** WHEN choosing files, the picker SHALL offer `.xlsx` alongside existing documents and images, and pending `.xlsx` files SHALL appear as document chips without image thumbnails.
 * **AC-261:** WHEN a user sends a question with an `.xlsx` attachment, Testchat SHALL save the workbook with that user message and send its extracted worksheet text as a document on the initial turn, across follow-ups and reloads, and together with web search when armed.
 * **AC-262:** WHILE initial conversation history (`GET /api/v1/threads`) has not yet loaded, including while `history unavailable — retrying` is shown, Testchat SHALL keep `model-select` disabled, and WHEN initial history loads it SHALL enable `model-select` after restoring or creating the open conversation.
+
+## Model picker refresh on open (v147)
+
+* **AC-263:** WHEN the user opens the model picker (`model-select`) after initial history has loaded, Testchat SHALL re-fetch `/api/v1/models` and update the dropdown options with any newly ready or changed models while preserving the active conversation's selection rules.
