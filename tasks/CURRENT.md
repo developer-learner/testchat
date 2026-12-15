@@ -5,6 +5,30 @@
 
 ---
 
+## 2026-12-15 — Model picker refresh on open (v147)
+
+- **Scope & CEO decision:** Opening the model picker (`model-select` via
+  `mousedown` or `focus` once enabled) triggers one deduplicated
+  `GET /api/v1/models` refresh (`AC-263`) without tab-switch polling.
+  `src/static/catalog.js` skips rebuilding `modelSelect.innerHTML` when the
+  `(models, router)` payload is unchanged and ignores stale out-of-order
+  responses via a sequence counter; explicit `Catalog.refreshModels()` calls
+  still issue a fresh fetch.
+- **Seats:** Antigravity (Gemini 4 Neon) as TPM and conductor; `Qwen4 35B A3B (Splash)`
+  via Vortex (`local/qwen4-35b-a3b`, both `coder` and `em` seat checks admitted)
+  as EM and coder.
+- **Pipeline build (`dev-vm`, run `20261215T042256Z-2264d7`):** branched off
+  `feat/thread-attachments-m3` (`v146`, PR #11 open and green on CI) to avoid a
+  `v146` collision. `refreeze --diff` green (`DIFF-SHA 84ae6147281a...`), frozen
+  as `4ffed6f [refreeze v147]`, B3 mechanical plan (`1624c61`), `T1`
+  (`src/static/catalog.js`) passed on attempt 1 in 72 s, full frozen suite
+  `283/283` in Linux, `70f5fdc [success] spec v147`, D-245 ledger verified.
+- **Host & live verification:** `VORTEX_URL=""` host suite `283/283` under `-n 4`,
+  coverage `88.74%` (floor `85%`), `ruff` + `mypy` clean, `swbp-guard` 0 findings
+  over `main..HEAD`, `swbp readiness` `ready` (host `browser` pass). Live
+  Chromium check on isolated `:8096` against Vortex `:9000` confirmed clicking
+  `model-select` triggers one live `GET /api/v1/models` request (`1 -> 2`).
+
 ## 2026-12-14 — Conversation attachments M3 (.xlsx) + pre-hydration model-picker lock (v146)
 
 - **Scope & CEO decisions:** `.xlsx` only (`openpyxl==3.1.5`, `et-xmlfile==2.0.0`,
