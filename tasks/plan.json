@@ -1,63 +1,15 @@
 {
   "version": 1,
-  "erd_version": 146,
+  "erd_version": 147,
   "tasks": [
     {
-      "id": "T4",
-      "file": "src/services/xlsx.py",
+      "id": "T1",
+      "file": "src/static/catalog.js",
       "depends_on": [],
-      "brief": "Create src/services/xlsx.py with exactly this content. Write nothing else.\n\n```python\n\"\"\"Attachment XLSX workbook extraction (M3).\"\"\"\n\nimport io\nimport re\nimport zipfile\n\nfrom openpyxl import load_workbook\n\nMAX_TEXT_BYTES = 24_000\nMAX_ENTRIES = 512\nMAX_EXPANDED = 24 * 1024 * 1024\nOLE2_MAGIC = b\"\\xd0\\xcf\\x11\\xe0\\xa1\\xb1\\x1a\\xe1\"\n_RISKY = re.compile(r\"(^[/\\\\]|(^|/)\\.\\.(/|$)|\\.\\.)\")\n\n\ndef _check_zip(raw: bytes) -> None:\n    if raw[:8] == OLE2_MAGIC:\n        raise ValueError(\"Encrypted or binary Excel files are not supported\")\n    try:\n        zf = zipfile.ZipFile(io.BytesIO(raw), \"r\")\n    except Exception as exc:\n        raise ValueError(f\"Malformed XLSX: {exc}\") from exc\n    with zf:\n        infos = zf.infolist()\n        if len(infos) > MAX_ENTRIES:\n            raise ValueError(\"XLSX has too many entries\")\n        if sum(i.file_size for i in infos) > MAX_EXPANDED:\n            raise ValueError(\"XLSX expanded size exceeds 24 MiB\")\n        for i in infos:\n            if i.flag_bits & 0x1:\n                raise ValueError(\"Encrypted XLSX is not supported\")\n            if _RISKY.search(i.filename) or \"..\" in i.filename.replace(\"\\\\\", \"/\").split(\"/\"):\n                raise ValueError(f\"Suspicious path: '{i.filename}'\")\n\n\ndef extract_xlsx(raw: bytes) -> str:\n    _check_zip(raw)\n    try:\n        wb_v = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)\n        wb_f = load_workbook(io.BytesIO(raw), read_only=True, data_only=False)\n    except Exception as exc:\n        raise ValueError(f\"Malformed XLSX file: {exc}\") from exc\n    blocks: list[str] = []\n    used = 0\n    try:\n        for name in wb_v.sheetnames:\n            rows: list[str] = []\n            for rv, rf in zip(wb_v[name].iter_rows(values_only=True), wb_f[name].iter_rows(values_only=True)):\n                vals = [\"\" if (v if v is not None else f) is None else str(v if v is not None else f) for v, f in zip(rv, rf)]\n                while vals and vals[-1] == \"\":\n                    vals.pop()\n                if vals:\n                    rows.append(\"\\t\".join(vals))\n            if rows:\n                chunk = \"\\n\".join([f\"Sheet: {name}\", *rows])\n                used += len(chunk.encode()) + (1 if blocks else 0)\n                if used > MAX_TEXT_BYTES:\n                    raise ValueError(f\"Extracted XLSX text exceeds {MAX_TEXT_BYTES} bytes\")\n                blocks.append(chunk)\n    finally:\n        wb_v.close()\n        wb_f.close()\n    return \"\\n\".join(blocks)\n```",
-      "contracts": [
-        "src.services.xlsx"
-      ],
-      "tests": []
-    },
-    {
-      "id": "T5",
-      "file": "src/services/attachments.py",
-      "depends_on": [
-        "T4"
-      ],
-      "brief": "Reply with exactly these 3 SEARCH/REPLACE blocks for src/services/attachments.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\nfrom src.services import vision\n=======\nfrom src.services import vision, xlsx\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n    elif ext == \".docx\":\n        text_content = _extract_docx(raw)\n    elif ext in vision.IMAGE_EXTENSIONS:\n=======\n    elif ext == \".docx\":\n        text_content = _extract_docx(raw)\n    elif ext == \".xlsx\":\n        text_content = xlsx.extract_xlsx(raw)\n    elif ext in vision.IMAGE_EXTENSIONS:\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n            f\"Supported extensions: {', '.join(sorted(_TEXT_EXTENSIONS | {'.pdf', '.docx'} | set(vision.IMAGE_EXTENSIONS)))}\"\n=======\n            f\"Supported extensions: {', '.join(sorted(_TEXT_EXTENSIONS | {'.pdf', '.docx', '.xlsx'} | set(vision.IMAGE_EXTENSIONS)))}\"\n>>>>>>> REPLACE\n```",
+      "brief": "Reply with exactly these 4 SEARCH/REPLACE blocks for src/static/catalog.js, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n  function fetchModels() {\n    return fetch('/api/v1/models')\n=======\n  let fetchInFlight = null;\n  let fetchSeq = 0;\n  let lastCatalogKey = null;\n\n  function fetchModels() {\n    const seq = ++fetchSeq;\n    const req = fetch('/api/v1/models')\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n        populateModelOptions(models, router);\n        return models;\n      })\n      .catch(function () {\n        modelSelect.innerHTML = '<option value=\"\">Failed to load models</option>';\n        if (manageInVortex) manageInVortex.setAttribute('aria-disabled', 'true');\n        pollStatus();\n        return [];\n      });\n  }\n=======\n        if (seq !== fetchSeq) return models;\n        populateModelOptions(models, router);\n        return models;\n      })\n      .catch(function () {\n        if (seq !== fetchSeq) return [];\n        lastCatalogKey = null;\n        modelSelect.innerHTML = '<option value=\"\">Failed to load models</option>';\n        if (manageInVortex) manageInVortex.setAttribute('aria-disabled', 'true');\n        pollStatus();\n        return [];\n      })\n      .finally(function () {\n        if (fetchInFlight === req) fetchInFlight = null;\n      });\n    fetchInFlight = req;\n    return req;\n  }\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n  function populateModelOptions(models, router) {\n    modelSelect.innerHTML = '';\n=======\n  function populateModelOptions(models, router) {\n    const key = JSON.stringify({ models: models, router: router });\n    if (key === lastCatalogKey && modelSelect.options.length > 0) return;\n    lastCatalogKey = key;\n    modelSelect.innerHTML = '';\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n  function refreshModels() {\n    return fetchModels();\n  }\n=======\n  function refreshModels() {\n    return fetchModels();\n  }\n\n  function refreshOnOpen() {\n    if (modelSelect.disabled || fetchInFlight) return;\n    fetchModels();\n  }\n\n  modelSelect.addEventListener('mousedown', refreshOnOpen);\n  modelSelect.addEventListener('focus', refreshOnOpen);\n>>>>>>> REPLACE\n```",
       "contracts": [],
       "tests": [
-        "tests/test_attachment_xlsx.py::test_xlsx_chat_with_web_search",
-        "tests/test_attachment_xlsx.py::test_xlsx_sheets_and_cells",
-        "tests/test_attachment_xlsx.py::test_xlsx_upload_and_rejections"
-      ]
-    },
-    {
-      "id": "T6",
-      "file": "src/static/index.html",
-      "depends_on": [
-        "T5"
-      ],
-      "brief": "Reply with exactly these 2 SEARCH/REPLACE blocks for src/static/index.html, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n          <select id=\"model-select\" data-testid=\"model-select\"><option value=\"\">Loading models...</option></select>\n=======\n          <select id=\"model-select\" data-testid=\"model-select\" disabled><option value=\"\">Loading models...</option></select>\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n        <input type=\"file\" id=\"attachment-input\" data-testid=\"attachment-input\" multiple accept=\".txt,.md,.csv,.pdf,.docx,.py,.js,.ts,.c,.h,.cpp,.java,.swift,.json,.html,.css,.rs,.go,.png,.jpg,.jpeg,.webp\" hidden>\n=======\n        <input type=\"file\" id=\"attachment-input\" data-testid=\"attachment-input\" multiple accept=\".txt,.md,.csv,.pdf,.docx,.xlsx,.py,.js,.ts,.c,.h,.cpp,.java,.swift,.json,.html,.css,.rs,.go,.png,.jpg,.jpeg,.webp\" hidden>\n>>>>>>> REPLACE\n```",
-      "contracts": [],
-      "tests": []
-    },
-    {
-      "id": "T2",
-      "file": "src/static/app.js",
-      "depends_on": [
-        "T6"
-      ],
-      "brief": "Reply with exactly these 3 SEARCH/REPLACE blocks for src/static/app.js, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n        if (!TC.streaming) {\n          sendBtn.disabled = !currentLoaded;\n        }\n=======\n        if (!TC.streaming) {\n          sendBtn.disabled = modelSelect.disabled || !currentLoaded;\n        }\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n        var historyStatus = document.querySelector('[data-testid=\"history-status\"]');\n        if (historyStatus) historyStatus.textContent = 'history unavailable \u2014 retrying';\n\n        fetch('/api/v1/threads')\n=======\n        var historyStatus = document.querySelector('[data-testid=\"history-status\"]');\n        if (historyStatus) historyStatus.textContent = 'history unavailable \u2014 retrying';\n        modelSelect.disabled = true;\n\n        fetch('/api/v1/threads')\n>>>>>>> REPLACE\n```\n```\n<<<<<<< SEARCH\n              Threads.renderThreadMessages(newest);\n              Threads.restoreThreadModelState(newest);\n              Threads.renderSidebar();\n=======\n              Threads.renderThreadMessages(newest);\n              Threads.restoreThreadModelState(newest);\n              modelSelect.disabled = false;\n              Threads.renderSidebar();\n>>>>>>> REPLACE\n```",
-      "contracts": [],
-      "tests": [
-        "tests/test_ui.py::test_message_input_cmd_enter_does_not_send[chromium]",
-        "tests/test_ui.py::test_message_input_ctrl_enter_does_not_send[chromium]",
-        "tests/test_ui.py::test_message_input_plain_enter_sends[chromium]",
-        "tests/test_ui.py::test_message_input_shift_enter_inserts_newline_without_sending[chromium]",
-        "tests/test_ui.py::test_stop_button_keeps_partial_reply[chromium]",
-        "tests/test_ui_attachment_images.py::test_image_kept_for_follow_ups[chromium]",
-        "tests/test_ui_attachment_images.py::test_image_preview_and_send[chromium]",
-        "tests/test_ui_attachment_polish.py::test_label_same_before_and_after_reload[chromium]",
-        "tests/test_ui_attachment_xlsx.py::test_model_picker_disabled_until_history_loads[chromium]",
-        "tests/test_ui_attachment_xlsx.py::test_xlsx_picker_preview_send_and_followup[chromium]",
-        "tests/test_ui_attachments.py::test_isolate_conversations[chromium]",
-        "tests/test_ui_attachments.py::test_restore_after_reload[chromium]",
-        "tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict[chromium]"
+        "tests/test_ui_model_refresh.py::test_opening_model_picker_refreshes_models[chromium]"
       ]
     }
   ]
