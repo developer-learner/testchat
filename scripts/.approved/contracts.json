@@ -1,17 +1,11 @@
 {
   "files": [
-    "src/services/xlsx.py",
-    "src/services/attachments.py",
-    "src/static/index.html",
-    "src/static/app.js"
+    "src/static/catalog.js"
   ],
   "changed_files": [
-    "src/services/xlsx.py",
-    "src/services/attachments.py",
-    "src/static/index.html",
-    "src/static/app.js"
+    "src/static/catalog.js"
   ],
-  "erd_version": 146,
+  "erd_version": 147,
   "entry_points": [
     "src.main:app",
     "src.services.llm",
@@ -55,40 +49,10 @@
   ],
   "no_edit_files": [],
   "test_mapping": {
-    "tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict": "src/static/app.js",
-    "tests/test_ui_attachments.py::test_restore_after_reload": "src/static/app.js",
-    "tests/test_ui_attachments.py::test_isolate_conversations": "src/static/app.js",
-    "tests/test_ui_attachment_polish.py::test_label_same_before_and_after_reload": "src/static/app.js",
-    "tests/test_ui_attachment_images.py::test_image_preview_and_send": "src/static/app.js",
-    "tests/test_ui_attachment_images.py::test_image_kept_for_follow_ups": "src/static/app.js",
-    "tests/test_ui.py::test_stop_button_keeps_partial_reply": "src/static/app.js",
-    "tests/test_ui.py::test_message_input_shift_enter_inserts_newline_without_sending": "src/static/app.js",
-    "tests/test_ui.py::test_message_input_plain_enter_sends": "src/static/app.js",
-    "tests/test_ui.py::test_message_input_ctrl_enter_does_not_send": "src/static/app.js",
-    "tests/test_ui.py::test_message_input_cmd_enter_does_not_send": "src/static/app.js",
-    "tests/test_attachment_xlsx.py::test_xlsx_sheets_and_cells": "src/services/attachments.py",
-    "tests/test_attachment_xlsx.py::test_xlsx_upload_and_rejections": "src/services/attachments.py",
-    "tests/test_attachment_xlsx.py::test_xlsx_chat_with_web_search": "src/services/attachments.py",
-    "tests/test_ui_attachment_xlsx.py::test_xlsx_picker_preview_send_and_followup": "src/static/app.js",
-    "tests/test_ui_attachment_xlsx.py::test_model_picker_disabled_until_history_loads": "src/static/app.js"
+    "tests/test_ui_model_refresh.py::test_opening_model_picker_refreshes_models": "src/static/catalog.js"
   },
   "smoke_checks": {
-    "src/static/app.js": "! grep -q 'loadable_gb' src/static/app.js",
-    "src/services/xlsx.py": "grep -q 'def extract_xlsx' src/services/xlsx.py",
-    "src/static/index.html": "grep -q 'data-testid=\"model-select\" disabled' src/static/index.html && grep -q '\\.docx,\\.xlsx,' src/static/index.html"
-  },
-  "modules": {
-    "src/services/xlsx.py": {
-      "exports": [
-        "extract_xlsx"
-      ]
-    },
-    "src/services/attachments.py": {
-      "exports": [
-        "extract_file",
-        "Attachment"
-      ]
-    }
+    "src/static/catalog.js": "grep -q 'refreshOnOpen' src/static/catalog.js"
   },
   "host_checks": [
     "browser"
@@ -124,6 +88,7 @@
       "notes": "HTTP 409"
     }
   ],
+  "modules": {},
   "module_boundaries": {
     "src/services/attachments.py": {
       "responsibility": "Validate and extract one local document",

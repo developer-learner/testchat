@@ -69,8 +69,13 @@ window.Catalog = (function () {
     if (window.App && window.App.pollStatus) window.App.pollStatus();
   }
 
+  let fetchInFlight = null;
+  let fetchSeq = 0;
+  let lastCatalogKey = null;
+
   function fetchModels() {
-    return fetch('/api/v1/models')
+    const seq = ++fetchSeq;
+    const req = fetch('/api/v1/models')
       .then(function (r) {
         if (!r.ok) throw new Error('Failed to fetch models');
         return r.json();
@@ -78,15 +83,23 @@ window.Catalog = (function () {
       .then(function (data) {
         var models = data.models || [];
         var router = data.router || { configured: false, reachable: false };
+        if (seq !== fetchSeq) return models;
         populateModelOptions(models, router);
         return models;
       })
       .catch(function () {
+        if (seq !== fetchSeq) return [];
+        lastCatalogKey = null;
         modelSelect.innerHTML = '<option value="">Failed to load models</option>';
         if (manageInVortex) manageInVortex.setAttribute('aria-disabled', 'true');
         pollStatus();
         return [];
+      })
+      .finally(function () {
+        if (fetchInFlight === req) fetchInFlight = null;
       });
+    fetchInFlight = req;
+    return req;
   }
 
   function findOptionByIdentity(id, identity) {
@@ -146,6 +159,9 @@ window.Catalog = (function () {
   }
 
   function populateModelOptions(models, router) {
+    const key = JSON.stringify({ models: models, router: router });
+    if (key === lastCatalogKey && modelSelect.options.length > 0) return;
+    lastCatalogKey = key;
     modelSelect.innerHTML = '';
 
     // Partition by source === 'router'.
@@ -289,6 +305,14 @@ window.Catalog = (function () {
   function refreshModels() {
     return fetchModels();
   }
+
+  function refreshOnOpen() {
+    if (modelSelect.disabled || fetchInFlight) return;
+    fetchModels();
+  }
+
+  modelSelect.addEventListener('mousedown', refreshOnOpen);
+  modelSelect.addEventListener('focus', refreshOnOpen);
 
   // Manage-in-vortex link: prevent navigation while disabled.
   if (manageInVortex) {
