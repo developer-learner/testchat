@@ -1,0 +1,11 @@
+<<<<<<< SEARCH
+          <select id="model-select" data-testid="model-select"><option value="">Loading models...</option></select>
+=======
+          <select id="model-select" data-testid="model-select" disabled><option value="">Loading models...</option></select>
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        <input type="file" id="attachment-input" data-testid="attachment-input" multiple accept=".txt,.md,.csv,.pdf,.docx,.py,.js,.ts,.c,.h,.cpp,.java,.swift,.json,.html,.css,.rs,.go,.png,.jpg,.jpeg,.webp" hidden>
+=======
+        <input type="file" id="attachment-input" data-testid="attachment-input" multiple accept=".txt,.md,.csv,.pdf,.docx,.xlsx,.py,.js,.ts,.c,.h,.cpp,.java,.swift,.json,.html,.css,.rs,.go,.png,.jpg,.jpeg,.webp" hidden>
+>>>>>>> REPLACE

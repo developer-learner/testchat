@@ -1,0 +1,23 @@
+<<<<<<< SEARCH
+from src.services import vision
+=======
+from src.services import vision, xlsx
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    elif ext == ".docx":
+        text_content = _extract_docx(raw)
+    elif ext in vision.IMAGE_EXTENSIONS:
+=======
+    elif ext == ".docx":
+        text_content = _extract_docx(raw)
+    elif ext == ".xlsx":
+        text_content = xlsx.extract_xlsx(raw)
+    elif ext in vision.IMAGE_EXTENSIONS:
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+            f"Supported extensions: {', '.join(sorted(_TEXT_EXTENSIONS | {'.pdf', '.docx'} | set(vision.IMAGE_EXTENSIONS)))}"
+=======
+            f"Supported extensions: {', '.join(sorted(_TEXT_EXTENSIONS | {'.pdf', '.docx', '.xlsx'} | set(vision.IMAGE_EXTENSIONS)))}"
+>>>>>>> REPLACE

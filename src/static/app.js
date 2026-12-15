@@ -77,7 +77,7 @@
         // Send disabled unless a loaded model is selected. Guard: during
         // streaming the Send button IS the Stop button — must stay clickable.
         if (!TC.streaming) {
-          sendBtn.disabled = !currentLoaded;
+          sendBtn.disabled = modelSelect.disabled || !currentLoaded;
         }
         updateSourceIndicator();
         fetch('/api/v1/status')
@@ -606,6 +606,7 @@
         // keeps failing).
         var historyStatus = document.querySelector('[data-testid="history-status"]');
         if (historyStatus) historyStatus.textContent = 'history unavailable — retrying';
+        modelSelect.disabled = true;
 
         fetch('/api/v1/threads')
           .then(function (response) {
@@ -634,6 +635,7 @@
               TC.activeThreadId = newest.id;
               Threads.renderThreadMessages(newest);
               Threads.restoreThreadModelState(newest);
+              modelSelect.disabled = false;
               Threads.renderSidebar();
             } else {
               Threads.createThread();

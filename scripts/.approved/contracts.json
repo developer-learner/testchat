@@ -1,11 +1,17 @@
 {
   "files": [
-    "src/static/catalog.js",
-    "src/static/app.js",
-    "src/api/chat.py"
+    "src/services/xlsx.py",
+    "src/services/attachments.py",
+    "src/static/index.html",
+    "src/static/app.js"
   ],
-  "changed_files": [],
-  "erd_version": 145,
+  "changed_files": [
+    "src/services/xlsx.py",
+    "src/services/attachments.py",
+    "src/static/index.html",
+    "src/static/app.js"
+  ],
+  "erd_version": 146,
   "entry_points": [
     "src.main:app",
     "src.services.llm",
@@ -44,48 +50,49 @@
     "src.services.attachments:extract_file",
     "src.services.attachments:Attachment",
     "src.services.vision",
-    "src.services.imaging"
+    "src.services.imaging",
+    "src.services.xlsx"
   ],
-  "no_edit_files": [
-    "src/static/catalog.js",
-    "src/static/app.js",
-    "src/api/chat.py"
-  ],
+  "no_edit_files": [],
   "test_mapping": {
-    "tests/test_live_fix_regressions.py::test_chat_precheck_does_not_stall_other_requests": "src/api/chat.py",
     "tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict": "src/static/app.js",
-    "tests/test_attachment_files.py::test_upload_bytes": "src/api/chat.py",
-    "tests/test_attachment_files.py::test_rejected_upload": "src/api/chat.py",
-    "tests/test_attachment_turns.py::test_document_in_user_turn_only": "src/api/chat.py",
-    "tests/test_attachment_turns.py::test_budget_rejects_before_inference": "src/api/chat.py",
     "tests/test_ui_attachments.py::test_restore_after_reload": "src/static/app.js",
     "tests/test_ui_attachments.py::test_isolate_conversations": "src/static/app.js",
-    "tests/test_attachment_integration.py::test_documents_survive_web_search": "src/api/chat.py",
-    "tests/test_attachment_integration.py::test_extraction_runs_at_most_four_at_once": "src/api/chat.py",
     "tests/test_ui_attachment_polish.py::test_label_same_before_and_after_reload": "src/static/app.js",
-    "tests/test_attachment_images.py::test_images_reach_vision_model": "src/api/chat.py",
-    "tests/test_attachment_images.py::test_scan_pages_and_resizing": "src/api/chat.py",
-    "tests/test_attachment_images.py::test_refusals_before_inference": "src/api/chat.py",
     "tests/test_ui_attachment_images.py::test_image_preview_and_send": "src/static/app.js",
     "tests/test_ui_attachment_images.py::test_image_kept_for_follow_ups": "src/static/app.js",
-    "tests/test_ui_vortex_identity.py::test_show_identity_and_require_choice": "src/static/catalog.js",
-    "tests/test_ui_vortex_identity.py::test_disappears_and_returns": "src/static/catalog.js",
-    "tests/test_ui_vortex_identity.py::test_same_name_new_variant_is_not_consent": "src/static/catalog.js",
-    "tests/test_ui_vortex_identity.py::test_switch_threads_restores_pin": "src/static/catalog.js",
-    "tests/test_ui.py::test_thread_model_selection_persists_across_reload_without_send": "src/static/catalog.js",
     "tests/test_ui.py::test_stop_button_keeps_partial_reply": "src/static/app.js",
     "tests/test_ui.py::test_message_input_shift_enter_inserts_newline_without_sending": "src/static/app.js",
     "tests/test_ui.py::test_message_input_plain_enter_sends": "src/static/app.js",
     "tests/test_ui.py::test_message_input_ctrl_enter_does_not_send": "src/static/app.js",
     "tests/test_ui.py::test_message_input_cmd_enter_does_not_send": "src/static/app.js",
-    "tests/test_vortex_cutover.py::test_vortex_group_and_manage_disabled_when_unreachable": "src/static/catalog.js",
-    "tests/test_vortex_cutover.py::test_active_model_source_indicator": "src/static/catalog.js"
+    "tests/test_attachment_xlsx.py::test_xlsx_sheets_and_cells": "src/services/attachments.py",
+    "tests/test_attachment_xlsx.py::test_xlsx_upload_and_rejections": "src/services/attachments.py",
+    "tests/test_attachment_xlsx.py::test_xlsx_chat_with_web_search": "src/services/attachments.py",
+    "tests/test_ui_attachment_xlsx.py::test_xlsx_picker_preview_send_and_followup": "src/static/app.js",
+    "tests/test_ui_attachment_xlsx.py::test_model_picker_disabled_until_history_loads": "src/static/app.js"
   },
   "smoke_checks": {
-    "src/api/chat.py": "! grep -q 'get_script_model' src/api/chat.py",
     "src/static/app.js": "! grep -q 'loadable_gb' src/static/app.js",
-    "src/static/catalog.js": "grep -q 'function restoreSelection' src/static/catalog.js"
+    "src/services/xlsx.py": "grep -q 'def extract_xlsx' src/services/xlsx.py",
+    "src/static/index.html": "grep -q 'data-testid=\"model-select\" disabled' src/static/index.html && grep -q '\\.docx,\\.xlsx,' src/static/index.html"
   },
+  "modules": {
+    "src/services/xlsx.py": {
+      "exports": [
+        "extract_xlsx"
+      ]
+    },
+    "src/services/attachments.py": {
+      "exports": [
+        "extract_file",
+        "Attachment"
+      ]
+    }
+  },
+  "host_checks": [
+    "browser"
+  ],
   "externals": [
     {
       "id": "external:lmstudio-models",
@@ -117,14 +124,6 @@
       "notes": "HTTP 409"
     }
   ],
-  "modules": {
-    "src/api/chat.py": {
-      "exports": [
-        "ChatRequest",
-        "extract_attachment"
-      ]
-    }
-  },
   "module_boundaries": {
     "src/services/attachments.py": {
       "responsibility": "Validate and extract one local document",
@@ -210,9 +209,6 @@
       }
     }
   },
-  "host_checks": [
-    "browser"
-  ],
   "routes": [
     {
       "id": "route:GET /",

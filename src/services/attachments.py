@@ -19,7 +19,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator, model_validator
 
-from src.services import vision
+from src.services import vision, xlsx
 
 __all__: list[str] = ["Attachment", "extract_file"]
 
@@ -420,12 +420,14 @@ def extract_file(name: str, raw: bytes) -> dict[str, str | int]:
             text_content = _extract_pdf(raw)
     elif ext == ".docx":
         text_content = _extract_docx(raw)
+    elif ext == ".xlsx":
+        text_content = xlsx.extract_xlsx(raw)
     elif ext in vision.IMAGE_EXTENSIONS:
         kind, media_type, text_content = "image", vision.image_media_type(raw, ext), ""
     else:
         raise ValueError(
             f"Unsupported file type '{ext}'. "
-            f"Supported extensions: {', '.join(sorted(_TEXT_EXTENSIONS | {'.pdf', '.docx'} | set(vision.IMAGE_EXTENSIONS)))}"
+            f"Supported extensions: {', '.join(sorted(_TEXT_EXTENSIONS | {'.pdf', '.docx', '.xlsx'} | set(vision.IMAGE_EXTENSIONS)))}"
         )
 
     if kind is None and not text_content.strip():
