@@ -29,8 +29,64 @@ function label(file) {
     span.dataset.testid = 'attachment-saved';
     span.style.display = 'inline-block';
     span.style.marginRight = '0.75em';
-    span.textContent = `${file.name} (${file.size} bytes)`;
+    const text = `${file.name} (${file.size} bytes)`;
+    if (!file.data) {
+        span.textContent = text;
+        return span;
+    }
+    if (file.kind === 'image' && INLINE_TYPES.has(file.media_type)) {
+        const thumb = document.createElement('img');
+        thumb.className = 'attachment-saved-thumb';
+        thumb.alt = file.name;
+        thumb.src = `data:${file.media_type};base64,${file.data}`;
+        thumb.style.display = 'block';
+        thumb.style.maxWidth = '200px';
+        thumb.style.maxHeight = '200px';
+        thumb.style.borderRadius = '6px';
+        thumb.style.marginTop = '0.4em';
+        thumb.style.cursor = 'pointer';
+        thumb.addEventListener('click', () => openAttachment(file));
+        span.appendChild(thumb);
+    }
+    const link = document.createElement('a');
+    link.href = '#';
+    link.textContent = text;
+    link.title = 'Open ' + file.name;
+    link.style.color = 'inherit';
+    link.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        openAttachment(file);
+    });
+    span.appendChild(link);
     return span;
+}
+
+const INLINE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'application/pdf']);
+const VIEWABLE_TEXT = /\.(txt|md|csv|py|js|ts|c|h|cpp|java|swift|json|html|css|rs|go)$/i;
+
+function attachmentType(file) {
+    if (INLINE_TYPES.has(file.media_type)) return file.media_type;
+    if (/\.pdf$/i.test(file.name)) return 'application/pdf';
+    // Served as plain text so .html/.js open as source, never execute.
+    if (VIEWABLE_TEXT.test(file.name)) return 'text/plain;charset=utf-8';
+    return 'application/octet-stream';
+}
+
+function openAttachment(file) {
+    const raw = atob(file.data);
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    const type = attachmentType(file);
+    const url = URL.createObjectURL(new Blob([bytes], { type }));
+    if (type === 'application/octet-stream') {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = file.name;
+        a.click();
+    } else {
+        window.open(url, '_blank', 'noopener');
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 function documentsFor(messages, pending) {

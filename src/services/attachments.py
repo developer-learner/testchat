@@ -78,7 +78,9 @@ def _validate_basename(name: str) -> str:
             raise ValueError(
                 f"Filename contains forbidden control character U+{ord(ch):04X}"
             )
-        if not ch.isprintable():
+        # Space separators (Zs) are visible: macOS screenshot names put
+        # U+202F before AM/PM, and str.isprintable() rejects every Zs but " ".
+        if not ch.isprintable() and cat != "Zs":
             raise ValueError(
                 f"Filename contains non-printable character U+{ord(ch):04X}"
             )
