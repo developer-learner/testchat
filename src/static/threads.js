@@ -266,6 +266,14 @@ window.Threads = (function () {
     copyBtn.className = 'b-act b-copy';
     copyBtn.title = 'Copy message';
     actions.appendChild(copyBtn);
+    if (bubble.classList.contains('user')) {
+      var editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'b-act b-edit';
+      editBtn.title = 'Edit and resend from here';
+      editBtn.setAttribute('data-testid', 'msg-edit-btn');
+      actions.appendChild(editBtn);
+    }
     if (typeof idx === 'number') {
       var delBtn = document.createElement('button');
       delBtn.type = 'button';
@@ -274,7 +282,10 @@ window.Threads = (function () {
       delBtn.setAttribute('data-idx', String(idx));
       actions.appendChild(delBtn);
     }
-    bubble.appendChild(actions);
+    // First child so position:sticky can pin it to the top of the visible
+    // part of a long message (a sticky element only moves within its parent,
+    // downward from where it sits in the flow).
+    bubble.insertBefore(actions, bubble.firstChild);
   }
 
 function addSources(bubble, sources, notice) {

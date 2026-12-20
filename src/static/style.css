@@ -967,14 +967,26 @@
       opacity: 0.65;
     }
 
+    /* Sticky, not absolute: the buttons ride the top-right edge of whatever
+       part of the bubble is on screen, so a long message never needs a
+       scroll back to its top border. Zero-height float = no text reflow. */
     .bubble-actions {
-      position: absolute;
-      top: -0.65rem;
-      right: 0.5rem;
+      position: sticky;
+      top: 1rem;
+      float: right;
+      height: 0;
+      margin-right: -0.5rem;
       display: flex;
       gap: 0.15rem;
       opacity: 0;
       transition: opacity 0.15s;
+      z-index: 2;
+      white-space: nowrap;
+    }
+
+    .bubble-actions .b-act {
+      position: relative;
+      top: -1.35rem;
     }
 
     .chat-bubble {
@@ -1005,6 +1017,60 @@
     .b-copy::before { content: '⧉'; }
     .b-copy.done::before { content: '✓'; }
     .b-del::before { content: '✕'; }
+    .b-edit::before { content: '✎'; }
+
+    .chat-bubble.editing {
+      width: 70%;
+    }
+
+    .edit-box {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      white-space: normal;
+    }
+
+    .edit-input {
+      width: 100%;
+      box-sizing: border-box;
+      min-height: 3rem;
+      resize: vertical;
+      font: inherit;
+      color: var(--input-text);
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      padding: 0.45rem 0.6rem;
+    }
+
+    .edit-row {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.4rem;
+    }
+
+    .edit-note {
+      flex: 1;
+      font-size: 0.72rem;
+      opacity: 0.75;
+    }
+
+    .edit-row button {
+      border: 1px solid var(--border);
+      background: var(--input-bg);
+      color: var(--input-text);
+      border-radius: 0.4rem;
+      padding: 0.25rem 0.7rem;
+      cursor: pointer;
+      font: inherit;
+      font-size: 0.8rem;
+    }
+
+    .edit-row .edit-send {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
 
     .b-del:hover {
       color: var(--danger);

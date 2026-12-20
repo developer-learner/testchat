@@ -27,6 +27,12 @@
         try { return window.Attachments.read(); } catch (e) { return null; }
       }
 
+      function modelReady() {
+        var selectedOption = modelSelect.options[modelSelect.selectedIndex];
+        return !!(modelSelect.value && selectedOption && selectedOption.dataset.loaded === 'true' &&
+            !selectedOption.parentElement.disabled);
+      }
+
       function getActiveThread() {
         return TC.threads.find(function (t) { return t.id === TC.activeThreadId; });
       }
@@ -191,17 +197,32 @@
         // No model chosen (fresh chat, nothing loaded): don't hit /api/v1/chat
         // with an unset model — the server would return a bare 422 the UI has
         // no handler for. Focus the selector so the fix is one keystroke away.
-        var selectedOption = modelSelect.options[modelSelect.selectedIndex];
-        if (!modelSelect.value || !selectedOption || selectedOption.dataset.loaded !== 'true' ||
-            selectedOption.parentElement.disabled) {
+        if (!modelReady()) {
           appendBubble('Pick a model from the dropdown before sending.', 'error');
           modelSelect.focus();
           return;
         }
 
         if (attachmentsBusy) return;
-        const pending = readPendingAttachments();
+        let pending = readPendingAttachments();
         if (pending === null) return;
+
+        // Edit-and-resend: drop the edited message and everything after it,
+        // then send the new text as if typed there. The edited message's
+        // attachments ride along with the new one.
+        var rewind = TC.pendingRewind;
+        TC.pendingRewind = null;
+        if (rewind) {
+          var rt = getActiveThread();
+          if (rt && rt.id === rewind.threadId && rewind.idx < rt.messages.length) {
+            var cut = rt.messages[rewind.idx];
+            if (Array.isArray(cut.attachments) && cut.attachments.length) pending = cut.attachments.concat(pending);
+            rt.messages.splice(rewind.idx);
+            container.innerHTML = '';
+            container.classList.toggle('show-thinking', TC.showThinking);
+            Threads.renderThreadMessages(rt);
+          }
+        }
 
         const currentThread = getActiveThread();
         const attachmentDocs = collectAttachmentDocs(currentThread, pending);
@@ -534,8 +555,87 @@
           copyToClipboard(btn.closest('.chat-bubble').dataset.raw || '', btn);
         } else if (btn.classList.contains('b-del')) {
           Threads.deleteMessagePair(parseInt(btn.getAttribute('data-idx'), 10));
+        } else if (btn.classList.contains('b-edit')) {
+          startEdit(btn.closest('.chat-bubble'));
         }
       });
+
+      function rerenderActive() {
+        var t = getActiveThread();
+        container.innerHTML = '';
+        container.classList.toggle('show-thinking', TC.showThinking);
+        if (t) Threads.renderThreadMessages(t);
+      }
+
+      // Inline editor in a user bubble. The k-th user bubble on screen is the
+      // k-th user message in the thread; bail out if the two ever disagree.
+      function startEdit(bubble) {
+        if (TC.streaming || !bubble || container.querySelector('.edit-box')) return;
+        var thread = getActiveThread();
+        if (!thread) return;
+        var bubbles = container.querySelectorAll('.chat-bubble.user');
+        var userIdx = [];
+        thread.messages.forEach(function (m, i) { if (m.role === 'user') userIdx.push(i); });
+        var ord = Array.prototype.indexOf.call(bubbles, bubble);
+        if (ord < 0 || bubbles.length !== userIdx.length) return;
+        var idx = userIdx[ord];
+        var later = thread.messages.length - idx - 1;
+
+        var box = document.createElement('div');
+        box.className = 'edit-box';
+        var ta = document.createElement('textarea');
+        ta.className = 'edit-input';
+        ta.setAttribute('data-testid', 'msg-edit-input');
+        ta.value = thread.messages[idx].content;
+        var row = document.createElement('div');
+        row.className = 'edit-row';
+        var note = document.createElement('span');
+        note.className = 'edit-note';
+        note.textContent = later ? 'Resending removes the ' + later + ' message' + (later === 1 ? '' : 's') + ' after this one.' : '';
+        var cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'edit-cancel';
+        cancelBtn.textContent = 'Cancel';
+        var sendEditBtn = document.createElement('button');
+        sendEditBtn.type = 'button';
+        sendEditBtn.className = 'edit-send';
+        sendEditBtn.setAttribute('data-testid', 'msg-edit-send');
+        sendEditBtn.textContent = 'Send';
+        row.appendChild(note);
+        row.appendChild(cancelBtn);
+        row.appendChild(sendEditBtn);
+        box.appendChild(ta);
+        box.appendChild(row);
+        bubble.innerHTML = '';
+        bubble.classList.add('editing');
+        bubble.appendChild(box);
+
+        function submitEdit() {
+          var text = ta.value.trim();
+          if (!text || TC.streaming) return;
+          if (!modelReady()) {
+            appendBubble('Pick a model from the dropdown before sending.', 'error');
+            modelSelect.focus();
+            return;
+          }
+          TC.pendingRewind = { threadId: thread.id, idx: idx };
+          input.value = text;
+          form.dispatchEvent(new Event('submit', { cancelable: true }));
+        }
+        cancelBtn.addEventListener('click', rerenderActive);
+        sendEditBtn.addEventListener('click', submitEdit);
+        ta.addEventListener('keydown', function (e) {
+          e.stopPropagation();
+          if (e.key === 'Escape') { rerenderActive(); return; }
+          if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.isComposing) {
+            e.preventDefault();
+            submitEdit();
+          }
+        });
+        ta.focus();
+        ta.setSelectionRange(ta.value.length, ta.value.length);
+        ta.style.height = Math.min(ta.scrollHeight + 4, Math.round(window.innerHeight * 0.5)) + 'px';
+      }
 
       function copyToClipboard(text, btn) {
         var flash = function () {
