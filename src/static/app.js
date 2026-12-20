@@ -215,6 +215,14 @@
         if (currentThread.messages.length === 0) {
           Threads.updateTitle(currentThread, message);
         }
+        // Sidebar renders threads[] newest-last-first, so sending into a thread
+        // moves it to the end: the most recently active chat sits on top.
+        var curIdx = TC.threads.indexOf(currentThread);
+        if (curIdx !== -1 && curIdx !== TC.threads.length - 1) {
+          TC.threads.splice(curIdx, 1);
+          TC.threads.push(currentThread);
+          Threads.renderSidebar();
+        }
 
         var userBubble = appendBubble(message, 'user', true);
         addAttachmentLabels(userBubble, attachmentCopy);
@@ -622,7 +630,17 @@
             // persistThreads, which enqueues a PUT that reads _hydratedRevision).
             Threads.setHydratedRevision(data.revision != null ? data.revision : 0);
             if (data.threads && data.threads.length > 0) {
-              TC.threads = data.threads;
+              // Order by last activity (the server keeps threads in creation
+              // order); empty threads count as newest. Stable, so ties keep
+              // their stored order.
+              var lastActive = function (t) {
+                var m = t.messages || [];
+                return m.length ? (m[m.length - 1].ts || 0) : Infinity;
+              };
+              TC.threads = data.threads.slice().sort(function (a, b) {
+                var x = lastActive(a), y = lastActive(b);
+                return x === y ? 0 : (x < y ? -1 : 1);
+              });
               TC.threadCounter = 0;
               for (var i = 0; i < TC.threads.length; i++) {
                 if (TC.threads[i].id > TC.threadCounter) TC.threadCounter = TC.threads[i].id;
