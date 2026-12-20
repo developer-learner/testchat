@@ -977,6 +977,7 @@
       height: 0;
       margin-right: -0.5rem;
       display: flex;
+      align-items: flex-start;
       gap: 0.15rem;
       opacity: 0;
       transition: opacity 0.15s;
