@@ -51,7 +51,7 @@ window.Threads = (function () {
       const copy = Object.assign({}, m);
       if (copy.attachments) copy.attachments = copy.attachments.map(function (a) { return Object.assign({}, a); });
       return copy;
-    }), locked: !!t.locked });
+    }), locked: !!t.locked, folder: t.folder || '' });
   }
 
   function _threadPayload(t) {
@@ -59,7 +59,7 @@ window.Threads = (function () {
       const copy = Object.assign({}, m);
       if (copy.attachments) copy.attachments = copy.attachments.map(function (a) { return Object.assign({}, a); });
       return copy;
-    }), model: t.model || '', locked: !!t.locked };
+    }), model: t.model || '', locked: !!t.locked, folder: t.folder || undefined };
   }
 
   function markHydrated(threads) {
@@ -365,6 +365,7 @@ function addSources(bubble, sources, notice) {
         }
       }
       if (msg.role === 'assistant' && msg.sources && msg.sources.length) addSources(bubble, msg.sources, '');
+      if (msg.role === 'assistant') window.FolderSteps.show(bubble, msg.steps);
       container.appendChild(bubble);
     }
     if (TC.streaming && thread.id === TC.streamingThreadId && TC.liveBubbles) {
@@ -548,6 +549,7 @@ function addSources(bubble, sources, notice) {
     // AC-119: every path that re-renders the sidebar also re-syncs the header
     // (switch, create, delete, retitle, sidebar rename).
     if (window.CurrentChat) window.CurrentChat.refresh();
+    if (window.Folder) window.Folder.refresh();
   }
 
   function startRename(thread, titleEl, itemEl) {
