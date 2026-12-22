@@ -1,0 +1,10 @@
+=== FILE: src/static/folder.css ===
+.folder-btn { width: auto; max-width: 14em; padding: 0 0.8em; align-self: stretch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85em; }
+.folder-btn.on { font-weight: 600; }
+.folder-row { display: flex; gap: 0.5em; margin-top: 0.8em; }
+.folder-row input { flex: 1; min-width: 0; padding: 0.5em; font: inherit; }
+.folder-row button { padding: 0 0.9em; border: 1px solid rgba(128, 128, 128, 0.4); border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.msg-steps { margin-top: 0.6em; font-size: 0.8em; opacity: 0.75; }
+.msg-steps summary { cursor: pointer; }
+.msg-steps ul { margin: 0.3em 0 0; padding-left: 1.3em; }
+=== END FILE ===
