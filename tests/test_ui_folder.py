@@ -1,20 +1,14 @@
-"""Connecting a folder to a chat in the browser (AC-283..AC-289).
+"""Adding files or a folder with the + button (AC-284..AC-295).
 
-Chat replies are routed in the page so each test controls the lookups; the
-folder check runs against the real app and a real temporary folder.
+The Mac window cannot open in the test browser, so its answer is routed.
+Chat replies are routed too, so each test controls the lookups.
 """
-import json
+import base64
 
 import pytest
 from playwright.sync_api import Page, expect
 
-
-@pytest.fixture
-def folder(tmp_path):
-    root = tmp_path / "house"
-    root.mkdir()
-    (root / "lease.txt").write_text("Monthly rent is 1840")
-    return root
+NOTE = {"name": "plan.txt", "data": base64.b64encode(b"Sky-92").decode()}
 
 
 @pytest.fixture
@@ -25,7 +19,8 @@ def chat(page: Page):
     def reply(route) -> None:
         body = route.request.post_data_json
         sent.append(body)
-        steps = 'event: step\ndata: {"label": "Read lease.txt"}\n\n' if body.get("folder") else ""
+        looked = body.get("folder") and body["message"] != "Hello"
+        steps = 'event: step\ndata: {"label": "Read lease.txt"}\n\n' if looked else ""
         route.fulfill(
             content_type="text/event-stream",
             body=steps + 'event: token\ndata: {"content": "It is 1840."}\n\nevent: done\ndata: {}\n\n',
@@ -35,10 +30,26 @@ def chat(page: Page):
     return sent
 
 
-def _connect(page: Page, path: str) -> None:
-    page.get_by_test_id("folder-btn").click()
-    page.get_by_test_id("folder-path-input").fill(path)
-    page.get_by_test_id("folder-connect").click()
+@pytest.fixture
+def pick(page: Page, app_url, hydrated):
+    """Open the app; pick(...) presses + and answers as the Mac window would."""
+    answer: dict = {}
+    page.route("**/api/v1/folders/pick", lambda r: r.fulfill(**answer))
+    page.goto(app_url)
+    hydrated()
+    page.get_by_test_id("model-select").select_option("beta-model")
+
+    def press(folder: str = "", files: tuple = (), error: str = "") -> None:
+        answer.clear()
+        if error:
+            answer.update(status=422, json={"detail": error})
+        else:
+            answer["json"] = {"folder": {"path": folder} if folder else None, "files": list(files)}
+        with page.expect_response("**/api/v1/folders/pick"):
+            page.get_by_test_id("attach-btn").click()
+        expect(page.get_by_test_id("attach-btn")).to_be_enabled()
+
+    return press
 
 
 def _send(page: Page, text: str, n: int) -> None:
@@ -47,89 +58,101 @@ def _send(page: Page, text: str, n: int) -> None:
     expect(page.get_by_test_id("msg-assistant").nth(n - 1)).to_contain_text("It is 1840.")
 
 
-def _open(page: Page, app_url: str, hydrated) -> None:
-    page.goto(app_url)
-    hydrated()
-    page.get_by_test_id("model-select").select_option("beta-model")
-
-
-def test_connect_ask_reload_and_remove(page: Page, app_url, hydrated, chat, folder):
-    """AC-283, AC-284, AC-285, AC-286."""
-    _open(page, app_url, hydrated)
-    button = page.get_by_test_id("folder-btn")
-    expect(button).to_have_text("📁 Folder")
-    _connect(page, str(folder))
-    expect(page.get_by_test_id("folder-modal")).to_be_hidden()
-    expect(button).to_have_text("📁 house")
+def test_connect_ask_reload_and_remove(page: Page, pick, hydrated, chat):
+    """AC-284, AC-285, AC-286, AC-293."""
+    chip = page.get_by_test_id("folder-chip")
+    expect(chip).to_be_hidden()
+    pick(folder="/Users/me/house")
+    expect(chip).to_contain_text("house")
 
     with page.expect_response(
         lambda r: "/api/v1/threads/" in r.url and r.request.method == "PUT"
         and "Read lease.txt" in (r.request.post_data or "") and r.ok
     ):
         _send(page, "What is the rent?", 1)
-    assert chat[0]["folder"] == str(folder.resolve())
+    assert chat[0]["folder"] == "/Users/me/house"
     steps = page.get_by_test_id("msg-steps")
     expect(steps).to_contain_text("Read lease.txt")
 
     page.reload()
     hydrated()
-    expect(button).to_have_text("📁 house")
+    expect(chip).to_contain_text("house")
     expect(steps).to_contain_text("Read lease.txt")
 
-    button.click()
     page.get_by_test_id("folder-remove").click()
-    expect(button).to_have_text("📁 Folder")
+    expect(chip).to_be_hidden()
     _send(page, "And now?", 2)
     assert "folder" not in chat[1]
     expect(steps).to_have_count(1)
 
 
-def test_folder_belongs_to_one_chat(page: Page, app_url, hydrated, chat, folder):
+def test_folder_belongs_to_one_chat(page: Page, pick, chat):
     """AC-287."""
-    _open(page, app_url, hydrated)
-    _connect(page, str(folder))
-    button = page.get_by_test_id("folder-btn")
-    expect(button).to_have_text("📁 house")
+    chip = page.get_by_test_id("folder-chip")
+    pick(folder="/Users/me/house")
     _send(page, "First chat", 1)
     page.get_by_test_id("new-thread-btn").click()
-    expect(button).to_have_text("📁 Folder")
+    expect(chip).to_be_hidden()
     page.get_by_test_id("thread-item").filter(has_text="First chat").click()
-    expect(button).to_have_text("📁 house")
+    expect(chip).to_contain_text("house")
 
 
-def test_refusal_and_cancel_change_nothing(page: Page, app_url, hydrated, folder):
-    """AC-288."""
-    _open(page, app_url, hydrated)
-    _connect(page, str(folder / "nowhere"))
-    expect(page.get_by_test_id("folder-error")).to_contain_text("Folder not found")
-    expect(page.get_by_test_id("folder-modal")).to_be_visible()
-    page.get_by_test_id("folder-cancel").click()
-    expect(page.get_by_test_id("folder-modal")).to_be_hidden()
-    expect(page.get_by_test_id("folder-btn")).to_have_text("📁 Folder")
+def test_refusal_and_cancel_change_nothing(page: Page, pick):
+    """AC-294, AC-295."""
+    chip = page.get_by_test_id("folder-chip")
+    problem = page.get_by_test_id("attachment-error")
+    page.get_by_test_id("message-input").fill("my question")
+    pick(folder="/Users/me/house")
+    pick(error="No readable files in that folder.")
+    expect(problem).to_have_text("No readable files in that folder.")
+    expect(chip).to_contain_text("house")
+    pick()
+    expect(problem).to_have_text("")
+    expect(chip).to_contain_text("house")
+    expect(page.get_by_test_id("message-input")).to_have_value("my question")
 
 
-def test_browse_uses_the_chosen_folder(page: Page, app_url, hydrated, folder):
-    """AC-289: cancelling the Mac dialog keeps the chat as it was."""
-    answers = [None, str(folder)]
-    page.route("**/api/v1/folders/choose", lambda r: r.fulfill(json={"path": answers.pop(0)}))
-    _open(page, app_url, hydrated)
-    page.get_by_test_id("folder-btn").click()
-    with page.expect_response("**/api/v1/folders/choose"):
-        page.get_by_test_id("folder-browse").click()
-    expect(page.get_by_test_id("folder-modal")).to_be_visible()
-    expect(page.get_by_test_id("folder-btn")).to_have_text("📁 Folder")
-    page.get_by_test_id("folder-browse").click()
-    expect(page.get_by_test_id("folder-btn")).to_have_text("📁 house")
+def test_files_and_folder_from_one_window(page: Page, pick, chat):
+    """AC-291."""
+    pick(folder="/Users/me/house", files=(NOTE,))
+    expect(page.get_by_test_id("attachment-preview")).to_contain_text("plan.txt")
+    expect(page.get_by_test_id("folder-chip")).to_contain_text("house")
+    _send(page, "Compare them", 1)
+    assert chat[0]["folder"] == "/Users/me/house"
+    assert chat[0]["documents"] == [{"name": "plan.txt", "text": "Sky-92"}]
+    expect(page.get_by_test_id("attachment-preview")).to_have_count(0)
+    expect(page.get_by_test_id("folder-chip")).to_contain_text("house")
 
 
-def test_reply_without_lookups_says_so(page: Page, app_url, hydrated, folder):
+def test_reply_without_lookups_says_so(page: Page, pick, chat):
     """AC-290."""
-    page.route("**/api/v1/chat", lambda r: r.fulfill(
-        content_type="text/event-stream",
-        body='event: token\ndata: ' + json.dumps({"content": "It is 1840."}) + "\n\nevent: done\ndata: {}\n\n",
-    ))
-    _open(page, app_url, hydrated)
-    _connect(page, str(folder))
-    expect(page.get_by_test_id("folder-btn")).to_have_text("📁 house")
+    pick(folder="/Users/me/house")
     _send(page, "Hello", 1)
     expect(page.get_by_test_id("msg-steps")).to_contain_text("No files were opened")
+
+
+def test_browser_picker_when_the_mac_window_is_unavailable(page: Page, app_url, hydrated):
+    """AC-292."""
+    page.route("**/api/v1/folders/pick", lambda r: r.fulfill(status=501, json={"detail": "no"}))
+    page.goto(app_url)
+    hydrated()
+    with page.expect_file_chooser() as chooser:
+        page.get_by_test_id("attach-btn").click()
+    chooser.value.set_files({"name": "plan.txt", "mimeType": "text/plain", "buffer": b"Sky-92"})
+    expect(page.get_by_test_id("attachment-preview")).to_contain_text("plan.txt")
+
+
+def test_folder_tag_sits_beside_the_message_box_when_there_is_room(page: Page, pick):
+    """AC-293."""
+    pick(folder="/Users/me/Household papers and insurance for this year")
+
+    def boxes(width: int) -> tuple[dict, dict]:
+        page.set_viewport_size({"width": width, "height": 720})
+        return (page.get_by_test_id("folder-chip").bounding_box(),
+                page.get_by_test_id("message-input").bounding_box())
+
+    tag, box = boxes(1600)
+    assert tag["x"] + tag["width"] <= box["x"]
+    assert box["y"] <= tag["y"] + tag["height"] / 2 <= box["y"] + box["height"]
+    tag, box = boxes(1000)
+    assert tag["y"] + tag["height"] <= box["y"]

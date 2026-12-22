@@ -867,3 +867,13 @@ Outcome: the user connects a folder to a chat and asks about anything in it; the
 * **AC-288:** IF a folder is refused, Testchat SHALL show the reason in the dialog, and WHEN the user cancels it SHALL close the dialog, such that the chat keeps the folder it had.
 * **AC-289:** WHEN the user picks a folder in the Mac's own dialog, Testchat SHALL connect it, and IF they cancel that dialog it SHALL do nothing, such that the chat keeps the folder it had.
 * **AC-290:** WHEN a reply in a chat with a folder used no lookups, Testchat SHALL say that no files were opened.
+
+## One + button for files and folders (v149)
+
+Outcome: the + button is the only way in for files and folders; the v148 top-bar button and its dialog are gone. Accepted by the CEO in live use on 2026-12-22. AC-283, AC-288 and AC-289 are superseded.
+
+* **AC-291:** WHEN the user presses the + button, Testchat SHALL open one Mac window that takes files, a folder or both, attach the files to the message and connect the folder to the open chat, and IF nothing is chosen it SHALL change nothing.
+* **AC-292:** IF the Mac window is unavailable, Testchat SHALL open the browser's own file picker instead.
+* **AC-293:** WHILE a chat has a folder, Testchat SHALL show its name in a tag beside the message box, or above it where there is no room beside it, and WHEN the user removes it there Testchat SHALL forget it, such that the tag disappears and the next question is sent without a folder.
+* **AC-294:** IF a choice has more than one folder, a folder without readable files, more than four files or a file over 5 MiB, Testchat SHALL refuse it with a readable reason above the message box, such that the typed question and the connected folder stay as they were.
+* **AC-295:** WHEN a new choice is accepted or the window is closed without choosing, Testchat SHALL remove the earlier reason, such that no old message stays on screen.
