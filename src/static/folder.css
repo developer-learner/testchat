@@ -1,8 +1,11 @@
-.folder-btn { flex-shrink: 0; width: auto; max-width: 14em; padding: 0 0.8em; align-self: stretch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85em; }
-.folder-btn.on { font-weight: 600; }
-.folder-row { display: flex; gap: 0.5em; margin-top: 0.8em; }
-.folder-row input { flex: 1; min-width: 0; padding: 0.5em; font: inherit; }
-.folder-row button { padding: 0 0.9em; border: 1px solid rgba(128, 128, 128, 0.4); border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
+/* Folder and file tags line up with the message box. */
+#attachment-list { padding: 0 max(1.5rem, calc((100% - 52rem) / 2)); }
+.folder-line { padding: 0.5rem max(1.5rem, calc((100% - 52rem) / 2)) 0; }
+.folder-line[hidden] { display: none; }
+.folder-chip { display: inline-flex; align-items: center; gap: 0.4em; max-width: 100%; padding: 0.2em 0.4em 0.2em 0.8em; border: 1px solid var(--input-border); border-radius: 1em; color: var(--muted-text); font-size: 0.85em; }
+.folder-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder-chip button { min-width: 1.6em; min-height: 1.6em; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; cursor: pointer; }
+.folder-chip button:hover { background: rgba(128, 128, 128, 0.25); }
 .msg-steps { margin-top: 0.6em; font-size: 0.8em; opacity: 0.75; }
 .msg-steps summary { cursor: pointer; }
 .msg-steps ul { margin: 0.3em 0 0; padding-left: 1.3em; }

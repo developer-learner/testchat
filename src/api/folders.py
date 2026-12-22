@@ -13,8 +13,6 @@ from src.services import folder_access, folder_files
 
 router = APIRouter(prefix="/api/v1/folders")
 
-_DIALOG = 'POSIX path of (choose folder with prompt "Choose a folder Testchat can read")'
-
 # AppleScript's own dialogs take files or folders, never both.
 _PICKER = """
 ObjC.import('AppKit');
@@ -46,27 +44,23 @@ def check_folder(body: FolderPath) -> dict:
     return {"path": str(root), "name": root.name, "files": len(names), "more": more}
 
 
-def _ask_mac(*script: str) -> str:
-    """Run one Mac dialog and return what it printed; empty when cancelled."""
+def _ask_mac() -> list[Path]:
+    """Open the picker and return what was chosen; empty when cancelled."""
     if sys.platform != "darwin":
-        raise HTTPException(status_code=501, detail="Type the folder path instead.")
+        raise HTTPException(status_code=501, detail="Only available on a Mac.")
     try:
-        done = subprocess.run(["osascript", *script], capture_output=True, text=True, timeout=300)
+        done = subprocess.run(
+            ["osascript", "-l", "JavaScript", "-e", _PICKER], capture_output=True, text=True, timeout=300
+        )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise HTTPException(status_code=501, detail="Type the folder path instead.") from exc
-    return done.stdout.strip()
-
-
-@router.post("/choose")
-def choose_folder() -> dict:
-    """Open the Mac's own folder dialog; path is null when it is cancelled."""
-    return {"path": _ask_mac("-e", "activate", "-e", _DIALOG) or None}
+        raise HTTPException(status_code=501, detail="The Mac file window did not open.") from exc
+    return [Path(p) for p in json.loads(done.stdout.strip() or "[]")]
 
 
 @router.post("/pick")
 def pick_files_or_folder() -> dict:
     """One dialog for the + button: files to attach, or a folder to connect."""
-    paths = [Path(p) for p in json.loads(_ask_mac("-l", "JavaScript", "-e", _PICKER) or "[]")]
+    paths = _ask_mac()
     folders = [p for p in paths if p.is_dir()]
     files = [p for p in paths if not p.is_dir()]
     if len(folders) > 1:
