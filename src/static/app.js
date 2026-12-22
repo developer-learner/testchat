@@ -814,7 +814,7 @@
               modelSelect.disabled = false;
               Threads.renderSidebar();
             } else {
-              Threads.createThread();
+              Threads.createThread(true);
             }
             pollStatus();
           })
