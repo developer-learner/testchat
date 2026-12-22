@@ -33,7 +33,7 @@ def _check_zip(raw: bytes) -> None:
                 raise ValueError(f"Suspicious path: '{i.filename}'")
 
 
-def extract_xlsx(raw: bytes) -> str:
+def extract_xlsx(raw: bytes, limit: int = MAX_TEXT_BYTES) -> str:
     _check_zip(raw)
     try:
         wb_v = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
@@ -54,8 +54,8 @@ def extract_xlsx(raw: bytes) -> str:
             if rows:
                 chunk = "\n".join([f"Sheet: {name}", *rows])
                 used += len(chunk.encode()) + (1 if blocks else 0)
-                if used > MAX_TEXT_BYTES:
-                    raise ValueError(f"Extracted XLSX text exceeds {MAX_TEXT_BYTES} bytes")
+                if used > limit:
+                    raise ValueError(f"Extracted XLSX text exceeds {limit} bytes")
                 blocks.append(chunk)
     finally:
         wb_v.close()

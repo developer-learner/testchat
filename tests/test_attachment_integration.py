@@ -81,7 +81,7 @@ def test_extraction_runs_at_most_four_at_once(monkeypatch):
 
     async def burst() -> list:
         transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://t") as client:
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
             return await asyncio.gather(*[
                 client.post("/api/v1/attachments", params={"name": f"f{i}.txt"}, content=b"x")
                 for i in range(8)

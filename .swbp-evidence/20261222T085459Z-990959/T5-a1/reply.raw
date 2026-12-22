@@ -1,0 +1,12 @@
+<<<<<<< SEARCH
+def extract_xlsx(raw: bytes) -> str:
+=======
+def extract_xlsx(raw: bytes, limit: int = MAX_TEXT_BYTES) -> str:
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+                if used > MAX_TEXT_BYTES:
+                    raise ValueError(f"Extracted XLSX text exceeds {MAX_TEXT_BYTES} bytes")
+=======
+                if used > limit:
+                    raise ValueError(f"Extracted XLSX text exceeds {limit} bytes")
+>>>>>>> REPLACE

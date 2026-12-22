@@ -1,0 +1,26 @@
+<<<<<<< SEARCH
+from fastapi.staticfiles import StaticFiles
+=======
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+from src.api.chat import router as chat_router  # noqa: E402
+=======
+from src.api.chat import router as chat_router  # noqa: E402
+from src.api.folders import router as folders_router  # noqa: E402
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+app.include_router(chat_router)
+=======
+# Local names only: otherwise a web page could point its own domain at this
+# machine (DNS rebinding) and read chats and connected folders.
+app.add_middleware(
+    TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
+)
+
+app.include_router(chat_router)
+app.include_router(folders_router)
+>>>>>>> REPLACE

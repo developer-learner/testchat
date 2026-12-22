@@ -90,6 +90,8 @@ def stream_reply(
     model: str | None = None,
     model_identity: str | None = None,
     images: Sequence[tuple[str, str]] = (),
+    tools: Sequence[dict] = (),
+    followup: Sequence[dict] = (),
 ) -> Iterator[StreamChunk]:
     endpoint = (
         endpoint_override
@@ -121,11 +123,16 @@ def stream_reply(
     else:
         messages.append({"role": "user", "content": message})
 
-    request_body = {
+    messages.extend(followup)  # lookups already made for this question
+
+    request_body: dict[str, object] = {
         "model": request_model,
         "messages": messages,
         "stream": True,
     }
+    if tools:
+        request_body["tools"] = list(tools)
+    calls: dict[int, dict] = {}
 
     tokens_yielded = False
     call = current_call.get()
@@ -161,7 +168,9 @@ def stream_reply(
                     data = line[6:]
 
                     if data.strip() == "[DONE]":
-                        if tokens_yielded:
+                        if calls:
+                            yield ("tool_calls", json.dumps(list(calls.values())))
+                        elif tokens_yielded:
                             yield ("done",)
                         else:
                             yield ("error",)
@@ -175,6 +184,17 @@ def stream_reply(
                         if not choices:
                             continue
                         delta = choices[0].get("delta") or {}
+                        # A call arrives in pieces: its id and name, then its arguments.
+                        for part in delta.get("tool_calls") or []:
+                            call_no = part.get("index", 0)
+                            whole = calls.setdefault(call_no, {
+                                "id": f"call_{call_no}", "type": "function",
+                                "function": {"name": "", "arguments": ""},
+                            })
+                            whole["id"] = part.get("id") or whole["id"]
+                            piece = part.get("function") or {}
+                            whole["function"]["name"] += piece.get("name") or ""
+                            whole["function"]["arguments"] += piece.get("arguments") or ""
                         reasoning = delta.get("reasoning_content")
                         content = delta.get("content")
                         if reasoning:

@@ -5,6 +5,43 @@
 
 ---
 
+## 2026-12-22 — One + button for files and folders (v149, ratify)
+
+- **CEO decisions from live use:** + opens one Mac window for files, a folder or
+  both; no folder button in the top bar; the connected folder shows as a tag left
+  of the message box (above it in a narrow window) with an × to remove it.
+- **Built direct (D-132), not by the coder:** `bacffdf`, `87d5133`, `50bdb49`.
+  The v149 freeze (run `20261222T094106Z-934fa2`) records them with tests; no source changed.
+  `AC-291`..`AC-295` added; `AC-283`, `AC-288`, `AC-289` superseded.
+- **Test fix:** `test_two_tabs_editing_different_chats_both_persist` read the chat
+  list before it had loaded after a reload. It failed at random on `ecd58d4` too;
+  with a wait it passed 16 of 16 repeats.
+- **Checked:** `313/313` on the Mac and in the VM; the CEO picked a folder in the
+  real Mac window.
+
+## 2026-12-22 — Folder access (v148)
+
+- **Scope & CEO decision:** a chat can connect one folder, read-only. The model
+  finds files with `list_files`, `search` and `read_file`; everything attachments
+  read plus any text file. Hidden, password and key files are blocked. Replies list
+  what was opened. `AC-264`..`AC-290`. Branched off PR #14.
+- **Seats:** Claude as TPM and conductor; Qwen4 35B A3B (Splash) as coder.
+- **Reference proof:** new tests failed on `7e42968` except the no-folder guard
+  test; `307/307` on the reference; briefs reproduced it byte for byte.
+- **Pipeline build (`dev-vm`, run `20261222T085445Z-bab577`):** 21 of 21 tasks passed on attempt 1
+  in 180 s, full suite green, D-245 verified. Builder moved to `fa0e297` by the
+  freeze. Two earlier starts stopped before any code: one for a `--ref` override
+  (new milestones must use current main), one because the placeholder gate read a
+  list comprehension in a brief as an unfilled blank.
+- **Direct fixes after `[success]` (D-132):** the coder dropped `no-auto-margin`
+  from the settings button (no test covers it; found by comparing with the
+  reference), and the folder name shrank to "…" in a crowded top bar.
+- **Host & live:** suite `307/307`, coverage `88.71%`, `ruff` and `mypy` clean.
+  Real Qwen4 through Vortex, isolated data: text, Word, Excel, photo and scanned
+  PDF; follow-up, attachment, web search, edit-and-resend, Stop and reload with a
+  folder connected; test folder unchanged. The Mac dialog opened and cancelling it
+  left the chat alone; the CEO later chose a folder in the v149 window.
+
 ## 2026-12-15 — Model picker refresh on open (v147)
 
 - **Scope & CEO decision:** Opening the model picker (`model-select` via
@@ -1225,3 +1262,11 @@ fallback; Vortex is primary when configured. Frozen tests stayed unchanged.
 ## Results
 
   Full frozen TPM suite green against spec v147 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v148 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v149 (on-demand regression check, D-112). Feature built and validated.

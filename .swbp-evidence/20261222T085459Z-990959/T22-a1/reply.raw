@@ -1,0 +1,98 @@
+<<<<<<< SEARCH
+            renderReply(replyBubble, replyText, true);
+            // Only auto-scroll when the stream's thread is the one on screen.
+=======
+            renderReply(replyBubble, replyText, true);
+            if (steps && steps.length) window.FolderSteps.show(replyBubble, steps);
+            // Only auto-scroll when the stream's thread is the one on screen.
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        var pendingNotice = '';
+
+        // Store the prompt now, not when the reply ends: a slow model can take
+=======
+        var pendingNotice = '';
+        const steps = currentThread.folder ? [] : undefined;
+        if (steps) bodyObj.folder = currentThread.folder;
+
+        // Store the prompt now, not when the reply ends: a slow model can take
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+            } else if (eventType === 'token') {
+              try {
+                var parsed = JSON.parse(dataStr);
+                replyText += parsed.content;
+=======
+            } else if (eventType === 'step') {
+              steps.push(JSON.parse(dataStr).label);
+              queueRender();
+            } else if (eventType === 'token') {
+              try {
+                var parsed = JSON.parse(dataStr);
+                replyText += parsed.content;
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+              var am = { role: 'assistant', content: replyText, ts: now, model: streamModel || '' };
+              if (pendingSources.length) am.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
+=======
+              var am = { role: 'assistant', content: replyText, ts: now, model: streamModel || '', steps };
+              if (pendingSources.length) am.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+              Threads.maybeRetitle(currentThread);
+              Threads.persistThreads();
+            } else if (eventType === 'error') {
+=======
+              window.FolderSteps.show(replyBubble, steps);
+              Threads.maybeRetitle(currentThread);
+              Threads.persistThreads();
+            } else if (eventType === 'error') {
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                var errAssistant = { role: 'assistant', content: errPartial, ts: errNow, model: streamModel || '' };
+                if (pendingSources.length) {
+                  errAssistant.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
+=======
+                var errAssistant = { role: 'assistant', content: errPartial, ts: errNow, model: streamModel || '', steps };
+                if (pendingSources.length) {
+                  errAssistant.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                if (pendingSources.length || pendingNotice) {
+                  setTimeout(function () { Threads.addSources(replyBubble, pendingSources, pendingNotice); }, 0);
+                }
+                // Only surface the transient error bubble if the stream's
+=======
+                window.FolderSteps.show(replyBubble, steps);
+                if (pendingSources.length || pendingNotice) {
+                  setTimeout(function () { Threads.addSources(replyBubble, pendingSources, pendingNotice); }, 0);
+                }
+                // Only surface the transient error bubble if the stream's
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+            var caughtMsg = { role: 'assistant', content: caughtPartial, ts: caughtNow, model: streamModel || '' };
+            if (pendingSources.length) {
+              caughtMsg.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
+=======
+            var caughtMsg = { role: 'assistant', content: caughtPartial, ts: caughtNow, model: streamModel || '', steps };
+            if (pendingSources.length) {
+              caughtMsg.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+            Threads.addBubbleChrome(replyBubble, caughtPartial, caughtNow, streamModel || '', currentThread.messages.length - 1);
+            if (pendingSources.length || pendingNotice) {
+              setTimeout(function () { Threads.addSources(replyBubble, pendingSources, pendingNotice); }, 0);
+=======
+            Threads.addBubbleChrome(replyBubble, caughtPartial, caughtNow, streamModel || '', currentThread.messages.length - 1);
+            window.FolderSteps.show(replyBubble, steps);
+            if (pendingSources.length || pendingNotice) {
+              setTimeout(function () { Threads.addSources(replyBubble, pendingSources, pendingNotice); }, 0);
+>>>>>>> REPLACE

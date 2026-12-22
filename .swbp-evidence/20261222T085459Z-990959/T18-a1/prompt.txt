@@ -1,0 +1,59 @@
+
+### interface (src/static/folder.css) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+.folder-btn { width: auto; max-width: 14em; padding: 0 0.8em; align-self: stretch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85em; }
+.folder-btn.on { font-weight: 600; }
+.folder-row { display: flex; gap: 0.5em; margin-top: 0.8em; }
+.folder-row input { flex: 1; min-width: 0; padding: 0.5em; font: inherit; }
+.folder-row button { padding: 0 0.9em; border: 1px solid rgba(128, 128, 128, 0.4); border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.msg-steps { margin-top: 0.6em; font-size: 0.8em; opacity: 0.75; }
+.msg-steps summary { cursor: pointer; }
+.msg-steps ul { margin: 0.3em 0 0; padding-left: 1.3em; }
+```
+Create src/static/folder-steps.js with exactly this content. Write nothing else.
+
+```javascript
+// The "what was opened" list under a reply from a chat with a folder.
+window.FolderSteps = (function () {
+  // steps: undefined = no folder was connected; [] = nothing was opened.
+  function show(bubble, steps) {
+    const old = bubble.querySelector('.msg-steps');
+    const wasOpen = !!(old && old.open);
+    if (old) old.remove();
+    if (!steps) return;
+    const box = document.createElement('details');
+    box.className = 'msg-steps';
+    box.open = wasOpen;
+    box.dataset.testid = 'msg-steps';
+    const head = document.createElement('summary');
+    head.textContent = steps.length ? '📁 ' + steps[steps.length - 1] + ' · ' + steps.length + (steps.length === 1 ? ' lookup' : ' lookups') : '📁 No files were opened for this answer';
+    box.appendChild(head);
+    const list = document.createElement('ul');
+    steps.forEach(function (s) {
+      const li = document.createElement('li');
+      li.textContent = s;
+      list.appendChild(li);
+    });
+    box.appendChild(list);
+    bubble.appendChild(box);
+  }
+
+  return { show: show };
+})();
+```
+
+Write EXACTLY one file: src/static/folder-steps.js — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this JavaScript file: ES modules — import only names the source file really exports and export what other files use; const/let, never var; no new dependencies or CDN scripts; no global variables beyond what the brief names; query each element by the exact id or data-* value the page and brief use, and handle a missing element instead of throwing at load (a load-time error breaks the whole page); never an empty catch or a swallowed promise rejection — show or rethrow the failure; no console.log left as application output.
+
+Reply with ONLY this, nothing before or after it:
+=== FILE: src/static/folder-steps.js ===
+<the complete file content>
+=== END FILE ===
+Your reply's VERY FIRST line must be the === FILE: line — unless the brief
+cannot be done as written: then reply with exactly one line and nothing else,
+=== SPEC PROBLEM: <one sentence naming the problem> ===, which is always
+better than working around the brief and is never counted against you.
+Do not analyze,
+plan, or explain anything — every design decision is already made in the
+brief; transcribe it into working code immediately.

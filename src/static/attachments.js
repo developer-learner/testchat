@@ -265,6 +265,35 @@ async function handleFiles(fileList) {
     render();
 }
 
+// One Mac window for files or a folder. Where the server cannot open it, the
+// browser's own picker (files only) is used instead.
+async function choose(button, fileInput) {
+    const gen = generation;
+    const connectFolder = window.Folder.forOpenChat();
+    button.disabled = true;
+    error('');
+    try {
+        const response = await fetch('/api/v1/folders/pick', { method: 'POST' });
+        if (response.status === 501) {
+            fileInput.click();
+            return;
+        }
+        const chosen = await response.json();
+        if (!response.ok) {
+            if (gen === generation) error(chosen.detail);
+            return;
+        }
+        if (chosen.folder) connectFolder(chosen.folder.path);
+        if (gen !== generation) return;
+        await handleFiles(chosen.files.map((f) =>
+            new File([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))], f.name)));
+    } catch (pickErr) {
+        if (gen === generation) error('Could not open the file window. Is Testchat running?');
+    } finally {
+        button.disabled = false;
+    }
+}
+
 function wireEvents() {
     const attachBtn = document.querySelector('[data-testid="attach-btn"]');
     const fileInput = document.querySelector('[data-testid="attachment-input"]');
@@ -274,7 +303,7 @@ function wireEvents() {
     if (attachBtn && fileInput) {
         attachBtn.addEventListener('click', (e) => {
             e.preventDefault();
-            fileInput.click();
+            choose(attachBtn, fileInput);
         });
 
         fileInput.addEventListener('change', () => {

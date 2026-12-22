@@ -197,7 +197,7 @@ def _extract_pdf(raw: bytes) -> str:
     return result
 
 
-def _extract_docx(raw: bytes) -> str:
+def _extract_docx(raw: bytes, limit: int = _MAX_TEXT_BYTES) -> str:
     """Extract text from a DOCX file by walking paragraphs and table rows."""
     try:
         from docx import Document
@@ -272,9 +272,9 @@ def _extract_docx(raw: bytes) -> str:
                 parts.append("\t".join(cells))
 
     result: str = "\n".join(parts)
-    if len(result.encode("utf-8")) > _MAX_TEXT_BYTES:
+    if len(result.encode("utf-8")) > limit:
         raise ValueError(
-            f"Extracted DOCX text exceeds {_MAX_TEXT_BYTES} bytes "
+            f"Extracted DOCX text exceeds {limit} bytes "
             f"(got {len(result.encode('utf-8'))} bytes)"
         )
     return result

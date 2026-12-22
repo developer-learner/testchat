@@ -1,0 +1,53 @@
+<<<<<<< SEARCH
+) -> Iterator[StreamChunk]:
+=======
+    tools: Sequence[dict] = (),
+    followup: Sequence[dict] = (),
+) -> Iterator[StreamChunk]:
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    request_body = {
+=======
+    messages.extend(followup)  # lookups already made for this question
+
+    request_body: dict[str, object] = {
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    }
+
+    tokens_yielded = False
+=======
+    }
+    if tools:
+        request_body["tools"] = list(tools)
+    calls: dict[int, dict] = {}
+
+    tokens_yielded = False
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+                        if tokens_yielded:
+                            yield ("done",)
+=======
+                        if calls:
+                            yield ("tool_calls", json.dumps(list(calls.values())))
+                        elif tokens_yielded:
+                            yield ("done",)
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+                        delta = choices[0].get("delta") or {}
+                        reasoning = delta.get("reasoning_content")
+=======
+                        delta = choices[0].get("delta") or {}
+                        # A call arrives in pieces: its id and name, then its arguments.
+                        for part in delta.get("tool_calls") or []:
+                            call_no = part.get("index", 0)
+                            whole = calls.setdefault(call_no, {
+                                "id": f"call_{call_no}", "type": "function",
+                                "function": {"name": "", "arguments": ""},
+                            })
+                            whole["id"] = part.get("id") or whole["id"]
+                            piece = part.get("function") or {}
+                            whole["function"]["name"] += piece.get("name") or ""
+                            whole["function"]["arguments"] += piece.get("arguments") or ""
+                        reasoning = delta.get("reasoning_content")
+>>>>>>> REPLACE
