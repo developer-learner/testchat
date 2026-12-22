@@ -835,3 +835,35 @@ defaults, management links, message history and the enabled picker stay.
 ## Model picker refresh on open (v147)
 
 * **AC-263:** WHEN the user opens the model picker (`model-select`) after initial history has loaded, Testchat SHALL re-fetch `/api/v1/models` and update the dropdown options with any newly ready or changed models while preserving the active conversation's selection rules.
+
+## Folder access (v148)
+
+Outcome: the user connects a folder to a chat and asks about anything in it; the model finds and reads the files itself, read-only, and the reply shows what was opened. Deferred: more than one folder per chat, reading text inside photos during search, writing files, an index for very large folders (over 5000 files).
+
+* **AC-264:** WHEN the model reads a file in the connected folder, Testchat SHALL return its text for plain text of any extension or none (recognised by content), text PDF, `.docx` and `.xlsx`.
+* **AC-265:** WHEN the model lists or searches the folder, Testchat SHALL cover all subfolders, match file names and file text without regard to case, and state how many files had no searchable text.
+* **AC-266:** WHEN a file is longer than one section, Testchat SHALL return it section by section with the position of the next one, such that joining the sections gives the whole text. The attachment text limit does not apply.
+* **AC-267:** WHEN the model opens a picture or a scanned PDF, Testchat SHALL show it as images to a model listed in VISION_MODELS, and SHALL tell any other model that it cannot see it.
+* **AC-268:** IF a requested path leads outside the connected folder, including through `..`, an absolute path or a link, Testchat SHALL refuse it without returning any of its content.
+* **AC-269:** WHILE a folder is connected, Testchat SHALL leave hidden files, clutter folders and files that usually hold passwords or keys out of listing, searching and reading.
+* **AC-270:** WHILE a folder is connected, Testchat SHALL offer lookups that only read, such that every file in the folder is unchanged afterwards.
+* **AC-271:** WHEN a document in the folder has changed since it was last read, Testchat SHALL read it again and return the new text.
+* **AC-272:** IF a file cannot be read, Testchat SHALL tell the model the reason and record that the file was not read.
+* **AC-273:** WHEN the user names a folder, Testchat SHALL confirm its full path, name and number of readable files, and IF it is missing, hidden, relative or covers the whole home folder it SHALL refuse with a readable reason.
+* **AC-274:** IF a request arrives under a host name other than localhost or 127.0.0.1, Testchat SHALL refuse it with 400.
+* **AC-275:** WHEN the model asks for lookups, Testchat SHALL run each one, return its result or the reason it failed, and continue until the model answers.
+* **AC-276:** WHEN a lookup runs, Testchat SHALL send the browser a `step` event naming it, before the answer.
+* **AC-277:** WHEN a chat has no folder, Testchat SHALL send the same model request as before, with no lookup tools.
+* **AC-278:** WHEN a question uses a folder together with web search, attached documents and history, Testchat SHALL send each of them once and SHALL search the web with the typed question alone.
+* **AC-279:** WHEN the model opens a picture, Testchat SHALL place it, labelled with its file name, after the lookup results in the next model request.
+* **AC-280:** IF the connected folder can no longer be opened, Testchat SHALL show a readable error and make no web search or model request.
+* **AC-281:** IF one question needs more than 25 rounds of lookups, Testchat SHALL stop with a readable message, and SHALL stop returning file text past 150000 characters.
+* **AC-282:** WHEN a chat is saved, Testchat SHALL keep its folder path and the lookups made for each reply.
+* **AC-283:** WHEN the user connects a folder, Testchat SHALL show the folder's name in the top bar and send its path with each question in that chat.
+* **AC-284:** WHEN a reply used lookups, Testchat SHALL list them under the reply.
+* **AC-285:** WHEN the page is reloaded, Testchat SHALL show the same folder and the same lookups as before.
+* **AC-286:** WHEN the user removes the folder, Testchat SHALL forget it for that chat such that the next question is sent without a folder and earlier replies keep their lookups.
+* **AC-287:** WHEN the user switches chats, Testchat SHALL show the folder of the open chat, and a new chat SHALL start with none.
+* **AC-288:** IF a folder is refused, Testchat SHALL show the reason in the dialog, and WHEN the user cancels it SHALL close the dialog, such that the chat keeps the folder it had.
+* **AC-289:** WHEN the user picks a folder in the Mac's own dialog, Testchat SHALL connect it, and IF they cancel that dialog it SHALL do nothing, such that the chat keeps the folder it had.
+* **AC-290:** WHEN a reply in a chat with a folder used no lookups, Testchat SHALL say that no files were opened.
