@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request, Response
 
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 # Load .env BEFORE importing the routers. src/services/models.py reads
 # NEMOTRON_URL / DS4_URL / DS4_0731_URL at import time (module-level), so the
@@ -13,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 load_dotenv()
 
 from src.api.chat import router as chat_router  # noqa: E402
+from src.api.folders import router as folders_router  # noqa: E402
 from src.api.models import router as models_router  # noqa: E402
 from src.api.settings import router as settings_router  # noqa: E402
 from src.api.status import router as status_router  # noqa: E402
@@ -29,7 +31,14 @@ async def no_stale_static(request: Request, call_next) -> Response:
     return response
 
 
+# Local names only: otherwise a web page could point its own domain at this
+# machine (DNS rebinding) and read chats and connected folders.
+app.add_middleware(
+    TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
+)
+
 app.include_router(chat_router)
+app.include_router(folders_router)
 app.include_router(models_router)
 app.include_router(threads_router)
 app.include_router(status_router)
