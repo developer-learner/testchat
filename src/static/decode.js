@@ -1,4 +1,4 @@
-// Decode-in effect for streaming replies (matrix theme, 3D blue look only).
+// Decode-in effect for streaming replies (matrix theme, 3D vivid look only).
 //
 // While a reply streams, app.js re-renders the whole bubble every ~30 ms.
 // This module watches for those renders on the live bubble (the one holding
@@ -27,7 +27,7 @@
   function enabled() {
     var root = document.documentElement;
     return !reducedMotion && root.getAttribute('data-theme') === 'matrix' &&
-      root.getAttribute('data-rain-text') === 'blue';
+      root.getAttribute('data-rain-text') === 'bright';
   }
 
   function randGlyph() { return GLYPHS.charAt(Math.floor(Math.random() * GLYPHS.length)); }

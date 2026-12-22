@@ -12,7 +12,7 @@ window.Folder = (function () {
     const t = openChat();
     const path = (t && t.folder) || '';
     line.hidden = !path;
-    name.textContent = path ? '📁 ' + path.split('/').pop() : '';
+    name.textContent = path.split('/').pop();
     name.title = path ? path + ' (read-only)' : '';
   }
 

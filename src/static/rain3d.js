@@ -29,7 +29,7 @@
   //  calm  — darker green cooling to teal with distance, near columns
   //          recycled before they grow large (~27px) and capped in brightness.
   //  vivid — the full-strength bright-green fly-through; message text is
-  //          recoloured (glowing blue) in style.css to stand apart from it.
+  //          a lighter green in style.css to stand apart from it.
   // Both dim the rain behind message bubbles (reading zones below).
   var VIVID_TINT = { body: 'rgb(0, 255, 70)', head: 'rgb(0, 255, 70)', glow: 'rgba(0, 255, 70, 0.55)' };
   var STYLES = {

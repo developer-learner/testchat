@@ -164,7 +164,8 @@
       function autogrow() {
         input.style.height = 'auto';
         var cap = Math.round(window.innerHeight * 0.4);
-        input.style.height = Math.min(input.scrollHeight, cap) + 'px';
+        var borders = input.offsetHeight - input.clientHeight; // not part of scrollHeight
+        input.style.height = Math.min(input.scrollHeight + borders, cap) + 'px';
       }
       input.addEventListener('input', autogrow);
       autogrow();
