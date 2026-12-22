@@ -137,6 +137,8 @@ tests/test_ui_folder.py::test_files_and_folder_from_one_window[chromium]
 tests/test_ui_folder.py::test_reply_without_lookups_says_so[chromium]
 tests/test_ui_folder.py::test_browser_picker_when_the_mac_window_is_unavailable[chromium]
 tests/test_ui_folder.py::test_folder_tag_sits_beside_the_message_box_when_there_is_room[chromium]
+tests/test_ui_folder.py::test_folder_picked_while_the_page_loads_is_connected[no saved chats-chromium-True]
+tests/test_ui_folder.py::test_folder_removed_while_the_page_loads_stays_removed[chromium]
 tests/test_ui_model_refresh.py::test_opening_model_picker_refreshes_models[chromium]
 tests/test_ui_persistence_conflicts.py::test_browser_serializes_rapid_mutations_in_revision_order[chromium]
 tests/test_ui_persistence_conflicts.py::test_browser_conflict_warns_and_stops_further_writes[chromium]
@@ -305,6 +307,9 @@ tests/test_threads_api.py::test_delete_clears_snapshot
 tests/test_threads_api.py::test_optional_fields_default
 tests/test_threads_api.py::test_put_invalid_role_rejected
 tests/test_threads_api.py::test_get_reports_quarantine_after_corrupt_snapshot
+tests/test_ui_folder.py::test_folder_picked_while_the_page_loads_is_connected[no saved chats-chromium-False]
+tests/test_ui_folder.py::test_folder_picked_while_the_page_loads_is_connected[a saved chat-chromium-True]
+tests/test_ui_folder.py::test_folder_picked_while_the_page_loads_is_connected[a saved chat-chromium-False]
 tests/test_vortex_cutover.py::test_router_status_reflects_configured_and_reachable
 tests/test_vortex_cutover.py::test_get_models_includes_router_object
 tests/test_vortex_identity.py::test_discover_descriptor

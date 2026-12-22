@@ -890,3 +890,9 @@ Outcome: the status line shows how full the model's context is, the Vortex butto
 * **AC-301:** WHEN a chat is saved, Testchat SHALL keep the count with its reply, such that reloading the page or returning to the chat shows it again and a chat without a count shows none.
 * **AC-302:** The `manage-in-vortex` control SHALL show a "V" and carry "Manage models in Vortex ↗" as its tooltip and accessible name.
 * **AC-303:** WHEN the user attaches a file before the saved history has loaded and there turn out to be no chats, Testchat SHALL keep the file, such that it is still attached once the page has made the first chat.
+
+## Folder picked while the page loads (v151)
+
+Outcome: a folder chosen before the chats have loaded is no longer lost, as AC-303 already ensures for files.
+
+* **AC-304:** WHEN the user presses the + button before the chats have loaded and chooses a folder, Testchat SHALL show the folder at once and connect it to the chat that opens, such that it is sent with that chat's questions and still there after a reload, and IF the user removes it before then Testchat SHALL connect nothing.
