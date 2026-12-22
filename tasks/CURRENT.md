@@ -5,6 +5,29 @@
 
 ---
 
+## 2026-12-22 — Folder access (v148)
+
+- **Scope & CEO decision:** a chat can connect one folder, read-only. The model
+  finds files with `list_files`, `search` and `read_file`; everything attachments
+  read plus any text file. Hidden, password and key files are blocked. Replies list
+  what was opened. `AC-264`..`AC-290`. Branched off PR #14.
+- **Seats:** Claude as TPM and conductor; Qwen4 35B A3B (Splash) as coder.
+- **Reference proof:** new tests failed on `7e42968` except the no-folder guard
+  test; `307/307` on the reference; briefs reproduced it byte for byte.
+- **Pipeline build (`dev-vm`, run `20261222T085445Z-bab577`):** 21 of 21 tasks passed on attempt 1
+  in 180 s, full suite green, D-245 verified. Builder moved to `fa0e297` by the
+  freeze. Two earlier starts stopped before any code: one for a `--ref` override
+  (new milestones must use current main), one because the placeholder gate read a
+  list comprehension in a brief as an unfilled blank.
+- **Direct fixes after `[success]` (D-132):** the coder dropped `no-auto-margin`
+  from the settings button (no test covers it; found by comparing with the
+  reference), and the folder name shrank to "…" in a crowded top bar.
+- **Host & live:** suite `307/307`, coverage `88.71%`, `ruff` and `mypy` clean.
+  Real Qwen4 through Vortex, isolated data: text, Word, Excel, photo and scanned
+  PDF; follow-up, attachment, web search, edit-and-resend, Stop and reload with a
+  folder connected; test folder unchanged. The Mac dialog opened and cancelling it
+  left the chat alone; choosing a folder in it was not tried by hand.
+
 ## 2026-12-15 — Model picker refresh on open (v147)
 
 - **Scope & CEO decision:** Opening the model picker (`model-select` via
