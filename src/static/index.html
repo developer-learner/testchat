@@ -42,11 +42,11 @@
         <button type="button" class="theme-toggle no-auto-margin" id="fullscreen-toggle" data-testid="fullscreen-toggle" title="Focus mode (Esc to exit)">⛶</button>
       </div>
       <div class="chat-container" id="chat-container"></div>
+      <div id="attachment-list" aria-live="polite" data-testid="attachment-list"></div>
+      <div id="attachment-error" role="alert" data-testid="attachment-error"></div>
       <div class="folder-line" id="folder-line" hidden>
         <span class="folder-chip" data-testid="folder-chip"><span id="folder-name"></span><button type="button" id="folder-remove" data-testid="folder-remove" title="Stop reading this folder" aria-label="Stop reading this folder">×</button></span>
       </div>
-      <div id="attachment-list" aria-live="polite" data-testid="attachment-list"></div>
-      <div id="attachment-error" role="alert" data-testid="attachment-error"></div>
       <form class="input-area" id="chat-form">
         <input type="file" id="attachment-input" data-testid="attachment-input" multiple accept=".txt,.md,.csv,.pdf,.docx,.xlsx,.py,.js,.ts,.c,.h,.cpp,.java,.swift,.json,.html,.css,.rs,.go,.png,.jpg,.jpeg,.webp" hidden>
         <textarea id="message-input" data-testid="message-input" placeholder="Type a message... (Enter to send, Shift+Enter for newline)" autocomplete="off" rows="1" required></textarea>
