@@ -42,6 +42,7 @@ class HistoryEntry(BaseModel):
     model: str = ""
     sources: list[SourceLink] | None = None
     attachments: list[Attachment] | None = None
+    steps: list[str] | None = None
 
     @model_validator(mode="after")
     def _check_attachments(self) -> "HistoryEntry":
@@ -55,6 +56,7 @@ class ThreadSnapshot(BaseModel):
     messages: list[HistoryEntry]
     model: str = ""
     locked: bool = False
+    folder: str | None = None
     revision: int | None = Field(default=None, ge=0)
 
 

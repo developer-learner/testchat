@@ -1,0 +1,12 @@
+<<<<<<< SEARCH
+    attachments: list[Attachment] | None = None
+=======
+    attachments: list[Attachment] | None = None
+    steps: list[str] | None = None
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    locked: bool = False
+=======
+    locked: bool = False
+    folder: str | None = None
+>>>>>>> REPLACE
