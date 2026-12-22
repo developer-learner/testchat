@@ -138,7 +138,9 @@ window.MD = (function () {
       var part = parts[i];
       if (part === '<think>') { inThink = true; continue; }
       if (part === '</think>') { inThink = false; continue; }
-      var escaped = part.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      // Quotes too: a code span inside a link URL lands in the href attribute,
+      // where a bare quote would let a reply add its own event handlers.
+      var escaped = part.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       if (inThink) {
         html += '<span class="think-content" data-testid="think-content">' + escaped.replace(/^\s+|\s+$/g, '') + '</span>';
       } else {
