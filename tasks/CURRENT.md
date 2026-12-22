@@ -5,6 +5,20 @@
 
 ---
 
+## 2026-12-22 — One + button for files and folders (v149, ratify)
+
+- **CEO decisions from live use:** + opens one Mac window for files, a folder or
+  both; no folder button in the top bar; the connected folder shows as a tag left
+  of the message box (above it in a narrow window) with an × to remove it.
+- **Built direct (D-132), not by the coder:** `bacffdf`, `87d5133`, `50bdb49`.
+  The v149 freeze (run `20261222T094106Z-934fa2`) records them with tests; no source changed.
+  `AC-291`..`AC-295` added; `AC-283`, `AC-288`, `AC-289` superseded.
+- **Test fix:** `test_two_tabs_editing_different_chats_both_persist` read the chat
+  list before it had loaded after a reload. It failed at random on `ecd58d4` too;
+  with a wait it passed 16 of 16 repeats.
+- **Checked:** `313/313` on the Mac and in the VM; the CEO picked a folder in the
+  real Mac window.
+
 ## 2026-12-22 — Folder access (v148)
 
 - **Scope & CEO decision:** a chat can connect one folder, read-only. The model
@@ -26,7 +40,7 @@
   Real Qwen4 through Vortex, isolated data: text, Word, Excel, photo and scanned
   PDF; follow-up, attachment, web search, edit-and-resend, Stop and reload with a
   folder connected; test folder unchanged. The Mac dialog opened and cancelling it
-  left the chat alone; choosing a folder in it was not tried by hand.
+  left the chat alone; the CEO later chose a folder in the v149 window.
 
 ## 2026-12-15 — Model picker refresh on open (v147)
 
