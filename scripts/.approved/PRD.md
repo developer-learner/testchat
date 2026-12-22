@@ -896,3 +896,12 @@ Outcome: the status line shows how full the model's context is, the Vortex butto
 Outcome: a folder chosen before the chats have loaded is no longer lost, as AC-303 already ensures for files.
 
 * **AC-304:** WHEN the user presses the + button before the chats have loaded and chooses a folder, Testchat SHALL show the folder at once and connect it to the chat that opens, such that it is sent with that chat's questions and still there after a reload, and IF the user removes it before then Testchat SHALL connect nothing.
+
+## Context limit before the first reply (v152)
+
+Outcome: the context readout is no longer blank until a reply arrives. Chosen by the CEO on 2026-12-22. AC-301 is superseded by AC-307 only where it says a chat without a count shows none.
+
+* **AC-305:** WHEN the browser asks for `GET /api/v1/context-sizes`, Testchat SHALL return the context size of every model Vortex knows it for, such that models without a known size are left out, and IF Vortex is not set up or cannot say, the list SHALL be empty.
+* **AC-306:** WHILE the open chat has no messages and the picked model's context size is known, Testchat SHALL show the readout as `Context 0/size (0%)`, or `Context 0%` where there is no room, such that picking another model shows that model's size, and nothing where it is not known.
+* **AC-307:** WHILE the open chat has messages but no count, Testchat SHALL show only the size, as `Context –/size`, such that a chat of unknown length, or one whose first reply failed, is never shown as empty.
+* **AC-308:** Testchat SHALL list the models without waiting for the context sizes, such that a slow answer about sizes never delays choosing a model.

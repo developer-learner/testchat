@@ -1,0 +1,43 @@
+{
+  "changed_contract_ids": [
+    "route:GET /api/v1/context-sizes",
+    "schema:ContextSizesResponse",
+    "ui:context-use"
+  ],
+  "changed_tests": [
+    "tests/test_context_use.py::test_sizes_are_empty_when_vortex_cannot_say[None]",
+    "tests/test_context_use.py::test_sizes_are_empty_when_vortex_cannot_say[catalog1]",
+    "tests/test_context_use.py::test_sizes_are_empty_without_vortex",
+    "tests/test_context_use.py::test_sizes_list_only_models_with_a_known_size",
+    "tests/test_ui_context_use.py::test_failed_first_reply_is_not_shown_as_empty[chromium]",
+    "tests/test_ui_context_use.py::test_new_chat_starts_at_zero[chromium]",
+    "tests/test_ui_context_use.py::test_picker_does_not_wait_for_the_sizes[chromium]",
+    "tests/test_ui_context_use.py::test_uncounted_chat_shows_only_the_limit[chromium]"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [
+    "tests/test_context_use.py::test_count_with_folder_web_documents_and_history",
+    "tests/test_context_use.py::test_count_with_web_search_and_documents",
+    "tests/test_context_use.py::test_model_outside_vortex_has_no_known_size",
+    "tests/test_context_use.py::test_reply_reports_context_used_and_size",
+    "tests/test_context_use.py::test_reply_without_counts_reports_nothing[counts0]",
+    "tests/test_context_use.py::test_reply_without_counts_reports_nothing[counts1]",
+    "tests/test_context_use.py::test_unknown_context_size_still_reports_the_count[None]",
+    "tests/test_context_use.py::test_unknown_context_size_still_reports_the_count[catalog1]",
+    "tests/test_context_use.py::test_unknown_context_size_still_reports_the_count[catalog2]",
+    "tests/test_context_use.py::test_unknown_context_size_still_reports_the_count[catalog3]",
+    "tests/test_ui_context_use.py::test_colour_warns_as_the_context_fills[chromium]",
+    "tests/test_ui_context_use.py::test_count_belongs_to_the_chat_and_survives_reload[chromium]",
+    "tests/test_ui_context_use.py::test_narrow_window_shows_only_the_share[chromium]",
+    "tests/test_ui_context_use.py::test_shows_used_size_and_share_after_ram[chromium]",
+    "tests/test_ui_context_use.py::test_unknown_size_shows_only_the_count[chromium]"
+  ],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [],
+  "inventory_files": [
+    "src/api/models.py",
+    "src/static/catalog.js",
+    "src/static/context-use.js"
+  ]
+}
