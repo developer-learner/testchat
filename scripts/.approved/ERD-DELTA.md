@@ -1,32 +1,33 @@
-# ERD-DELTA v149 — One + button for files and folders (ratify, D-63)
+# ERD-DELTA v150 — Context readout, V button and early attachments (ratify, D-63)
 
-Records direct changes (D-132) the CEO accepted in live use on 2026-12-22; the tag's place beside the box is the CEO's request from the same session. No coder work.
+Records direct changes (D-132) made on 2026-12-22. No coder work.
 
-`POST /api/v1/folders/pick` opens one NSOpenPanel through `osascript` that accepts files and folders, and returns the chosen folder (checked as in AC-273) and the files' names and bytes. `attachments.js` sends the files through the existing upload path and hands the folder to `folder.js`, which saves it with the chat that was open when + was pressed. A 501 falls back to the browser's file picker. The connected folder shows as a tag left of the message box, or above it in a narrow window. The top-bar button, its dialog and `/api/v1/folders/choose` are removed.
+`llm.stream_reply` asks the model server for token counts and yields them once as `("usage", used)`. `chat.py` adds the context size from Vortex's `/api/catalog` (`ctx_size`, None when unknown) and sends SSE `event: usage`. `app.js` saves both numbers with the reply (`HistoryEntry.context`) and `context-use.js` shows them after RAM.
 
-Host check `browser`: run the frozen UI suite on the Mac. The Mac window cannot run in the VM; the CEO picked a folder in it on the Mac on 2026-12-22.
+The Vortex link shows "V"; its full wording is the tooltip and accessible name.
 
-`tests/test_ui_thread_saves.py::test_two_tabs_editing_different_chats_both_persist` read the chat list straight after a reload, before it had loaded, and failed at random on code from before this feature (`ecd58d4`). It now waits for the two rows first; its assertions are unchanged.
+With no saved chats the page makes one when the history answer arrives, and that cleared files already picked. `createThread(true)` at startup now leaves them. Five attachment browser tests failed at random on busy machines for this reason.
+
+Host check `browser`: run the frozen UI suite on the Mac.
 
 ## Changed acceptance criteria
 
-- AC-291: WHEN the user presses the + button, Testchat SHALL open one Mac window that takes files, a folder or both, attach the files to the message and connect the folder to the open chat, and IF nothing is chosen it SHALL change nothing.
-- AC-292: IF the Mac window is unavailable, Testchat SHALL open the browser's own file picker instead.
-- AC-293: WHILE a chat has a folder, Testchat SHALL show its name in a tag beside the message box, or above it where there is no room beside it, and WHEN the user removes it there Testchat SHALL forget it, such that the tag disappears and the next question is sent without a folder.
-- AC-294: IF a choice has more than one folder, a folder without readable files, more than four files or a file over 5 MiB, Testchat SHALL refuse it with a readable reason above the message box, such that the typed question and the connected folder stay as they were.
-- AC-295: WHEN a new choice is accepted or the window is closed without choosing, Testchat SHALL remove the earlier reason, such that no old message stays on screen.
+- AC-296: WHEN a model reply ends and the model server reported its token counts, Testchat SHALL send the browser one `usage` event before `done`, holding the tokens used by the question and its reply and the context size Vortex runs that model with, and IF the server reports counts more than once the last SHALL hold.
+- AC-297: IF the context size is not known, Testchat SHALL still send the count, with no size, and IF the server reports no counts Testchat SHALL send no `usage` event, such that the reply itself is the same either way.
+- AC-298: WHEN a question uses a folder, web search, attached documents or history, Testchat SHALL report the count of the last model request made for it.
+- AC-299: WHEN a reply reported its count, Testchat SHALL show it in the status line after the RAM figure as `Context used/size (share%)`, only the share where there is no room for the numbers, and only the count where the size is not known.
+- AC-300: WHILE a chat uses 80% or more of the context, Testchat SHALL show the figure in amber, and from 95% in red.
+- AC-301: WHEN a chat is saved, Testchat SHALL keep the count with its reply, such that reloading the page or returning to the chat shows it again and a chat without a count shows none.
+- AC-302: The `manage-in-vortex` control SHALL show a "V" and carry "Manage models in Vortex ↗" as its tooltip and accessible name.
+- AC-303: WHEN the user attaches a file before the saved history has loaded and there turn out to be no chats, Testchat SHALL keep the file, such that it is still attached once the page has made the first chat.
 
 ## Superseded acceptance criteria
 
-- AC-283: superseded by AC-293 for where the folder's name is shown. Its path is still sent with each question in that chat.
-- AC-288: superseded by AC-294 and AC-295. There is no folder dialog any more.
-- AC-289: superseded by AC-291.
-
-`tests/test_ui_folder.py::test_browse_uses_the_chosen_folder` is retired with the dialog.
+- AC-185: superseded by AC-302 for the visible text. The control still opens Vortex in a new tab.
 
 ## Changed files
 
-None. `src/api/folders.py`, `src/static/attachments.js`, `src/static/folder.js`, `src/static/folder.css`, `src/static/index.html`, `src/static/threads.js` are carried acceptance-only (no_edit) to own the tests' pins.
+None. `src/api/chat.py`, `src/static/context-use.js`, `src/static/index.html`, `src/static/threads.js` are carried acceptance-only (no_edit) to own the tests' pins.
 
 ## Task DAG
 
@@ -34,15 +35,16 @@ No tasks: no source file changes.
 
 ## Test-to-file mapping
 
-* `tests/test_folder_pick.py::test_files_and_a_folder_come_back_together` -> `src/api/folders.py`
-* `tests/test_folder_pick.py::test_cancelling_returns_nothing` -> `src/api/folders.py`
-* `tests/test_folder_pick.py::test_choices_that_cannot_be_used_say_why` -> `src/api/folders.py`
-* `tests/test_folder_pick.py::test_other_systems_are_told_it_is_unavailable` -> `src/api/folders.py`
-* `tests/test_ui_folder.py::test_connect_ask_reload_and_remove` -> `src/static/folder.js`
-* `tests/test_ui_folder.py::test_folder_belongs_to_one_chat` -> `src/static/folder.js`
-* `tests/test_ui_folder.py::test_refusal_and_cancel_change_nothing` -> `src/static/attachments.js`
-* `tests/test_ui_folder.py::test_files_and_folder_from_one_window` -> `src/static/attachments.js`
-* `tests/test_ui_folder.py::test_reply_without_lookups_says_so` -> `src/static/folder.js`
-* `tests/test_ui_folder.py::test_browser_picker_when_the_mac_window_is_unavailable` -> `src/static/attachments.js`
-* `tests/test_ui_folder.py::test_folder_tag_sits_beside_the_message_box_when_there_is_room` -> `src/static/folder.css`
-* `tests/test_ui_thread_saves.py::test_two_tabs_editing_different_chats_both_persist` -> `src/static/threads.js`
+* `tests/test_context_use.py::test_reply_reports_context_used_and_size` -> `src/api/chat.py`
+* `tests/test_context_use.py::test_unknown_context_size_still_reports_the_count` -> `src/api/chat.py`
+* `tests/test_context_use.py::test_model_outside_vortex_has_no_known_size` -> `src/api/chat.py`
+* `tests/test_context_use.py::test_reply_without_counts_reports_nothing` -> `src/api/chat.py`
+* `tests/test_context_use.py::test_count_with_folder_web_documents_and_history` -> `src/api/chat.py`
+* `tests/test_context_use.py::test_count_with_web_search_and_documents` -> `src/api/chat.py`
+* `tests/test_ui_context_use.py::test_shows_used_size_and_share_after_ram` -> `src/static/context-use.js`
+* `tests/test_ui_context_use.py::test_narrow_window_shows_only_the_share` -> `src/static/context-use.js`
+* `tests/test_ui_context_use.py::test_unknown_size_shows_only_the_count` -> `src/static/context-use.js`
+* `tests/test_ui_context_use.py::test_colour_warns_as_the_context_fills` -> `src/static/context-use.js`
+* `tests/test_ui_context_use.py::test_count_belongs_to_the_chat_and_survives_reload` -> `src/static/context-use.js`
+* `tests/test_vortex_cutover.py::test_manage_control_shows_v_and_is_named_in_full` -> `src/static/index.html`
+* `tests/test_ui_attachments.py::test_file_picked_before_an_empty_history_loads_is_kept` -> `src/static/threads.js`
