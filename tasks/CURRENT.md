@@ -1312,3 +1312,7 @@ fallback; Vortex is primary when configured. Frozen tests stayed unchanged.
 ## Results
 
   Full frozen TPM suite green against spec v151 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v152 (on-demand regression check, D-112). Feature built and validated.
