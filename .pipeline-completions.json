@@ -575,6 +575,40 @@
         }
       }
     },
+    "149": {
+      "tasks": {
+        "T1": {
+          "file": "src/api/folders.py",
+          "file_sha256": "dbe688b44cd7c1e8d64eba1472e830b4c2a16e6e9a36962a6adcc382f3e97450",
+          "fingerprint": "5c7e59355f857bc130d1b395ba372610d1c0631a67e3e5d72d94baac559d8bfb"
+        },
+        "T2": {
+          "file": "src/static/attachments.js",
+          "file_sha256": "4a2aeb54a8578aa12b0e5738b2b3383a9105dd967de3ab46619de29b0232e5b3",
+          "fingerprint": "2083b04176c8894d952717f59f025685723cd95cb7afad2042d83ca540d7be27"
+        },
+        "T3": {
+          "file": "src/static/folder.js",
+          "file_sha256": "cc6165d21f56d18ae4ab3ceec927e722467ad102a0b1e6647b94d9baa81ba83a",
+          "fingerprint": "f357a8dfd7d1893f1a25991da7558ebf68ad45d8ade2817c78a4edd13d7fd272"
+        },
+        "T4": {
+          "file": "src/static/folder.css",
+          "file_sha256": "6c6a429609061f7ea28b98aad2b87e24a8499a391d239f2c91a47bdc3aa66672",
+          "fingerprint": "914d40ee1d6f8f87b3e66bceafdb6d87ff6d37a3255d64f47991cf65d37cec06"
+        },
+        "T5": {
+          "file": "src/static/index.html",
+          "file_sha256": "703d02a635b0775c743efc9e3af0327061f204967d67eb359db9364b08c16949",
+          "fingerprint": "5f914c77b01b18552d006b5acb08ffd6e70c96dfc749f7c46207f25813cc9c7a"
+        },
+        "T6": {
+          "file": "src/static/threads.js",
+          "file_sha256": "8f84011dc23509c9505cf6f67bb8550bed54c217071655e31b1e6889fdc54f76",
+          "fingerprint": "4248a28b81e916382546882e3b173b0f507b85ee63724ef3a733e0df2a0da309"
+        }
+      }
+    },
     "77": {
       "tasks": {
         "T1": {
