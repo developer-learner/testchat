@@ -5,6 +5,18 @@
 
 ---
 
+## 2026-12-22 — Folder picked while the page loads (v151, ratify)
+
+- **CEO request:** fix the folder version of the attachment bug below.
+- **Cause:** + remembers the open chat when pressed. Before the chats have loaded
+  there is none, so the chosen folder was dropped without a message.
+- **Fixed direct (D-132)** in `e6e9cf6`: the folder shows in its tag at once and
+  goes to the chat that opens. `AC-304`, 5 new test cases; all 5 fail before it.
+- **Frozen as v151** (run `20261222T131611Z-6f314b`), no source change.
+- **Checked:** `335/335` on the Mac and the full suite in the VM, coverage 89%,
+  `ruff` and `mypy` clean. The Mac window's answer is simulated in the tests; not
+  tried by hand in the real window.
+
 ## 2026-12-22 — Matrix theme review and context readout (v150, ratify)
 
 - **CEO decisions from a before/after preview:** green text on 3D vivid (was
@@ -19,8 +31,7 @@
   made one when the history answer arrived, and that cleared a file already picked
   or still uploading. Users could hit it on first use. Fixed direct in `d9e62d0`
   (`AC-303`): 2 of 8 loaded runs failed before, 0 of 8 after.
-- **Not fixed:** a folder picked in that same moment is not connected either
-  (`folder.js` `forOpenChat`, from reading the code; not reproduced).
+- **Same gap for folders:** fixed in v151, above.
 - **Checked:** `330/330` on the Mac and the full suite in the VM, coverage 89%,
   `ruff` and `mypy` clean. Each new feature test fails on `f9cabdf`; the two
   no-count cases pass there by design. Live with Qwen4 through Vortex: plain
