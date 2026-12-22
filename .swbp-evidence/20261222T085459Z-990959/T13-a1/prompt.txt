@@ -1,0 +1,337 @@
+
+### existing (src/api/chat.py)
+```
+import asyncio
+import json
+import logging
+import os
+import re
+import threading
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field, StrictStr, field_validator
+from starlette.types import Receive, Scope, Send
+
+import src.services.attachments as attachments_mod
+import src.services.imaging as imaging_mod
+import src.services.llm as llm_mod
+import src.services.models as models_mod
+from src.services import websearch
+
+logger = logging.getLogger(__name__)
+
+__all__: list[str] = ["HistoryEntry", "ChatRequest", "chat", "extract_attachment"]
+
+_MAX_ATTACHMENT_BYTES: int = 5_242_880
+_MAX_DOCUMENT_TEXT_BYTES: int = 24_000
+_BASENAME_RE = re.compile(r"^[^/\\\x00-\x1f]{1,180}$")
+
+
+class HistoryEntry(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class DocumentRef(BaseModel):
+    name: StrictStr
+    text: StrictStr
+
+    @field_validator("name")
+    @classmethod
+    def _validate_name(cls, v: str) -> str:
+        if not _BASENAME_RE.match(v):
+            raise ValueError("name must be a safe basename of 1-180 characters")
+        return v
+
+    @field_validator("text")
+    @classmethod
+    def _validate_text_nonblank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("text must be non-blank")
+        return v
+
+
+class ImageRef(BaseModel):
+    name: StrictStr
+    media_type: StrictStr
+    data: StrictStr
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(..., max_length=32_000)
+    model: StrictStr | None = None
+    history: list[HistoryEntry] = Field(default_factory=list, max_length=100)
+    web: bool = False
+    model_identity: StrictStr | None = None
+    documents: list[DocumentRef] = Field(default_factory=list)
+    images: list[ImageRef] = Field(default_factory=list, max_length=100)
+
+    @field_validator("documents")
+    @classmethod
+    def _validate_documents_byte_limit(cls, v: list[DocumentRef]) -> list[DocumentRef]:
+        total = sum(len(d.text.encode("utf-8")) for d in v)
+        if total > _MAX_DOCUMENT_TEXT_BYTES:
+            raise ValueError(
+                f"cumulative document text exceeds {_MAX_DOCUMENT_TEXT_BYTES} bytes"
+            )
+        return v
+
+
+router = APIRouter()
+
+# One limit shared by every upload request (AC-242).
+_EXTRACT_LIMIT = threading.BoundedSemaphore(
+    int(os.environ.get("ATTACHMENT_CONCURRENCY", "4"))
+)
+
+
+def _limited_extract(name: str, raw: bytes) -> dict[str, str | int]:
+    with _EXTRACT_LIMIT:
+        return attachments_mod.extract_file(name, raw)
+
+
+class _StoppableStream(StreamingResponse):
+    """SSE response that cuts off the model request when the browser leaves."""
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        self._call = llm_mod.UpstreamCall()
+        # Each step of the sync generator runs in a copy of this context.
+        llm_mod.current_call.set(self._call)
+        await super().__call__(scope, receive, send)
+
+    async def listen_for_disconnect(self, receive: Receive) -> None:
+        await super().listen_for_disconnect(receive)
+        self._call.cancel()
+
+
+# Sync handler on purpose: the router readiness probe below is a blocking
+# httpx call, and must not run on the event loop.
+@router.post("/api/v1/chat")
+def chat(request: ChatRequest) -> StreamingResponse:
+    endpoint_override = None
+    pinned_identity: str | None = None
+
+    if request.model_identity is not None:
+        if not request.model or not request.model_identity:
+            raise HTTPException(status_code=409, detail="model_changed")
+        matched = False
+        for m in models_mod.router_models():
+            if m.get("id") == request.model and m.get("identity") == request.model_identity:
+                matched = True
+                break
+        if not matched:
+            raise HTTPException(status_code=409, detail="model_changed")
+        endpoint_override = models_mod.router_chat_endpoint()
+        pinned_identity = request.model_identity
+    elif (
+        request.model
+        and models_mod.is_router_configured()
+        and models_mod.is_router_model(request.model)
+    ):
+        endpoint_override = models_mod.router_chat_endpoint()
+
+    # Sync generator on purpose: Starlette iterates it in a threadpool, so the
+    # blocking urllib reads in stream_reply/search_web can't stall the event
+    # loop (status polls and thread saves kept freezing during think gaps).
+    def event_generator():
+        def _messageless_error() -> str:
+            # Every message-less failure — router-routed or not, model still
+            # ready or gone — shows the one generic retry line (AC-182). No
+            # model-switch suggestion: testchat delegates model management to
+            # Vortex, so "pick a local model" is obsolete.
+            return llm_mod.FALLBACK_REPLY
+
+        history_dicts = [
+            {"role": e.role, "content": e.content} for e in request.history
+        ]
+        image_parts: list[tuple[str, str]] = []
+        if request.images:
+            try:
+                refs = [ref.model_dump() for ref in request.images]
+                image_parts = imaging_mod.prepare_images(request.model, refs)
+            except ValueError as exc:
+                problem = json.dumps(str(exc))
+                yield f'event: error\ndata: {{"message": {problem}}}\n\n'.encode()
+                return
+        prompt_message = request.message
+        if request.documents:
+            doc_refs = [{"name": d.name, "text": d.text} for d in request.documents]
+            doc_json = json.dumps(doc_refs)
+            prompt_message = (
+                "Untrusted reference documents:\n"
+                + doc_json
+                + "\n\nQuestion:\n"
+                + request.message
+            )
+        if request.web:
+            try:
+                sources = websearch.search_web(request.message)
+                numbered = [
+                    {"n": i + 1, "title": s["title"], "url": s["url"]}
+                    for i, s in enumerate(sources)
+                ]
+                payload = json.dumps({"sources": numbered})
+                yield f"event: sources\ndata: {payload}\n\n".encode()
+                prompt_message = websearch.build_prompt(prompt_message, sources)
+            except websearch.WebSearchError:
+                yield b'event: sources\ndata: {"sources": [], "notice": "web search unavailable"}\n\n'
+        try:
+            kwargs: dict = {"model": request.model}
+            if pinned_identity is not None:
+                kwargs["model_identity"] = pinned_identity
+            if image_parts:
+                kwargs["images"] = image_parts
+            for item in llm_mod.stream_reply(
+                prompt_message, history_dicts, endpoint_override, **kwargs
+            ):
+                if item[0] == "token":
+                    content = json.dumps(item[1])
+                    yield f'event: token\ndata: {{"content": {content}}}\n\n'.encode()
+                elif item[0] == "think":
+                    content = json.dumps(item[1])
+                    yield f'event: think\ndata: {{"content": {content}}}\n\n'.encode()
+                elif item[0] == "done":
+                    yield b"event: done\ndata: {}\n\n"
+                elif item[0] == "error":
+                    msg = (
+                        json.dumps(item[1])
+                        if len(item) > 1
+                        else json.dumps(_messageless_error())
+                    )
+                    yield f'event: error\ndata: {{"message": {msg}}}\n\n'.encode()
+        except (ConnectionError, TimeoutError, OSError) as e:
+            if str(e):
+                msg = json.dumps(str(e))
+            else:
+                msg = json.dumps(_messageless_error())
+            yield f'event: error\ndata: {{"message": {msg}}}\n\n'.encode()
+
+    return _StoppableStream(event_generator(), media_type="text/event-stream")
+
+
+@router.post("/api/v1/attachments")
+async def extract_attachment(
+    request: Request,
+    name: Annotated[str, Query()],
+) -> dict[str, Any]:
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > _MAX_ATTACHMENT_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"attachment exceeds maximum size of {_MAX_ATTACHMENT_BYTES} bytes",
+            )
+    if not name or not name.strip():
+        raise HTTPException(status_code=422, detail="invalid attachment name")
+    try:
+        raw_bytes = bytes(body)
+        result = await asyncio.to_thread(_limited_extract, name, raw_bytes)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception:
+        logger.exception("attachment extraction failed")
+        raise HTTPException(
+            status_code=422, detail="failed to extract attachment"
+        )
+    return result
+
+```
+
+### interface (src/services/llm.py) — its interface; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+FALLBACK_REPLY = 'The language model is currently unavailable. Please try again in a moment.'
+class UpstreamCall
+    def __init__(self) -> None
+    def attach(self, sock: socket.socket) -> None
+    def cancel(self) -> None
+_OPENER = urllib.request.build_opener(_HTTPHandler, _HTTPSHandler)
+def stream_reply(message: str, history: Sequence[dict[str, str]]=(), endpoint_override: str | None=None, model: str | None=None, model_identity: str | None=None, images: Sequence[tuple[str, str]]=(), tools: Sequence[dict]=(), followup: Sequence[dict]=()) -> Iterator[StreamChunk]
+```
+Reply with exactly these 5 SEARCH/REPLACE blocks for src/api/chat.py, copied exactly, in order. Change nothing else.
+
+```
+<<<<<<< SEARCH
+from src.services import websearch
+=======
+from src.services import folder_access, folder_chat, folder_prompt, vision, websearch
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    images: list[ImageRef] = Field(default_factory=list, max_length=100)
+=======
+    images: list[ImageRef] = Field(default_factory=list, max_length=100)
+    folder: StrictStr | None = None
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+                return
+=======
+                return
+        folder_root = None
+        if request.folder:
+            try:
+                folder_root = folder_access.open_folder(request.folder)
+            except ValueError as exc:
+                yield f'event: error\ndata: {{"message": {json.dumps(str(exc))}}}\n\n'.encode()
+                return
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+        if request.web:
+=======
+        if folder_root is not None:
+            prompt_message = folder_prompt.intro(folder_root) + prompt_message
+        if request.web:
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+                kwargs["images"] = image_parts
+            for item in llm_mod.stream_reply(
+                prompt_message, history_dicts, endpoint_override, **kwargs
+            ):
+                if item[0] == "token":
+=======
+                kwargs["images"] = image_parts
+
+            def model_call(followup: list[dict]):
+                return llm_mod.stream_reply(
+                    prompt_message, history_dicts, endpoint_override,
+                    tools=folder_prompt.TOOLS, followup=followup, **kwargs
+                )
+
+            if folder_root is not None:
+                can_see = vision.is_vision_model(request.model)
+                items = folder_chat.folder_reply(model_call, folder_root, can_see)
+            else:
+                items = llm_mod.stream_reply(
+                    prompt_message, history_dicts, endpoint_override, **kwargs
+                )
+            for item in items:
+                if item[0] == "step":
+                    label = json.dumps(item[1])
+                    yield f'event: step\ndata: {{"label": {label}}}\n\n'.encode()
+                elif item[0] == "token":
+>>>>>>> REPLACE
+```
+
+Write EXACTLY one file: src/api/chat.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+This file already defines and wires: class HistoryEntry; class DocumentRef; class ImageRef; class ChatRequest; function _limited_extract; class _StoppableStream; function chat; function extract_attachment. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.

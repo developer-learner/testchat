@@ -15,7 +15,7 @@ import src.services.attachments as attachments_mod
 import src.services.imaging as imaging_mod
 import src.services.llm as llm_mod
 import src.services.models as models_mod
-from src.services import websearch
+from src.services import folder_access, folder_chat, folder_prompt, vision, websearch
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +64,7 @@ class ChatRequest(BaseModel):
     model_identity: StrictStr | None = None
     documents: list[DocumentRef] = Field(default_factory=list)
     images: list[ImageRef] = Field(default_factory=list, max_length=100)
+    folder: StrictStr | None = None
 
     @field_validator("documents")
     @classmethod
@@ -152,6 +153,13 @@ def chat(request: ChatRequest) -> StreamingResponse:
                 problem = json.dumps(str(exc))
                 yield f'event: error\ndata: {{"message": {problem}}}\n\n'.encode()
                 return
+        folder_root = None
+        if request.folder:
+            try:
+                folder_root = folder_access.open_folder(request.folder)
+            except ValueError as exc:
+                yield f'event: error\ndata: {{"message": {json.dumps(str(exc))}}}\n\n'.encode()
+                return
         prompt_message = request.message
         if request.documents:
             doc_refs = [{"name": d.name, "text": d.text} for d in request.documents]
@@ -162,6 +170,8 @@ def chat(request: ChatRequest) -> StreamingResponse:
                 + "\n\nQuestion:\n"
                 + request.message
             )
+        if folder_root is not None:
+            prompt_message = folder_prompt.intro(folder_root) + prompt_message
         if request.web:
             try:
                 sources = websearch.search_web(request.message)
@@ -180,10 +190,25 @@ def chat(request: ChatRequest) -> StreamingResponse:
                 kwargs["model_identity"] = pinned_identity
             if image_parts:
                 kwargs["images"] = image_parts
-            for item in llm_mod.stream_reply(
-                prompt_message, history_dicts, endpoint_override, **kwargs
-            ):
-                if item[0] == "token":
+
+            def model_call(followup: list[dict]):
+                return llm_mod.stream_reply(
+                    prompt_message, history_dicts, endpoint_override,
+                    tools=folder_prompt.TOOLS, followup=followup, **kwargs
+                )
+
+            if folder_root is not None:
+                can_see = vision.is_vision_model(request.model)
+                items = folder_chat.folder_reply(model_call, folder_root, can_see)
+            else:
+                items = llm_mod.stream_reply(
+                    prompt_message, history_dicts, endpoint_override, **kwargs
+                )
+            for item in items:
+                if item[0] == "step":
+                    label = json.dumps(item[1])
+                    yield f'event: step\ndata: {{"label": {label}}}\n\n'.encode()
+                elif item[0] == "token":
                     content = json.dumps(item[1])
                     yield f'event: token\ndata: {{"content": {content}}}\n\n'.encode()
                 elif item[0] == "think":
