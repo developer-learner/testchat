@@ -74,5 +74,11 @@ window.Folder = (function () {
     if (e.key === 'Enter' && e.target === input) { e.preventDefault(); connect(); }
   });
 
-  return { refresh: refresh };
+  // For the + button: remembers the open chat, since its window can stay open a while.
+  function forOpenChat() {
+    const t = thread();
+    return function (path) { target = t; if (t) save(path); };
+  }
+
+  return { refresh: refresh, forOpenChat: forOpenChat };
 })();
