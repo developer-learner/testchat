@@ -5,6 +5,26 @@
 
 ---
 
+## 2026-12-22 — Matrix theme review and context readout (direct, no freeze)
+
+- **CEO decisions from a before/after preview:** green text on 3D vivid (was
+  blue); a square "V" Vortex button; one size and border for the top-bar buttons,
+  kept soft; an aligned message row; the model/RAM line centred under the message
+  box; "Context x/max (%)" after RAM. Message boxes keep fitting their text.
+- **Unchanged:** Matrix still opens in Classic rain (AC-54 test).
+- **Built direct (D-132)** on top of PR #15. Frozen spec and tests untouched.
+- **Owed at the next freeze:** tests for the context readout. AC-185 says the
+  Vortex control is labelled "Manage models in Vortex ↗"; that wording is now
+  its tooltip and accessible label, and the visible text is "V".
+- **Checked:** `313/313` on the Mac, coverage 88%, `ruff` and `mypy` clean. Live
+  with Qwen4 through Vortex: plain chat, folder question, reload; web search and
+  documents with made-up search results.
+- **Random test failures, cause not found:** attachment browser tests fail now
+  and then when two suites run at once (a chosen file never shows its chip): 2 of
+  6 runs on `f9cabdf`, 2 of 6 with these changes. Delaying the history load did
+  not reproduce it. `test_thinking_placeholder_shows_then_clears` failed once
+  under load, then passed 10 of 10 on both versions.
+
 ## 2026-12-22 — One + button for files and folders (v149, ratify)
 
 - **CEO decisions from live use:** + opens one Mac window for files, a folder or
