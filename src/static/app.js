@@ -358,6 +358,7 @@
         webToggle.classList.remove('active');
         var pendingSources = [];
         var pendingNotice = '';
+        var contextUse;
         const steps = currentThread.folder ? [] : undefined;
         if (steps) bodyObj.folder = currentThread.folder;
 
@@ -416,6 +417,8 @@
                 pendingSources = sd.sources || [];
                 pendingNotice = sd.notice || '';
               } catch (err) { /* sources JSON parse failure — ignore, sources stay empty */ }
+            } else if (eventType === 'usage') {
+              contextUse = JSON.parse(dataStr);   // a folder question sends several; the last counts
             } else if (eventType === 'step') {
               steps.push(JSON.parse(dataStr).label);
               queueRender();
@@ -441,9 +444,10 @@
               streamEnded = true;
               keepEdit();
               var now = Date.now() / 1000;
-              var am = { role: 'assistant', content: replyText, ts: now, model: streamModel || '', steps };
+              var am = { role: 'assistant', content: replyText, ts: now, model: streamModel || '', steps, context: contextUse };
               if (pendingSources.length) am.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
               currentThread.messages.push(am);
+              window.ContextUse.refresh();
               if (pendingSources.length || pendingNotice) setTimeout(function () { Threads.addSources(replyBubble, pendingSources, pendingNotice); }, 0);
               renderReply(replyBubble, replyText);
               Threads.addBubbleChrome(replyBubble, MD.stripThink(replyText), now, streamModel || '', currentThread.messages.length - 1);

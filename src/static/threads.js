@@ -550,6 +550,7 @@ function addSources(bubble, sources, notice) {
     // (switch, create, delete, retitle, sidebar rename).
     if (window.CurrentChat) window.CurrentChat.refresh();
     if (window.Folder) window.Folder.refresh();
+    if (window.ContextUse) window.ContextUse.refresh();
   }
 
   function startRename(thread, titleEl, itemEl) {

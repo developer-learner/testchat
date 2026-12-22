@@ -1260,11 +1260,34 @@
       }
     }
 
+    /* context use: just the percentage until there is room for the numbers */
+    .ctx-full {
+      display: none;
+    }
+
+    @container (min-width: 51rem) {
+      .ctx-full {
+        display: inline;
+      }
+      .ctx-short {
+        display: none;
+      }
+    }
+
     /* very narrow: the model's name matters more than where it runs */
     @container (max-width: 34rem) {
       #active-model-source {
         display: none;
       }
+    }
+
+    #status-context.filling {
+      color: #c77700;
+    }
+
+    #status-context.full {
+      color: var(--danger);
+      font-weight: 700;
     }
 
     .status-strip > :is(.status-spacer, span:empty:not(#status-tps)) {
