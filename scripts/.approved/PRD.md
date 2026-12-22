@@ -877,3 +877,22 @@ Outcome: the + button is the only way in for files and folders; the v148 top-bar
 * **AC-293:** WHILE a chat has a folder, Testchat SHALL show its name in a tag beside the message box, or above it where there is no room beside it, and WHEN the user removes it there Testchat SHALL forget it, such that the tag disappears and the next question is sent without a folder.
 * **AC-294:** IF a choice has more than one folder, a folder without readable files, more than four files or a file over 5 MiB, Testchat SHALL refuse it with a readable reason above the message box, such that the typed question and the connected folder stay as they were.
 * **AC-295:** WHEN a new choice is accepted or the window is closed without choosing, Testchat SHALL remove the earlier reason, such that no old message stays on screen.
+
+## Context readout, V button and early attachments (v150)
+
+Outcome: the status line shows how full the model's context is, the Vortex button is a square V, and a file picked while the page is still loading is no longer lost. The first two were accepted by the CEO in a live preview on 2026-12-22. AC-185 is superseded by AC-302 for the visible text only.
+
+* **AC-296:** WHEN a model reply ends and the model server reported its token counts, Testchat SHALL send the browser one `usage` event before `done`, holding the tokens used by the question and its reply and the context size Vortex runs that model with, and IF the server reports counts more than once the last SHALL hold.
+* **AC-297:** IF the context size is not known, Testchat SHALL still send the count, with no size, and IF the server reports no counts Testchat SHALL send no `usage` event, such that the reply itself is the same either way.
+* **AC-298:** WHEN a question uses a folder, web search, attached documents or history, Testchat SHALL report the count of the last model request made for it.
+* **AC-299:** WHEN a reply reported its count, Testchat SHALL show it in the status line after the RAM figure as `Context used/size (share%)`, only the share where there is no room for the numbers, and only the count where the size is not known.
+* **AC-300:** WHILE a chat uses 80% or more of the context, Testchat SHALL show the figure in amber, and from 95% in red.
+* **AC-301:** WHEN a chat is saved, Testchat SHALL keep the count with its reply, such that reloading the page or returning to the chat shows it again and a chat without a count shows none.
+* **AC-302:** The `manage-in-vortex` control SHALL show a "V" and carry "Manage models in Vortex ↗" as its tooltip and accessible name.
+* **AC-303:** WHEN the user attaches a file before the saved history has loaded and there turn out to be no chats, Testchat SHALL keep the file, such that it is still attached once the page has made the first chat.
+
+## Folder picked while the page loads (v151)
+
+Outcome: a folder chosen before the chats have loaded is no longer lost, as AC-303 already ensures for files.
+
+* **AC-304:** WHEN the user presses the + button before the chats have loaded and chooses a folder, Testchat SHALL show the folder at once and connect it to the chat that opens, such that it is sent with that chat's questions and still there after a reload, and IF the user removes it before then Testchat SHALL connect nothing.

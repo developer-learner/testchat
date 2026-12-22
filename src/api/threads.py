@@ -35,6 +35,11 @@ class SourceLink(BaseModel):
     url: str
 
 
+class ContextUse(BaseModel):
+    used: int = Field(ge=0)
+    max: int | None = Field(default=None, gt=0)
+
+
 class HistoryEntry(BaseModel):
     role: Literal["user", "assistant"]
     content: str
@@ -43,6 +48,7 @@ class HistoryEntry(BaseModel):
     sources: list[SourceLink] | None = None
     attachments: list[Attachment] | None = None
     steps: list[str] | None = None
+    context: ContextUse | None = None
 
     @model_validator(mode="after")
     def _check_attachments(self) -> "HistoryEntry":

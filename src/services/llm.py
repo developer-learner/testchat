@@ -129,10 +129,12 @@ def stream_reply(
         "model": request_model,
         "messages": messages,
         "stream": True,
+        "stream_options": {"include_usage": True},
     }
     if tools:
         request_body["tools"] = list(tools)
     calls: dict[int, dict] = {}
+    context_used: int | None = None
 
     tokens_yielded = False
     call = current_call.get()
@@ -168,6 +170,8 @@ def stream_reply(
                     data = line[6:]
 
                     if data.strip() == "[DONE]":
+                        if context_used is not None:
+                            yield ("usage", str(context_used))
                         if calls:
                             yield ("tool_calls", json.dumps(list(calls.values())))
                         elif tokens_yielded:
@@ -178,8 +182,15 @@ def stream_reply(
 
                     try:
                         parsed = json.loads(data)
-                        # A chunk with no choices (e.g. a trailing usage
-                        # chunk) carries no text — skip it, don't fail.
+                        # How much of the model's context this question and its
+                        # reply take up. Some servers repeat it; the last counts.
+                        usage = parsed.get("usage") or {}
+                        asked = usage.get("prompt_tokens")
+                        replied = usage.get("completion_tokens")
+                        if isinstance(asked, int) and isinstance(replied, int):
+                            context_used = asked + replied
+                        # A chunk with no choices carries no text — skip it,
+                        # don't fail.
                         choices = parsed.get("choices") or []
                         if not choices:
                             continue

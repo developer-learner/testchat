@@ -550,6 +550,7 @@ function addSources(bubble, sources, notice) {
     // (switch, create, delete, retitle, sidebar rename).
     if (window.CurrentChat) window.CurrentChat.refresh();
     if (window.Folder) window.Folder.refresh();
+    if (window.ContextUse) window.ContextUse.refresh();
   }
 
   function startRename(thread, titleEl, itemEl) {
@@ -639,8 +640,10 @@ function addSources(bubble, sources, notice) {
     }
   }
 
-  function createThread() {
-    if (window.Attachments && typeof window.Attachments.reset === 'function') window.Attachments.reset();
+  // atStartup: the page made this chat itself because there was no history, so
+  // files already picked belong to it. A chat the user opens starts empty.
+  function createThread(atStartup) {
+    if (!atStartup && window.Attachments && typeof window.Attachments.reset === 'function') window.Attachments.reset();
     TC.threadCounter++;
     var modelSelect = el('model-select');
     var thread = {

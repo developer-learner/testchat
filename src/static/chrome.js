@@ -9,15 +9,18 @@ window.Chrome = (function () {
   var themeToggle = document.getElementById('theme-toggle');
 
   var THEMES = ['light', 'dark', 'matrix', 'phosphor', 'midnight', 'neon', 'crisp', 'ember', 'graphite-amber', 'graphite-forest'];
-  var THEME_ICONS = { light: '☀️', dark: '🌙', matrix: '💊', phosphor: '>_ ', midnight: '🌃', neon: '⚡', crisp: '🌤', ember: '🔥', 'graphite-amber': '🔶', 'graphite-forest': '🌲' };
+  // line-drawn so it matches the other top-bar icons
+  var PILL_ICON = '<svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-45 12 12)"><rect x="1.8" y="7.4" width="20.4" height="9.2" rx="4.6"/><path d="M12 7.4v9.2"/></g></svg>';
+  var THEME_ICONS = { light: '☀️', dark: '🌙', matrix: PILL_ICON, phosphor: '&gt;_', midnight: '🌃', neon: '⚡', crisp: '🌤', ember: '🔥', 'graphite-amber': '🔶', 'graphite-forest': '🌲' };
 
   // Matrix sub-mode: 'classic' rain (default) or a 3D fly-through (rain3d.js)
   // in one of its looks. Not a separate theme, so the ten-theme cycle is
   // unchanged. The 3D button steps through RAIN_MODES in order.
   var RAIN_MODES = ['classic', '3d', '3d-blue'];
+  // '3d-blue' is the vivid look; the name stays so saved picks keep working.
   var RAIN_LOOKS = {             // mode → rain style + message text colour
-    '3d': { style: 'calm', text: 'green', title: '3D rain: calm (click for vivid + blue text)' },
-    '3d-blue': { style: 'vivid', text: 'blue', title: '3D rain: vivid + blue text (click for classic)' },
+    '3d': { style: 'calm', text: 'green', title: '3D rain: calm (click for vivid)' },
+    '3d-blue': { style: 'vivid', text: 'bright', title: '3D rain: vivid (click for classic)' },
   };
   var rainToggle = document.getElementById('rain-toggle');
   var rainMode = 'classic';
@@ -65,7 +68,7 @@ window.Chrome = (function () {
     if (titlebar) {
       titlebar.style.display = theme === 'phosphor' ? 'flex' : 'none';
     }
-    themeToggle.textContent = THEME_ICONS[theme];
+    themeToggle.innerHTML = THEME_ICONS[theme];
     try { localStorage.setItem('testchat-theme', theme); } catch (e) { /* private mode */ }
   }
 

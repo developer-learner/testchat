@@ -156,3 +156,78 @@ def test_folder_tag_sits_beside_the_message_box_when_there_is_room(page: Page, p
     assert box["y"] <= tag["y"] + tag["height"] / 2 <= box["y"] + box["height"]
     tag, box = boxes(1000)
     assert tag["y"] + tag["height"] <= box["y"]
+
+
+@pytest.fixture
+def early(page: Page, app_url):
+    """Open the app and press + while both the history and the window wait."""
+    held: dict = {"history": [], "window": []}
+
+    def history(route) -> None:
+        if route.request.method == "GET":
+            held["history"].append(route)
+        else:
+            route.continue_()
+
+    page.route("**/api/v1/threads", history)
+    page.route("**/api/v1/folders/pick", lambda route: held["window"].append(route))
+    page.goto(app_url)
+    with page.expect_request("**/api/v1/folders/pick"):
+        page.get_by_test_id("attach-btn").click()
+
+    def load_history() -> None:
+        for route in held["history"]:
+            route.continue_()
+        expect(page.get_by_test_id("thread-item")).to_have_count(1)
+
+    def choose_folder() -> None:
+        held["window"][0].fulfill(json={"folder": {"path": "/Users/me/house"}, "files": []})
+        expect(page.get_by_test_id("folder-chip")).to_contain_text("house")
+
+    return load_history, choose_folder
+
+
+@pytest.fixture(params=["no saved chats", "a saved chat"])
+def saved(request, page: Page, app_url, _fresh_snapshot):
+    if request.param == "a saved chat":
+        thread = {"id": 42, "title": "Prior", "messages": [{"role": "user", "content": "Saved question"}],
+                  "model": "beta-model", "locked": False}
+        reply = page.request.put(app_url + "/api/v1/threads/42", data={"revision": 0, "thread": thread})
+        assert reply.ok
+
+
+@pytest.mark.parametrize("chosen_first", [True, False])
+def test_folder_picked_while_the_page_loads_is_connected(
+    page: Page, saved, early, hydrated, chat, chosen_first
+):
+    """AC-304: chosen before the history arrives, or + pressed before and chosen after."""
+    load_history, choose_folder = early
+    chip = page.get_by_test_id("folder-chip")
+    with page.expect_response(
+        lambda r: "/api/v1/threads/" in r.url and r.request.method == "PUT"
+        and "/Users/me/house" in (r.request.post_data or "") and r.ok
+    ):
+        if chosen_first:
+            choose_folder()
+            load_history()
+        else:
+            load_history()
+            choose_folder()
+    expect(chip).to_contain_text("house")
+    page.get_by_test_id("model-select").select_option("beta-model")
+    _send(page, "What is the rent?", 1)
+    assert chat[0]["folder"] == "/Users/me/house"
+    page.unroute("**/api/v1/threads")
+    page.reload()
+    hydrated()
+    expect(chip).to_contain_text("house")
+
+
+def test_folder_removed_while_the_page_loads_stays_removed(page: Page, early):
+    """AC-304."""
+    load_history, choose_folder = early
+    choose_folder()
+    page.get_by_test_id("folder-remove").click()
+    expect(page.get_by_test_id("folder-chip")).to_be_hidden()
+    load_history()
+    expect(page.get_by_test_id("folder-chip")).to_be_hidden()

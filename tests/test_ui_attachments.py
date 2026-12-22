@@ -107,3 +107,19 @@ def test_display_saved_record(page: Page, app_url):
     page.goto(app_url)
     expect(page.get_by_test_id("attachment-saved")).to_contain_text("prior.csv")
     expect(page.get_by_test_id("msg-user")).to_contain_text("Saved question")
+
+
+def test_file_picked_before_an_empty_history_loads_is_kept(page: Page, app_url):
+    """AC-303: the history answer is held back until the file is attached."""
+    held = []
+    page.route("**/api/v1/threads", lambda route: held.append(route)
+               if route.request.method == "GET" else route.continue_())
+    page.goto(app_url)
+    _attach(page)
+    expect(page.get_by_test_id("thread-item")).to_have_count(0)
+    for route in held:
+        route.continue_()
+    expect(page.get_by_test_id("thread-item")).to_have_count(1)
+    expect(page.get_by_test_id("attachment-preview")).to_contain_text("orchard.txt")
+    _send(page, "read it")
+    expect(page.get_by_test_id("attachment-saved")).to_contain_text("orchard.txt")

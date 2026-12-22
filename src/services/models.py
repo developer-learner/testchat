@@ -96,6 +96,26 @@ def router_models() -> list[dict]:
     return models
 
 
+def context_limit(model_id: str) -> int | None:
+    """The context size Vortex runs this model with, or None when unknown.
+
+    Not the size the model is advertised with, which can be far larger.
+    """
+    base = _router_base_url()
+    if base is None:
+        return None
+    try:
+        response = httpx.get(base + "/api/catalog", timeout=2)
+        entries = response.json()["entries"] if response.status_code == 200 else []
+        for entry in entries:
+            if entry["public_id"] == model_id:
+                size = entry.get("ctx_size")
+                return size if isinstance(size, int) and size > 0 else None
+    except (httpx.HTTPError, OSError, ValueError, KeyError, TypeError) as exc:
+        logger.warning("Context size lookup failed: %s", exc)
+    return None
+
+
 def is_router_model(model_id: str) -> bool:
     return any(row["id"] == model_id for row in router_models())
 
