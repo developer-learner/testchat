@@ -67,6 +67,7 @@ window.Catalog = (function () {
 
   function pollStatus() {
     if (window.App && window.App.pollStatus) window.App.pollStatus();
+    if (window.ContextUse) window.ContextUse.refresh();   // the limit belongs to the picked model
   }
 
   let fetchInFlight = null;
@@ -85,6 +86,7 @@ window.Catalog = (function () {
         var router = data.router || { configured: false, reachable: false };
         if (seq !== fetchSeq) return models;
         populateModelOptions(models, router);
+        if (window.ContextUse) window.ContextUse.loadSizes();
         return models;
       })
       .catch(function () {
