@@ -1,0 +1,21 @@
+<<<<<<< SEARCH
+def _extract_docx(raw: bytes) -> str:
+=======
+def _extract_docx(raw: bytes, limit: int = _MAX_TEXT_BYTES) -> str:
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+                parts.append("\t".join(cells))
+
+    result: str = "\n".join(parts)
+    if len(result.encode("utf-8")) > _MAX_TEXT_BYTES:
+=======
+                parts.append("\t".join(cells))
+
+    result: str = "\n".join(parts)
+    if len(result.encode("utf-8")) > limit:
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+            f"Extracted DOCX text exceeds {_MAX_TEXT_BYTES} bytes "
+=======
+            f"Extracted DOCX text exceeds {limit} bytes "
+>>>>>>> REPLACE
