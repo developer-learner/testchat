@@ -466,6 +466,115 @@
         }
       }
     },
+    "148": {
+      "tasks": {
+        "T10": {
+          "file": "src/services/folder_prompt.py",
+          "file_sha256": "038e2da70c618f74e3d484621431151461676d77dbb91c05b0742f67e2e69e5c",
+          "fingerprint": "4674bfaa5ad085f0c0c2d59232a318775a6a3aa4f0a9c63889e53dc5b6f3faf2"
+        },
+        "T11": {
+          "file": "src/services/folder_chat.py",
+          "file_sha256": "021919c1e999247eaf0e897925dc6719d81f000e0fc0d18e3d6d674a437fc644",
+          "fingerprint": "0021df43f7f6d54d20a26b3288ffea4798623397cecf5f990b2e22a611f3246d"
+        },
+        "T12": {
+          "file": "src/services/llm.py",
+          "file_sha256": "82fc7b1319a06feeeee11a25c4bb1732901a64df244cbf016c7a7440e1db81d9",
+          "fingerprint": "f3fbf5ce62a81f6b801ef1b871120631421f5e9d327761f40b943b13a7a05fe6"
+        },
+        "T13": {
+          "file": "src/api/chat.py",
+          "file_sha256": "974aeb2021aa5bcf349e1e08326c6590af633a561b35a2ae5cb470c31de90e6a",
+          "fingerprint": "7ec928a51234137713bd22524e40cca98681bc1e7e79b2fa2a635fb70948d90e"
+        },
+        "T14": {
+          "file": "src/api/threads.py",
+          "file_sha256": "33670048af7b81aaf5e9917db8aaec2142239f41fd50c071eb68d8edee926a2c",
+          "fingerprint": "42548f79b03d6f03e1dac970cfabed101d7c994081fb2251bfed63adec2c1935"
+        },
+        "T15": {
+          "file": "src/api/folders.py",
+          "file_sha256": "5170f1fc907b9617f707d0ded04b31c718695fc72d3378e0bddd23cb4c6975b3",
+          "fingerprint": "c59b20421608510f3e6f431ddacaf66cb1369535352752ca756a97c66cf81d42"
+        },
+        "T16": {
+          "file": "src/main.py",
+          "file_sha256": "5b4cddce490f7fa471fa94f4acee0f6ccbfe9bf81304e91052db47257656670b",
+          "fingerprint": "a415cc8f373ebe6a8a486cff92bd8839146eab9c14d4853d844931f69b57a0a7"
+        },
+        "T17": {
+          "file": "src/static/folder.css",
+          "file_sha256": "ba343a51e76179b8c74e5945fd09bcff64f2921cd6df68533df01523cd7e7e3b",
+          "fingerprint": "aa20eb98c3650a5bf8e823722c27ce9e1f0b3d52dcfba30708811d7963896d63"
+        },
+        "T18": {
+          "file": "src/static/folder-steps.js",
+          "file_sha256": "bccdf7e9202602ae6392118e88573f6f2f356c35a1b87d321a09429b552b8284",
+          "fingerprint": "7725c011f41652c81930e65eb7bf0428d05a1b3d16f82d887a6a73ef896a5f17"
+        },
+        "T19": {
+          "file": "src/static/folder.js",
+          "file_sha256": "595ed23a74aa91ee6042476cf793a2c1291231f1a0b19448e76f1eace30ba3d2",
+          "fingerprint": "82128cad888d0cf3e733d832669218c82396d715c7c31a37726b5f9eaff1d815"
+        },
+        "T2": {
+          "file": "src/services/folder_access.py",
+          "file_sha256": "c0e7eba44c2c417fcbc640643fcd8c5aa6c703185174064dbb822b41b5229965",
+          "fingerprint": "c886e7b803a4917813d921d6ceae1ae82afda29f856ce3c1860157b875865290"
+        },
+        "T20": {
+          "file": "src/static/index.html",
+          "file_sha256": "352c0917d96052a34d11c78fe1684dcc979a74dd51489d0b3891a8ba614cbef4",
+          "fingerprint": "d41398b98b17fbd28310db22fdcf1c1220ef6975d03fa47bb06cb56e80011e6d"
+        },
+        "T21": {
+          "file": "src/static/threads.js",
+          "file_sha256": "8f84011dc23509c9505cf6f67bb8550bed54c217071655e31b1e6889fdc54f76",
+          "fingerprint": "471449686ff10c7e32806b213ec7f01a47d7c256362d11186c087281dbda6f9c"
+        },
+        "T22": {
+          "file": "src/static/app.js",
+          "file_sha256": "39d390471d1e2ad64877e04305c54c848db163bede0b15572c5a894a4c57d3f2",
+          "fingerprint": "1ccf8e906c65d029ac6c24b7689c6fae85cf5c098137f17e8352e79c822c745c"
+        },
+        "T3": {
+          "file": "src/services/folder_files.py",
+          "file_sha256": "2e0e5d3e137822a56cbeebafaf172ca5345303b28adaecc1877f6018984af492",
+          "fingerprint": "ff6aa404a0938ace9bac918086f783986b4faf9da38b2d8022c6dea01fcf01df"
+        },
+        "T4": {
+          "file": "src/services/attachments.py",
+          "file_sha256": "a3b94f1e5481f7a089caf7fb8e2098ff23725556355485604ee4f7784f106766",
+          "fingerprint": "574bf95fa1f41c439a6caad1e5bf4c0da882d442219ab2ff6f196bd7ddd4d655"
+        },
+        "T5": {
+          "file": "src/services/xlsx.py",
+          "file_sha256": "3f12646ef4cb29aecb01f490d31b605d70c67397f3253e5eebf73cacdacc106d",
+          "fingerprint": "097768fdc12be82e9b6eb947b3ef891acc57bc93a3a5e6d7fae79e96fe17489e"
+        },
+        "T6": {
+          "file": "src/services/folder_text.py",
+          "file_sha256": "7e19d365bf408bafb63af0fd423ecd409558081e7bcf0d16306c3aaa1300d75b",
+          "fingerprint": "e1c069d6a447ddb30f5f19f0dea506adc8b3147b5fb3bf0289b62b8e376b8313"
+        },
+        "T7": {
+          "file": "src/services/folder_search.py",
+          "file_sha256": "9c5513ce5f0fd24799f354c073f6280541caf251e914e518dfdddec9ba64b1e6",
+          "fingerprint": "a55c330a7aa7f02ed4e3ee15ab09eb9a8a0646d018792f28602594382dc64f12"
+        },
+        "T8": {
+          "file": "src/services/folder_read.py",
+          "file_sha256": "4e4e450b7def39cd55a77f7e5e73398547b29c887262481671fa0c766ab5ca3a",
+          "fingerprint": "2d5178f96fe454917035e9e1cf7046c387e7fdc2738203d33be528414e64023b"
+        },
+        "T9": {
+          "file": "src/services/folder_tools.py",
+          "file_sha256": "a5c3c6dd51e3575939d2ad121fa54553b92b000d05dbe4ee2de721c554cd74f4",
+          "fingerprint": "5256478e05c598c09273c944290067833d59b8aba2d6e472f6658904b09320ed"
+        }
+      }
+    },
     "77": {
       "tasks": {
         "T1": {
