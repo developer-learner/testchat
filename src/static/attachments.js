@@ -24,6 +24,19 @@ function error(message) {
     if (el) el.textContent = message;
 }
 
+const BUSY_MESSAGE = 'Wait for the upload to finish, then send again';
+
+function errorBusy() {
+    error(BUSY_MESSAGE);
+}
+
+// Put attachments back in the composer after a send that did not go through.
+function restore(list) {
+    if (busy || records.length) return;
+    records = [...list];
+    render();
+}
+
 function label(file) {
     const span = document.createElement('span');
     span.dataset.testid = 'attachment-saved';
@@ -232,15 +245,6 @@ async function handleFiles(fileList) {
         return;
     }
 
-    const composer = document.querySelector('.composer, form');
-    let savedDraft = '';
-    if (composer) {
-        const textarea = composer.querySelector('textarea, [contenteditable]');
-        if (textarea) {
-            savedDraft = textarea.value !== undefined ? textarea.value : (textarea.textContent || '');
-        }
-    }
-
     const currentGen = generation;
     busy = true;
 
@@ -256,15 +260,9 @@ async function handleFiles(fileList) {
     if (currentGen !== generation) return;
 
     busy = false;
+    const shown = document.querySelector('[data-testid="attachment-error"]');
+    if (shown && shown.textContent === BUSY_MESSAGE) error('');
     render();
-
-    if (savedDraft && composer) {
-        const textarea = composer.querySelector('textarea, [contenteditable]');
-        if (textarea) {
-            if (textarea.value !== undefined) textarea.value = savedDraft;
-            else textarea.textContent = savedDraft;
-        }
-    }
 }
 
 function wireEvents() {
@@ -308,6 +306,6 @@ try {
     // Composer controls absent — standalone import is allowed
 }
 
-window.Attachments = { read, reset, label, documentsFor, imagesFor, error };
+window.Attachments = { read, reset, restore, label, documentsFor, imagesFor, error, errorBusy };
 
-export { read, reset, label, documentsFor, imagesFor, error };
+export { read, reset, restore, label, documentsFor, imagesFor, error, errorBusy };

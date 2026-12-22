@@ -1,5 +1,9 @@
+import http.client
 import json
 import os
+import socket
+import threading
+from contextvars import ContextVar
 from typing import Iterator, Sequence
 
 import urllib.error
@@ -11,6 +15,72 @@ StreamChunk = tuple[str, ...]
 FALLBACK_REPLY = (
     "The language model is currently unavailable. Please try again in a moment."
 )
+
+
+class UpstreamCall:
+    """Lets another thread cut off one model request, so Stop stops the model.
+
+    The request blocks a worker thread (often for the whole prompt-processing
+    phase), so shutting its socket down is the only way to interrupt it.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._sock: socket.socket | None = None
+        self.cancelled = False
+
+    def attach(self, sock: socket.socket) -> None:
+        with self._lock:
+            self._sock = sock
+            if self.cancelled:
+                self._shutdown()
+
+    def cancel(self) -> None:
+        with self._lock:
+            self.cancelled = True
+            self._shutdown()
+
+    def _shutdown(self) -> None:
+        if self._sock is None:
+            return
+        try:
+            self._sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass  # already closed: the request finished first
+
+
+# Set by the chat route for the request being served; None elsewhere.
+current_call: ContextVar[UpstreamCall | None] = ContextVar("current_call", default=None)
+
+
+class _HTTPConnection(http.client.HTTPConnection):
+    def connect(self) -> None:
+        super().connect()
+        call = current_call.get()
+        if call is not None:
+            call.attach(self.sock)
+
+
+class _HTTPSConnection(http.client.HTTPSConnection):
+    def connect(self) -> None:
+        super().connect()
+        call = current_call.get()
+        if call is not None:
+            call.attach(self.sock)
+
+
+class _HTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req: urllib.request.Request) -> http.client.HTTPResponse:
+        return self.do_open(_HTTPConnection, req)
+
+
+class _HTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req: urllib.request.Request) -> http.client.HTTPResponse:
+        return self.do_open(_HTTPSConnection, req)
+
+
+# Built once: creating the HTTPS handler loads the system certificates.
+_OPENER = urllib.request.build_opener(_HTTPHandler, _HTTPSHandler)
 
 
 def stream_reply(
@@ -58,6 +128,9 @@ def stream_reply(
     }
 
     tokens_yielded = False
+    call = current_call.get()
+    if call is not None and call.cancelled:
+        return
 
     try:
         headers = {"Content-Type": "application/json"}
@@ -68,14 +141,14 @@ def stream_reply(
             json.dumps(request_body).encode(),
             headers,
         )
-        with urllib.request.urlopen(req, timeout=LLM_TIMEOUT_SECONDS) as response:
+        with _OPENER.open(req, timeout=LLM_TIMEOUT_SECONDS) as response:
             if response.status != 200:
                 yield ("error",)
                 return
 
             buf = b""
             while True:
-                chunk = response.fp.read1(4096)
+                chunk = response.read1(4096)
                 if not chunk:
                     break
                 buf += chunk
@@ -122,8 +195,8 @@ def stream_reply(
         else:
             yield ("error",)
 
-    except (urllib.error.URLError, ValueError, OSError):
+    except (urllib.error.URLError, http.client.HTTPException, ValueError, OSError):
         yield ("error",)
 
 
-__all__ = ["stream_reply", "FALLBACK_REPLY"]
+__all__ = ["stream_reply", "FALLBACK_REPLY", "UpstreamCall", "current_call"]

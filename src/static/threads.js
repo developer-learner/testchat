@@ -7,7 +7,9 @@ window.TC = {
   liveBubbles: null,
   currentController: null,
   showThinking: false,
-  modelLoading: false
+  modelLoading: false,
+  // Thread whose edit-and-resend has no reply yet; its saves are held.
+  unsavedRewindId: null
 };
 
 let threadSearchQuery = '';
@@ -215,6 +217,7 @@ window.Threads = (function () {
   function persistThreads() {
     for (var i = 0; i < TC.threads.length; i++) {
       var t = TC.threads[i];
+      if (t.id === TC.unsavedRewindId) continue;
       if (_fingerprint(t) !== _savedThreads[t.id]) {
         _savedThreads[t.id] = _fingerprint(t);
         _enqueueMutation('THREAD_PUT', { id: t.id, thread: _threadPayload(t) });
@@ -266,6 +269,14 @@ window.Threads = (function () {
     copyBtn.className = 'b-act b-copy';
     copyBtn.title = 'Copy message';
     actions.appendChild(copyBtn);
+    if (bubble.classList.contains('user')) {
+      var editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'b-act b-edit';
+      editBtn.title = 'Edit and resend from here';
+      editBtn.setAttribute('data-testid', 'msg-edit-btn');
+      actions.appendChild(editBtn);
+    }
     if (typeof idx === 'number') {
       var delBtn = document.createElement('button');
       delBtn.type = 'button';
@@ -274,7 +285,10 @@ window.Threads = (function () {
       delBtn.setAttribute('data-idx', String(idx));
       actions.appendChild(delBtn);
     }
-    bubble.appendChild(actions);
+    // First child so position:sticky can pin it to the top of the visible
+    // part of a long message (a sticky element only moves within its parent,
+    // downward from where it sits in the flow).
+    bubble.insertBefore(actions, bubble.firstChild);
   }
 
 function addSources(bubble, sources, notice) {

@@ -9,6 +9,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, StrictStr, field_validator
+from starlette.types import Receive, Scope, Send
 
 import src.services.attachments as attachments_mod
 import src.services.imaging as imaging_mod
@@ -86,6 +87,20 @@ _EXTRACT_LIMIT = threading.BoundedSemaphore(
 def _limited_extract(name: str, raw: bytes) -> dict[str, str | int]:
     with _EXTRACT_LIMIT:
         return attachments_mod.extract_file(name, raw)
+
+
+class _StoppableStream(StreamingResponse):
+    """SSE response that cuts off the model request when the browser leaves."""
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        self._call = llm_mod.UpstreamCall()
+        # Each step of the sync generator runs in a copy of this context.
+        llm_mod.current_call.set(self._call)
+        await super().__call__(scope, receive, send)
+
+    async def listen_for_disconnect(self, receive: Receive) -> None:
+        await super().listen_for_disconnect(receive)
+        self._call.cancel()
 
 
 # Sync handler on purpose: the router readiness probe below is a blocking
@@ -190,7 +205,7 @@ def chat(request: ChatRequest) -> StreamingResponse:
                 msg = json.dumps(_messageless_error())
             yield f'event: error\ndata: {{"message": {msg}}}\n\n'.encode()
 
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
+    return _StoppableStream(event_generator(), media_type="text/event-stream")
 
 
 @router.post("/api/v1/attachments")
