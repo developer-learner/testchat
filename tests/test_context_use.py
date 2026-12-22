@@ -1,4 +1,4 @@
-"""How much of the model's context a chat uses, from server to browser (AC-296..AC-298).
+"""How much of the model's context a chat uses, from server to browser (AC-296..AC-298, AC-305).
 
 Surface gate (INV-4): src.main:app only. One stub plays Vortex: ready models,
 the catalog that holds each model's context size, and the chat stream, whose
@@ -136,3 +136,31 @@ def test_count_with_web_search_and_documents(vortex):
     events = _ask(web=True, documents=[{"name": "plan.txt", "text": "Sky-92"}])
     assert [name for name, _ in events] == ["sources", "token", "usage", "done"]
     assert events[2][1] == {"used": 3067, "max": 131072}
+
+
+def _sizes() -> dict:
+    reply = CLIENT.get("/api/v1/context-sizes")
+    assert reply.status_code == 200
+    return reply.json()
+
+
+def test_sizes_list_only_models_with_a_known_size(vortex):
+    """AC-305."""
+    vortex([], {"entries": [{"public_id": "big-model", "ctx_size": 131072},
+                            {"public_id": "unsized-model", "ctx_size": None},
+                            {"public_id": "zero-model", "ctx_size": 0},
+                            {"public_id": "bare-model"}]})
+    assert _sizes() == {"sizes": {"big-model": 131072}}
+
+
+@pytest.mark.parametrize("catalog", [None, {"unexpected": 1}])
+def test_sizes_are_empty_when_vortex_cannot_say(vortex, catalog):
+    """AC-305."""
+    vortex([], catalog)
+    assert _sizes() == {"sizes": {}}
+
+
+def test_sizes_are_empty_without_vortex(monkeypatch):
+    """AC-305."""
+    monkeypatch.setenv("VORTEX_URL", "")
+    assert _sizes() == {"sizes": {}}

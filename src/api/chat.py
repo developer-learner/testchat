@@ -216,7 +216,7 @@ def chat(request: ChatRequest) -> StreamingResponse:
                     yield f'event: think\ndata: {{"content": {content}}}\n\n'.encode()
                 elif item[0] == "usage":
                     limit = (
-                        models_mod.context_limit(request.model)
+                        models_mod.context_limits().get(request.model)
                         if request.model and endpoint_override
                         else None
                     )

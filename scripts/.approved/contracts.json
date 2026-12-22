@@ -1,12 +1,16 @@
 {
   "files": [
-    "src/static/folder.js"
+    "src/api/models.py",
+    "src/static/catalog.js",
+    "src/static/context-use.js"
   ],
   "changed_files": [],
   "no_edit_files": [
-    "src/static/folder.js"
+    "src/api/models.py",
+    "src/static/catalog.js",
+    "src/static/context-use.js"
   ],
-  "erd_version": 151,
+  "erd_version": 152,
   "entry_points": [
     "src.main:app",
     "src.services.llm",
@@ -50,107 +54,18 @@
     "src.services.folder_tools"
   ],
   "test_mapping": {
-    "tests/test_ui_folder.py::test_folder_picked_while_the_page_loads_is_connected": "src/static/folder.js",
-    "tests/test_ui_folder.py::test_folder_removed_while_the_page_loads_stays_removed": "src/static/folder.js"
+    "tests/test_context_use.py::test_sizes_list_only_models_with_a_known_size": "src/api/models.py",
+    "tests/test_context_use.py::test_sizes_are_empty_when_vortex_cannot_say": "src/api/models.py",
+    "tests/test_context_use.py::test_sizes_are_empty_without_vortex": "src/api/models.py",
+    "tests/test_ui_context_use.py::test_new_chat_starts_at_zero": "src/static/context-use.js",
+    "tests/test_ui_context_use.py::test_uncounted_chat_shows_only_the_limit": "src/static/context-use.js",
+    "tests/test_ui_context_use.py::test_failed_first_reply_is_not_shown_as_empty": "src/static/context-use.js",
+    "tests/test_ui_context_use.py::test_picker_does_not_wait_for_the_sizes": "src/static/catalog.js"
   },
   "smoke_checks": {},
   "host_checks": [
     "browser"
   ],
-  "externals": [
-    {
-      "id": "external:vortex-tool-calls",
-      "probe": "curl -sN http://127.0.0.1:9000/v1/chat/completions -H 'Content-Type: application/json' -d '{\"model\":\"qwen4-35b-a3b-splash\",\"stream\":true,\"tools\":[read_file(path,start)],\"messages\":[{\"role\":\"user\",\"content\":\"Read both a.txt and b.txt with the tool, then compare them.\"}]}'",
-      "capture": "captures/vortex-tool-calls.txt",
-      "notes": "Captured 2026-12-22. Each call opens with index, id and name; its arguments follow in fragments by index. Reasoning deltas come first."
-    }
-  ],
-  "modules": {},
-  "module_boundaries": {
-    "src/services/attachments.py": {
-      "responsibility": "Validate and extract one local document",
-      "owns": "Filename, bytes, decoded body",
-      "compatibility": "extract_file(name, raw) returns name,size,data (standard base64),text. Shared Attachment model checks saved records.",
-      "failure": "Reject invalid input with ValueError and a safe explanation.",
-      "producer_tests": [
-        "tests/test_attachment_files.py::test_plain_documents",
-        "tests/test_attachment_files.py::test_pdf_text",
-        "tests/test_attachment_files.py::test_docx_body_and_cells",
-        "tests/test_attachment_files.py::test_unreadable_files"
-      ],
-      "consumers": {
-        "src/api/chat.py": [
-          "tests/test_attachment_files.py::test_upload_bytes",
-          "tests/test_attachment_files.py::test_rejected_upload"
-        ],
-        "src/api/threads.py": [
-          "tests/test_attachment_turns.py::test_store_original_and_text",
-          "tests/test_attachment_turns.py::test_bad_record_preserves_history"
-        ]
-      }
-    },
-    "src/api/threads.py": {
-      "responsibility": "Save message attachments",
-      "owns": "User message attachments in revisioned snapshots",
-      "compatibility": "Both save routes preserve optional Attachment arrays. Old rows omit the field.",
-      "failure": "Invalid writes return 422 and stale writes retain conflict handling.",
-      "producer_tests": [
-        "tests/test_attachment_turns.py::test_store_original_and_text",
-        "tests/test_attachment_turns.py::test_bad_record_preserves_history"
-      ],
-      "consumers": {
-        "src/static/threads.js": [
-          "tests/test_ui_attachments.py::test_display_saved_record"
-        ],
-        "src/static/app.js": [
-          "tests/test_ui_attachments.py::test_restore_after_reload"
-        ]
-      }
-    },
-    "src/api/chat.py": {
-      "responsibility": "Extract raw uploads and deliver selected text to inference",
-      "owns": "POST attachments uses a name query and bytes. ChatRequest accepts optional documents.",
-      "compatibility": "Extraction produces an Attachment. Chat accepts name/text pairs. Missing documents retain legacy behavior.",
-      "failure": "413 or 422 before model dispatch. Keep model identity checks.",
-      "producer_tests": [
-        "tests/test_attachment_files.py::test_upload_bytes",
-        "tests/test_attachment_files.py::test_rejected_upload",
-        "tests/test_attachment_turns.py::test_document_in_user_turn_only",
-        "tests/test_attachment_turns.py::test_budget_rejects_before_inference"
-      ],
-      "consumers": {
-        "src/static/attachments.js": [
-          "tests/test_ui_attachments.py::test_drop_and_invalid_file"
-        ],
-        "src/static/app.js": [
-          "tests/test_ui_attachments.py::test_restore_after_reload",
-          "tests/test_ui_attachments.py::test_isolate_conversations"
-        ]
-      }
-    },
-    "src/static/attachments.js": {
-      "responsibility": "Own the current file selection and document projection",
-      "owns": "Per-composer pending records and upload status",
-      "compatibility": "documentsFor(messages,pending) returns ordered name/text pairs. Window facade exposes read, reset, label, documentsFor and error.",
-      "failure": "Invalid data stays out of the selection. Reset invalidates pending responses.",
-      "producer_tests": [
-        "tests/test_ui_attachments.py::test_collect_in_order"
-      ],
-      "consumers": {
-        "src/static/index.html": [
-          "tests/test_ui_attachments.py::test_preview_and_remove",
-          "tests/test_ui_attachments.py::test_drop_and_invalid_file"
-        ],
-        "src/static/threads.js": [
-          "tests/test_ui_attachments.py::test_display_saved_record"
-        ],
-        "src/static/app.js": [
-          "tests/test_ui_attachments.py::test_restore_after_reload",
-          "tests/test_ui_attachments.py::test_isolate_conversations"
-        ]
-      }
-    }
-  },
   "routes": [
     {
       "id": "route:GET /",
@@ -241,6 +156,12 @@
       "method": "POST",
       "path": "/api/v1/folders/pick",
       "file": "src/api/folders.py"
+    },
+    {
+      "id": "route:GET /api/v1/context-sizes",
+      "method": "GET",
+      "path": "/api/v1/context-sizes",
+      "file": "src/api/models.py"
     }
   ],
   "schemas": [
@@ -469,23 +390,13 @@
         "max": "positive integer or null when the context size is not known"
       },
       "file": "src/api/threads.py"
-    }
-  ],
-  "errors": [
-    {
-      "id": "error:422-validation",
-      "status": 422,
-      "file": "src/api/chat.py"
     },
     {
-      "id": "error:409-revision-conflict",
-      "status": 409,
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "error:503-snapshot-unavailable",
-      "status": 503,
-      "file": "src/api/threads.py"
+      "id": "schema:ContextSizesResponse",
+      "fields": {
+        "sizes": "object: model id to positive integer context size; models without a known size are absent"
+      },
+      "file": "src/api/models.py"
     }
   ],
   "ui": [
@@ -805,7 +716,118 @@
       "id": "ui:context-use",
       "testid": "context-use",
       "file": "src/static/index.html",
-      "description": "Status-line figure after RAM: how much of the model's context the open chat uses (AC-299..AC-301)"
+      "description": "Status-line figure after RAM: how much of the model's context the open chat uses, and the limit alone before the first count (AC-299..AC-301, AC-306, AC-307)"
+    }
+  ],
+  "externals": [
+    {
+      "id": "external:vortex-tool-calls",
+      "probe": "curl -sN http://127.0.0.1:9000/v1/chat/completions -H 'Content-Type: application/json' -d '{\"model\":\"qwen4-35b-a3b-splash\",\"stream\":true,\"tools\":[read_file(path,start)],\"messages\":[{\"role\":\"user\",\"content\":\"Read both a.txt and b.txt with the tool, then compare them.\"}]}'",
+      "capture": "captures/vortex-tool-calls.txt",
+      "notes": "Captured 2026-12-22. Each call opens with index, id and name; its arguments follow in fragments by index. Reasoning deltas come first."
+    }
+  ],
+  "modules": {},
+  "module_boundaries": {
+    "src/services/attachments.py": {
+      "responsibility": "Validate and extract one local document",
+      "owns": "Filename, bytes, decoded body",
+      "compatibility": "extract_file(name, raw) returns name,size,data (standard base64),text. Shared Attachment model checks saved records.",
+      "failure": "Reject invalid input with ValueError and a safe explanation.",
+      "producer_tests": [
+        "tests/test_attachment_files.py::test_plain_documents",
+        "tests/test_attachment_files.py::test_pdf_text",
+        "tests/test_attachment_files.py::test_docx_body_and_cells",
+        "tests/test_attachment_files.py::test_unreadable_files"
+      ],
+      "consumers": {
+        "src/api/chat.py": [
+          "tests/test_attachment_files.py::test_upload_bytes",
+          "tests/test_attachment_files.py::test_rejected_upload"
+        ],
+        "src/api/threads.py": [
+          "tests/test_attachment_turns.py::test_store_original_and_text",
+          "tests/test_attachment_turns.py::test_bad_record_preserves_history"
+        ]
+      }
+    },
+    "src/api/threads.py": {
+      "responsibility": "Save message attachments",
+      "owns": "User message attachments in revisioned snapshots",
+      "compatibility": "Both save routes preserve optional Attachment arrays. Old rows omit the field.",
+      "failure": "Invalid writes return 422 and stale writes retain conflict handling.",
+      "producer_tests": [
+        "tests/test_attachment_turns.py::test_store_original_and_text",
+        "tests/test_attachment_turns.py::test_bad_record_preserves_history"
+      ],
+      "consumers": {
+        "src/static/threads.js": [
+          "tests/test_ui_attachments.py::test_display_saved_record"
+        ],
+        "src/static/app.js": [
+          "tests/test_ui_attachments.py::test_restore_after_reload"
+        ]
+      }
+    },
+    "src/api/chat.py": {
+      "responsibility": "Extract raw uploads and deliver selected text to inference",
+      "owns": "POST attachments uses a name query and bytes. ChatRequest accepts optional documents.",
+      "compatibility": "Extraction produces an Attachment. Chat accepts name/text pairs. Missing documents retain legacy behavior.",
+      "failure": "413 or 422 before model dispatch. Keep model identity checks.",
+      "producer_tests": [
+        "tests/test_attachment_files.py::test_upload_bytes",
+        "tests/test_attachment_files.py::test_rejected_upload",
+        "tests/test_attachment_turns.py::test_document_in_user_turn_only",
+        "tests/test_attachment_turns.py::test_budget_rejects_before_inference"
+      ],
+      "consumers": {
+        "src/static/attachments.js": [
+          "tests/test_ui_attachments.py::test_drop_and_invalid_file"
+        ],
+        "src/static/app.js": [
+          "tests/test_ui_attachments.py::test_restore_after_reload",
+          "tests/test_ui_attachments.py::test_isolate_conversations"
+        ]
+      }
+    },
+    "src/static/attachments.js": {
+      "responsibility": "Own the current file selection and document projection",
+      "owns": "Per-composer pending records and upload status",
+      "compatibility": "documentsFor(messages,pending) returns ordered name/text pairs. Window facade exposes read, reset, label, documentsFor and error.",
+      "failure": "Invalid data stays out of the selection. Reset invalidates pending responses.",
+      "producer_tests": [
+        "tests/test_ui_attachments.py::test_collect_in_order"
+      ],
+      "consumers": {
+        "src/static/index.html": [
+          "tests/test_ui_attachments.py::test_preview_and_remove",
+          "tests/test_ui_attachments.py::test_drop_and_invalid_file"
+        ],
+        "src/static/threads.js": [
+          "tests/test_ui_attachments.py::test_display_saved_record"
+        ],
+        "src/static/app.js": [
+          "tests/test_ui_attachments.py::test_restore_after_reload",
+          "tests/test_ui_attachments.py::test_isolate_conversations"
+        ]
+      }
+    }
+  },
+  "errors": [
+    {
+      "id": "error:422-validation",
+      "status": 422,
+      "file": "src/api/chat.py"
+    },
+    {
+      "id": "error:409-revision-conflict",
+      "status": 409,
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "error:503-snapshot-unavailable",
+      "status": 503,
+      "file": "src/api/threads.py"
     }
   ]
 }

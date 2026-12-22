@@ -1,4 +1,4 @@
-"""The context readout in the status line (AC-299..AC-301).
+"""The context readout in the status line (AC-299..AC-301, AC-306..AC-308).
 
 Chat replies are routed, so each test chooses the counts the browser is sent.
 """
@@ -92,3 +92,63 @@ def test_count_belongs_to_the_chat_and_survives_reload(page: Page, ask, hydrated
     _shows(page, "")
     page.get_by_test_id("thread-item").last.click()
     _shows(page, "Context 12K/131K (9%)")
+
+
+@pytest.fixture
+def sized(page: Page):
+    """beta-model has a known limit, alpha-model has none. Use before ask."""
+    page.route("**/api/v1/context-sizes", lambda r: r.fulfill(json={"sizes": {"beta-model": 131072}}))
+
+
+def test_new_chat_starts_at_zero(page: Page, sized, ask):
+    """AC-306: the limit is the picked model's, and a reply brings the real count."""
+    page.set_viewport_size({"width": 1400, "height": 800})
+    _shows(page, "Context 0/131K (0%)")
+    page.get_by_test_id("model-select").select_option("alpha-model")
+    _shows(page, "")
+    page.get_by_test_id("model-select").select_option("beta-model")
+    _shows(page, "Context 0/131K (0%)")
+    ask(12000, 131072)
+    _shows(page, "Context 12K/131K (9%)")
+    page.set_viewport_size({"width": 820, "height": 800})
+    page.get_by_test_id("new-thread-btn").click()
+    page.get_by_test_id("model-select").select_option("beta-model")
+    _shows(page, "Context 0%")
+
+
+def test_uncounted_chat_shows_only_the_limit(page: Page, sized, ask, hydrated):
+    """AC-307: a chat saved without a count is never shown as empty."""
+    page.set_viewport_size({"width": 1400, "height": 800})
+    ask(None)
+    _shows(page, "Context –/131K")
+    expect(page.get_by_test_id("context-use")).to_have_attribute("title", re.compile("Not counted yet"))
+    page.reload()
+    hydrated()
+    _shows(page, "Context –/131K")
+    page.set_viewport_size({"width": 820, "height": 800})
+    _shows(page, "Context –")
+    page.set_viewport_size({"width": 1400, "height": 800})
+    ask(12000, 131072)
+    _shows(page, "Context 12K/131K (9%)")
+
+
+def test_failed_first_reply_is_not_shown_as_empty(page: Page, sized, ask):
+    """AC-307."""
+    page.set_viewport_size({"width": 1400, "height": 800})
+    _shows(page, "Context 0/131K (0%)")
+    page.route("**/api/v1/chat", lambda r: r.fulfill(
+        content_type="text/event-stream", body='event: error\ndata: {"message": "No answer."}\n\n'))
+    page.get_by_test_id("message-input").fill("What is the rent?")
+    page.get_by_test_id("send-btn").click()
+    expect(page.get_by_test_id("msg-assistant")).to_have_text("No answer.")
+    _shows(page, "Context –/131K")
+
+
+def test_picker_does_not_wait_for_the_sizes(page: Page, app_url, hydrated):
+    """AC-308: with the sizes never answered the models are listed and usable."""
+    page.route("**/api/v1/context-sizes", lambda r: None)
+    page.goto(app_url)
+    hydrated()
+    page.get_by_test_id("model-select").select_option("beta-model")
+    expect(page.get_by_test_id("send-btn")).to_be_enabled()
+    _shows(page, "")

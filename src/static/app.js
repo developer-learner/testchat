@@ -447,7 +447,6 @@
               var am = { role: 'assistant', content: replyText, ts: now, model: streamModel || '', steps, context: contextUse };
               if (pendingSources.length) am.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
               currentThread.messages.push(am);
-              window.ContextUse.refresh();
               if (pendingSources.length || pendingNotice) setTimeout(function () { Threads.addSources(replyBubble, pendingSources, pendingNotice); }, 0);
               renderReply(replyBubble, replyText);
               Threads.addBubbleChrome(replyBubble, MD.stripThink(replyText), now, streamModel || '', currentThread.messages.length - 1);
@@ -587,6 +586,7 @@
           if (chunkCount && dur > 0.5) {
             statusTps.textContent = 'avg ' + (chunkCount / dur).toFixed(1) + ' tok/s';
           }
+          window.ContextUse.refresh();   // also after a failed or stopped reply, which has no count
           input.focus();
           // Safety net: a stream that ended with no final event.
           if (isEdit && TC.unsavedRewindId === currentThread.id) undoEdit(FALLBACK_REPLY);
