@@ -5,7 +5,7 @@
 
 ---
 
-## 2026-12-22 — Matrix theme review and context readout (direct, no freeze)
+## 2026-12-22 — Matrix theme review and context readout (v150, ratify)
 
 - **CEO decisions from a before/after preview:** green text on 3D vivid (was
   blue); a square "V" Vortex button; one size and border for the top-bar buttons,
@@ -13,17 +13,20 @@
   box; "Context x/max (%)" after RAM. Message boxes keep fitting their text.
 - **Unchanged:** Matrix still opens in Classic rain (AC-54 test).
 - **Built direct (D-132)** on top of PR #15. Frozen spec and tests untouched.
-- **Owed at the next freeze:** tests for the context readout. AC-185 says the
-  Vortex control is labelled "Manage models in Vortex ↗"; that wording is now
-  its tooltip and accessible label, and the visible text is "V".
-- **Checked:** `313/313` on the Mac, coverage 88%, `ruff` and `mypy` clean. Live
-  with Qwen4 through Vortex: plain chat, folder question, reload; web search and
-  documents with made-up search results.
-- **Random test failures, cause not found:** attachment browser tests fail now
-  and then when two suites run at once (a chosen file never shows its chip): 2 of
-  6 runs on `f9cabdf`, 2 of 6 with these changes. Delaying the history load did
-  not reproduce it. `test_thinking_placeholder_shows_then_clears` failed once
-  under load, then passed 10 of 10 on both versions.
+- **Frozen as v150** (run `20261222T131131Z-f38a41`): `AC-296`..`AC-303`, 17 new
+  test cases, no source change. `AC-302` replaces `AC-185` for the visible "V".
+- **Random attachment test failures, cause found:** with no saved chats the page
+  made one when the history answer arrived, and that cleared a file already picked
+  or still uploading. Users could hit it on first use. Fixed direct in `d9e62d0`
+  (`AC-303`): 2 of 8 loaded runs failed before, 0 of 8 after.
+- **Not fixed:** a folder picked in that same moment is not connected either
+  (`folder.js` `forOpenChat`, from reading the code; not reproduced).
+- **Checked:** `330/330` on the Mac and the full suite in the VM, coverage 89%,
+  `ruff` and `mypy` clean. Each new feature test fails on `f9cabdf`; the two
+  no-count cases pass there by design. Live with Qwen4 through Vortex: plain
+  chat, folder question, reload; web search and documents with made-up results.
+- **One-off:** `test_thinking_placeholder_shows_then_clears` failed once under
+  load, then passed 10 of 10 on both versions. Cause not found.
 
 ## 2026-12-22 — One + button for files and folders (v149, ratify)
 
