@@ -5,6 +5,22 @@
 
 ---
 
+## 2026-12-22 — Context limit before the first reply (v152, ratify)
+
+- **CEO request:** the readout was blank until a reply arrived and looked broken.
+  A new chat now shows "Context 0/131K (0%)"; a chat without a count yet shows
+  "Context –/131K", because its size is unknown until the model next replies.
+- **Built direct (D-132)** in `1cd1584`. The limits come from their own request,
+  `GET /api/v1/context-sizes`, after the model list: Vortex answers one request at
+  a time, and asking inside the list doubled its time from 0.4 to 0.8 seconds.
+- **Frozen as v152** (run `20261222T161103Z-840e56`): `AC-305`..`AC-308`, 8 new test cases, no
+  source change. `AC-301` is superseded only for chats without a count.
+- **Limit not known:** the readout stays blank until a reply (some models, such as
+  `nemochonk-nano-95b`, have no size in Vortex).
+- **Checked:** `343/343` on the Mac and the full suite in the VM, coverage 89%,
+  `ruff` and `mypy` clean. 7 of the 8 cases fail on `4e91eb5`; the "picker does not
+  wait" case guards against a slowdown. Live with Qwen4 through Vortex.
+
 ## 2026-12-22 — Folder picked while the page loads (v151, ratify)
 
 - **CEO request:** fix the folder version of the attachment bug below.
