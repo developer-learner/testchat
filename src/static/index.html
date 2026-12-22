@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/current-chat.css">
   <link rel="stylesheet" href="/static/sidebar-resize.css">
+  <link rel="stylesheet" href="/static/folder.css">
 </head>
 <body>
   <div class="app-wrapper">
@@ -35,6 +36,7 @@
         </div>
         <span class="current-chat-title" id="current-thread-title" data-testid="current-thread-title" title=""></span>
         <input type="text" class="current-chat-title-input" id="current-thread-title-input" data-testid="current-thread-title-input" autocomplete="off" hidden>
+        <button type="button" class="theme-toggle folder-btn" id="folder-btn" data-testid="folder-btn">📁 Folder</button>
         <button type="button" class="theme-toggle" id="settings-toggle" data-testid="settings-toggle" title="System prompt">⚙</button>
         <button type="button" class="theme-toggle no-auto-margin" id="theme-toggle" data-testid="theme-toggle" title="Switch theme">☀️</button>
         <button type="button" class="theme-toggle no-auto-margin rain-toggle" id="rain-toggle" data-testid="rain-toggle" title="3D rain (matrix only)" aria-pressed="false" hidden>3D</button>
@@ -87,12 +89,31 @@
     </div>
   </div>
 
+  <div class="modal-overlay" id="folder-modal" data-testid="folder-modal" hidden>
+    <div class="modal">
+      <div class="modal-title">Folder for this chat</div>
+      <p class="modal-hint">The model can list, search and read files here to answer you. It can't change anything. Hidden, password and key files are skipped.</p>
+      <div class="folder-row">
+        <input type="text" id="folder-path-input" data-testid="folder-path-input" aria-label="Folder path" placeholder="/Users/you/Documents/notes" autocomplete="off" spellcheck="false">
+        <button type="button" id="folder-browse" data-testid="folder-browse">Browse…</button>
+      </div>
+      <p id="folder-error" data-testid="folder-error" class="modal-status" role="alert"></p>
+      <div class="modal-actions">
+        <button type="button" id="folder-remove" data-testid="folder-remove">Remove folder</button>
+        <button type="button" id="folder-cancel" data-testid="folder-cancel">Cancel</button>
+        <button type="button" id="folder-connect" data-testid="folder-connect" class="primary">Connect</button>
+      </div>
+    </div>
+  </div>
+
   <script src="/static/rain.js"></script>
   <script src="/static/rain3d.js"></script>
   <script src="/static/markdown.js"></script>
   <script src="/static/threads.js"></script>
   <script src="/static/current-chat.js"></script>
   <script src="/static/sidebar-resize.js"></script>
+  <script src="/static/folder-steps.js"></script>
+  <script src="/static/folder.js"></script>
   <script src="/static/chrome.js"></script>
   <script src="/static/catalog.js"></script>
   <script src="/static/app.js"></script>
