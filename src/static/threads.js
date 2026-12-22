@@ -7,7 +7,9 @@ window.TC = {
   liveBubbles: null,
   currentController: null,
   showThinking: false,
-  modelLoading: false
+  modelLoading: false,
+  // Thread whose edit-and-resend has no reply yet; its saves are held.
+  unsavedRewindId: null
 };
 
 let threadSearchQuery = '';
@@ -215,6 +217,7 @@ window.Threads = (function () {
   function persistThreads() {
     for (var i = 0; i < TC.threads.length; i++) {
       var t = TC.threads[i];
+      if (t.id === TC.unsavedRewindId) continue;
       if (_fingerprint(t) !== _savedThreads[t.id]) {
         _savedThreads[t.id] = _fingerprint(t);
         _enqueueMutation('THREAD_PUT', { id: t.id, thread: _threadPayload(t) });
