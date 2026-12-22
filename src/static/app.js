@@ -326,6 +326,7 @@
             renderQueued = false;
             if (streamEnded) return;
             renderReply(replyBubble, replyText, true);
+            if (steps && steps.length) window.FolderSteps.show(replyBubble, steps);
             // Only auto-scroll when the stream's thread is the one on screen.
             // A background stream must never yank a past chat back to the
             // bottom.
@@ -356,6 +357,8 @@
         webToggle.classList.remove('active');
         var pendingSources = [];
         var pendingNotice = '';
+        const steps = currentThread.folder ? [] : undefined;
+        if (steps) bodyObj.folder = currentThread.folder;
 
         // Store the prompt now, not when the reply ends: a slow model can take
         // minutes, and a reload in that time must not lose it.
@@ -412,6 +415,9 @@
                 pendingSources = sd.sources || [];
                 pendingNotice = sd.notice || '';
               } catch (err) { /* sources JSON parse failure — ignore, sources stay empty */ }
+            } else if (eventType === 'step') {
+              steps.push(JSON.parse(dataStr).label);
+              queueRender();
             } else if (eventType === 'token') {
               try {
                 var parsed = JSON.parse(dataStr);
@@ -434,12 +440,13 @@
               streamEnded = true;
               keepEdit();
               var now = Date.now() / 1000;
-              var am = { role: 'assistant', content: replyText, ts: now, model: streamModel || '' };
+              var am = { role: 'assistant', content: replyText, ts: now, model: streamModel || '', steps };
               if (pendingSources.length) am.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
               currentThread.messages.push(am);
               if (pendingSources.length || pendingNotice) setTimeout(function () { Threads.addSources(replyBubble, pendingSources, pendingNotice); }, 0);
               renderReply(replyBubble, replyText);
               Threads.addBubbleChrome(replyBubble, MD.stripThink(replyText), now, streamModel || '', currentThread.messages.length - 1);
+              window.FolderSteps.show(replyBubble, steps);
               Threads.maybeRetitle(currentThread);
               Threads.persistThreads();
             } else if (eventType === 'error') {
@@ -463,13 +470,14 @@
               if (errPartial) {
                 keepEdit();
                 var errNow = Date.now() / 1000;
-                var errAssistant = { role: 'assistant', content: errPartial, ts: errNow, model: streamModel || '' };
+                var errAssistant = { role: 'assistant', content: errPartial, ts: errNow, model: streamModel || '', steps };
                 if (pendingSources.length) {
                   errAssistant.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
                 }
                 currentThread.messages.push(errAssistant);
                 renderReply(replyBubble, replyText);
                 Threads.addBubbleChrome(replyBubble, errPartial, errNow, streamModel || '', currentThread.messages.length - 1);
+                window.FolderSteps.show(replyBubble, steps);
                 if (pendingSources.length || pendingNotice) {
                   setTimeout(function () { Threads.addSources(replyBubble, pendingSources, pendingNotice); }, 0);
                 }
@@ -528,13 +536,14 @@
             // the partial reply and its sources; only the abort path stays
             // silent about the error, the network case surfaces a bubble.
             var caughtNow = Date.now() / 1000;
-            var caughtMsg = { role: 'assistant', content: caughtPartial, ts: caughtNow, model: streamModel || '' };
+            var caughtMsg = { role: 'assistant', content: caughtPartial, ts: caughtNow, model: streamModel || '', steps };
             if (pendingSources.length) {
               caughtMsg.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
             }
             currentThread.messages.push(caughtMsg);
             renderReply(replyBubble, replyText);
             Threads.addBubbleChrome(replyBubble, caughtPartial, caughtNow, streamModel || '', currentThread.messages.length - 1);
+            window.FolderSteps.show(replyBubble, steps);
             if (pendingSources.length || pendingNotice) {
               setTimeout(function () { Threads.addSources(replyBubble, pendingSources, pendingNotice); }, 0);
             }
