@@ -1,4 +1,4 @@
-.folder-btn { width: auto; max-width: 14em; padding: 0 0.8em; align-self: stretch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85em; }
+.folder-btn { flex-shrink: 0; width: auto; max-width: 14em; padding: 0 0.8em; align-self: stretch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85em; }
 .folder-btn.on { font-weight: 600; }
 .folder-row { display: flex; gap: 0.5em; margin-top: 0.8em; }
 .folder-row input { flex: 1; min-width: 0; padding: 0.5em; font: inherit; }
