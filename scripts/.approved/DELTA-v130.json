@@ -1,0 +1,42 @@
+{
+  "changed_contract_ids": [
+    "schema:ChatRequest",
+    "schema:ModelInfo",
+    "ui:model-select"
+  ],
+  "changed_tests": [
+    "tests/test_ui_vortex_identity.py::test_disappears_and_returns[chromium]",
+    "tests/test_ui_vortex_identity.py::test_same_name_new_variant_is_not_consent[chromium]",
+    "tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict[chromium]",
+    "tests/test_ui_vortex_identity.py::test_show_identity_and_require_choice[chromium]",
+    "tests/test_ui_vortex_identity.py::test_switch_threads_restores_pin[chromium]",
+    "tests/test_vortex_identity.py::test_changed_after_probe",
+    "tests/test_vortex_identity.py::test_chat_matching_pin",
+    "tests/test_vortex_identity.py::test_discover_descriptor",
+    "tests/test_vortex_identity.py::test_never_fall_back_or_send_stale_selection",
+    "tests/test_vortex_identity.py::test_public_model_response",
+    "tests/test_vortex_identity.py::test_stream_sends_identity_header"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/services/models.py",
+    "src/api/models.py",
+    "src/services/llm.py",
+    "src/api/chat.py",
+    "src/static/catalog.js",
+    "src/static/threads.js",
+    "src/static/app.js"
+  ],
+  "inventory_files": [
+    "src/services/models.py",
+    "src/api/models.py",
+    "src/services/llm.py",
+    "src/api/chat.py",
+    "src/static/catalog.js",
+    "src/static/threads.js",
+    "src/static/app.js"
+  ]
+}

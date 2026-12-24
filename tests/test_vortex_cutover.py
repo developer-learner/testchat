@@ -127,8 +127,18 @@ def test_manage_in_vortex_link_targets_router(page: Page, app_url: str) -> None:
     expect(link).to_have_attribute("target", "_blank")
 
 
+def test_manage_control_shows_v_and_is_named_in_full(page: Page, app_url: str) -> None:
+    """AC-302."""
+    _route_models(page, _READY_BOTH)
+    page.goto(app_url)
+    link = page.get_by_test_id("manage-in-vortex")
+    expect(link).to_have_text("V")
+    expect(link).to_have_accessible_name("Manage models in Vortex ↗")
+    expect(link).to_have_attribute("title", "Manage models in Vortex ↗")
+
+
 def test_vortex_group_and_manage_disabled_when_unreachable(
-    page: Page, app_url: str
+    page: Page, app_url: str, hydrated
 ) -> None:
     payload = {
         "models": _READY_BOTH["models"],
@@ -136,6 +146,7 @@ def test_vortex_group_and_manage_disabled_when_unreachable(
     }
     _route_models(page, payload)
     page.goto(app_url)
+    hydrated()
     expect(page.get_by_test_id("manage-in-vortex")).to_have_attribute(
         "aria-disabled", "true"
     )
@@ -148,9 +159,10 @@ def test_vortex_group_and_manage_disabled_when_unreachable(
     expect(select).to_have_value("local-a")
 
 
-def test_active_model_source_indicator(page: Page, app_url: str) -> None:
+def test_active_model_source_indicator(page: Page, app_url: str, hydrated) -> None:
     _route_models(page, _READY_BOTH)
     page.goto(app_url)
+    hydrated()
     select = page.get_by_test_id("model-select")
     select.select_option("qwen-vortex")
     expect(page.get_by_test_id("active-model-source")).to_have_text("via Vortex")

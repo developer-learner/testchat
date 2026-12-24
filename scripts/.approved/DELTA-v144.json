@@ -1,0 +1,46 @@
+{
+  "changed_contract_ids": [
+    "src.services.imaging",
+    "src.services.vision",
+    "ui:attachment-thumb"
+  ],
+  "changed_tests": [
+    "tests/test_attachment_images.py::test_image_record",
+    "tests/test_attachment_images.py::test_images_reach_vision_model",
+    "tests/test_attachment_images.py::test_refusals_before_inference",
+    "tests/test_attachment_images.py::test_saved_image_record",
+    "tests/test_attachment_images.py::test_scan_pages_and_resizing",
+    "tests/test_attachment_images.py::test_scanned_pdf_record",
+    "tests/test_attachment_images.py::test_unusable_images_refused",
+    "tests/test_ui.py::test_reload_after_current_deleted_opens_newest_remaining[chromium]",
+    "tests/test_ui_attachment_images.py::test_image_kept_for_follow_ups[chromium]",
+    "tests/test_ui_attachment_images.py::test_image_preview_and_send[chromium]",
+    "tests/test_ui_attachment_images.py::test_images_and_documents_split[chromium]"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/services/vision.py",
+    "src/services/imaging.py",
+    "src/services/attachments.py",
+    "src/services/llm.py",
+    "src/api/chat.py",
+    "src/static/attachments.js",
+    "src/static/index.html",
+    "src/static/app.js"
+  ],
+  "inventory_files": [
+    "src/services/vision.py",
+    "src/services/imaging.py",
+    "src/services/attachments.py",
+    "src/services/llm.py",
+    "src/api/chat.py",
+    "src/static/attachments.js",
+    "src/static/index.html",
+    "src/static/app.js",
+    "src/api/threads.py",
+    "src/static/threads.js"
+  ]
+}

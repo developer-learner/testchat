@@ -1,0 +1,97 @@
+
+### interface (src/services/folder_search.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+"""Search the text of every readable file in a connected folder."""
+
+import time
+from pathlib import Path
+
+from src.services import folder_files, folder_text
+
+MAX_HITS = 40
+SEARCH_SECONDS = 20.0
+
+
+def search(root: Path, query: str) -> str:
+    """Lines holding every word, plus files whose name does."""
+    words = query.lower().split()
+    names, cut = folder_files.list_files(root)
+    hits: list[str] = []
+    unread = 0
+    stop = time.monotonic() + SEARCH_SECONDS
+    for name in names:
+        if len(hits) >= MAX_HITS or time.monotonic() > stop:
+            cut = True
+            break
+        if words and all(w in name.lower() for w in words):
+            hits.append(f"{name}: (file name matches)")
+        try:
+            text = folder_text.read_text(root / name)
+        except (ValueError, OSError):
+            text = ""
+        unread += not text
+        lines = (ln.strip() for ln in text.splitlines())
+        found = [x for x in lines if words and all(w in x.lower() for w in words)]
+        hits += [f"{name}: {ln[:300]}" for ln in found[:5]]
+    notes = ["No match. Try one shorter word."] if not hits else []
+    if unread:
+        notes.append(f"({unread} files have no searchable text, such as photos)")
+    if cut:
+        notes.append("(Search stopped early; there may be more matches)")
+    return "\n".join(hits[:MAX_HITS] + notes)
+```
+Create src/services/folder_read.py with exactly this content. Write nothing else.
+
+```python
+"""Show the model one file from a connected folder."""
+
+from pathlib import Path
+from typing import NamedTuple
+
+from src.services import folder_files, folder_text, imaging, vision
+
+SECTION = 12_000
+
+
+class Lookup(NamedTuple):
+    text: str
+    step: str
+    images: list[tuple[str, str]] = []
+
+
+def read_file(root: Path, name: str, start: int, can_see: bool) -> Lookup:
+    path = folder_files.find_file(root, name)
+    shown = path.relative_to(root).as_posix()
+    step = f"Read {shown}"
+    kind = path.suffix.lower()
+    media = vision.IMAGE_EXTENSIONS.get(kind, ("", "application/pdf"))[1]
+    text = "" if kind in vision.IMAGE_EXTENSIONS else folder_text.read_text(path)
+    if text or kind not in (".pdf", *vision.IMAGE_EXTENSIONS):
+        end = start + SECTION
+        head = f"{shown}, characters {start}-{min(end, len(text))} of {len(text)}."
+        if end < len(text):
+            head += f" For more, call read_file with start={end}."
+        return Lookup(f"{head}\n\n{text[start:end]}", step)
+    if not can_see:
+        return Lookup(f"{shown} is a picture or scan. The selected model cannot see images.", step)
+    images = imaging._parts(shown, media, path.read_bytes())
+    if len(images) > imaging.MAX_IMAGE_PARTS:
+        return Lookup(f"{shown} is a scan with too many pages to view.", step)
+    return Lookup(f"{shown} is shown in the next message.", step, images)
+```
+
+Write EXACTLY one file: src/services/folder_read.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+Reply with ONLY this, nothing before or after it:
+=== FILE: src/services/folder_read.py ===
+<the complete file content>
+=== END FILE ===
+Your reply's VERY FIRST line must be the === FILE: line — unless the brief
+cannot be done as written: then reply with exactly one line and nothing else,
+=== SPEC PROBLEM: <one sentence naming the problem> ===, which is always
+better than working around the brief and is never counted against you.
+Do not analyze,
+plan, or explain anything — every design decision is already made in the
+brief; transcribe it into working code immediately.

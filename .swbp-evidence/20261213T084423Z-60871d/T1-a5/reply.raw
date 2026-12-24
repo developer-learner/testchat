@@ -1,0 +1,16 @@
+<<<<<<< SEARCH
+from typing import Any
+=======
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+def _extract_text_bytes(raw: io.RawIOBase | io.BytesIO, ext: str) -> str:
+=======
+def _extract_text_bytes(raw: bytes, ext: str) -> str:
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        text_content: str = _extract_text_bytes(io.BytesIO(raw), ext)
+=======
+        text_content: str = _extract_text_bytes(raw, ext)
+>>>>>>> REPLACE

@@ -322,3 +322,32 @@ section (current-chat title + highlight + newest-on-refresh; sidebar resize
 drag/clamp/persist/reset; no-model placeholder and send guidance; unloaded-pick
 confirm-and-revert; clean copy after reload; two-tab conflict latch and reload
 recovery).
+
+
+## In plain words
+
+Choose or drop files beside the question. Each conversation retains its own originals and readable text in the local history. Reopening a chat restores the file labels. Only names and text accompany future questions to the chosen model. Changing chats resets unsent files. Delete a message to remove its documents from future turns. Existing backup retention applies.
+
+## Modules
+
+| File | Job | Owns | Offers | Depends on |
+| --- | --- | --- | --- | --- |
+| src/services/attachments.py | Extract local files | original bytes and text | Attachment, extract_file | pypdf, python-docx |
+| src/api/threads.py | Validate saved user messages | attachment records inside thread revisions | validate_attachments, existing thread routes | src/services/attachments.py |
+| src/api/chat.py | Handle uploads and inference | request document projection | extract_attachment, ChatRequest | src/services/attachments.py |
+| src/static/attachments.js | Prepare and display files | draft selection and generation | read, reset, label, documentsFor, error | src/api/chat.py |
+| src/static/index.html | Provide accessible composer controls | picker and live region | controls by test ID | src/static/attachments.js |
+| src/static/threads.js | Restore messages and change threads | active conversation and save queue | existing thread actions | src/api/threads.py and src/static/attachments.js |
+| src/static/app.js | Send the question | user bubble, raw question and request body | existing submit handler | src/static/threads.js and src/static/attachments.js and src/api/chat.py |
+
+### Shared behavior
+
+**src/services/attachments.py** — Filename, bytes, decoded body. extract_file(name, raw) returns name,size,data (standard base64),text. Shared Attachment model checks saved records. Reject invalid input with ValueError and a safe explanation. Consumers include src/api/chat.py, src/api/threads.py.
+
+**src/api/threads.py** — User message attachments in revisioned snapshots. Both save routes preserve optional Attachment arrays. Old rows omit the field. Invalid writes return 422 and stale writes retain conflict handling. Consumers include src/static/threads.js, src/static/app.js.
+
+**src/api/chat.py** — POST attachments uses a name query and bytes. ChatRequest accepts optional documents.. Extraction produces an Attachment. Chat accepts name/text pairs. Missing documents retain legacy behavior. 413 or 422 before model dispatch. Keep model identity checks. Consumers include src/static/attachments.js, src/static/app.js.
+
+**src/static/attachments.js** — Per-composer pending records and upload status. documentsFor(messages,pending) returns ordered name/text pairs. Window facade exposes read, reset, label, documentsFor and error. Invalid data stays out of the selection. Reset invalidates pending responses. Consumers include src/static/index.html, src/static/threads.js, src/static/app.js.
+
+Original bytes use standard base64 in the existing snapshot. Roll back by preserving a copy of the new snapshot before opening it in a legacy writer that can drop unknown fields. No migration of older chats. Four files per message, 5 MiB per file and 24000 UTF-8 bytes of combined document text per request are initial resource limits. This byte ceiling cannot guarantee space in any particular model. Keep context errors visible. Scans require OCR outside this milestone.

@@ -7,6 +7,37 @@
 
 ## Up Next
 
+### ~~A model picked before history loads is silently dropped~~ — DONE 2026-12-14, spec v146
+**Priority:** ~~P3~~ — delivered in spec v146 (CEO decision: disable `model-select` until initial `GET /api/v1/threads` hydration completes, including throughout `history unavailable — retrying`). Original entry retained.
+
+**What happens:** when the page opens, the model picker is usable before the
+saved conversations have finished loading. If you pick a model in that
+window, the choice belongs to no conversation. When the conversations
+arrive, the page shows the open conversation's earlier choice instead (or
+"Model unavailable — select a model"), and your pick is gone without a
+message. Normally the window is a few milliseconds. It stays open while the
+status bar shows "history unavailable — retrying": the picker works
+throughout, and every pick made then is lost.
+
+**Why (code):** `src/static/catalog.js` stores a pick under
+`TC.activeThreadId`, which is still `null` until `GET /api/v1/threads`
+hydrates (`src/static/app.js`, initial load). The hydrate path then calls
+`restoreSelection()` for the newest thread, which reads that thread's own
+stored pick.
+
+**Repro:** delay the page's first `GET /api/v1/threads` by 1 s (a browser
+init script that wraps `fetch`), open the app with one identity-bearing model,
+reload with a new variant of it, pick the model, reload: the picker shows
+"Model unavailable" instead of the pick. The unchanged v144 bodies of
+`tests/test_ui_vortex_identity.py::test_same_name_new_variant_is_not_consent`
+and `::test_switch_threads_restores_pin` fail every run under that delay;
+the v145 tests avoid it by waiting for history to load (`hydrated` fixture).
+
+**Done when (to decide):** either the picker is disabled until history has
+loaded, or a pick made before then is applied to the thread that opens. Needs
+a product call, then a TPM spec with a frozen test that delays the threads
+GET.
+
 ### ~~Retire testchat's local model loader (Vortex owns lifecycle)~~ — DONE 2026-12-02, spec v129
 **Priority:** ~~P1~~ — delivered: refreeze v129 + D-132 direct deletion; see `tasks/CURRENT.md` and `docs/archive/local-loader.md`. Original entry retained.
 
@@ -45,8 +76,8 @@ status.py and catalog.js.
 **Delivery:** TPM spec + refreeze (tests and ACs change), then a milestone
 run or D-132 direct deletion if the TPM judges it deterministic.
 
-### Fix CI flake: delete-then-reload browser test
-**Priority:** P2 — rides the next refreeze
+### ~~Fix CI flake: delete-then-reload browser test~~ — DONE 2026-12-13, spec v144
+**Priority:** ~~P2~~ — delivered in the attachments M2 refreeze: the test now waits until the server holds one thread before `page.reload()`. Original entry retained.
 
 `tests/test_ui.py::test_reload_after_current_deleted_opens_newest_remaining`
 reloads before the per-thread DELETE settles; failed once on `main` CI at
@@ -273,7 +304,8 @@ unrelated subsystems.
 **Rough size:** `check-test-surface.py` or a new refreeze lint — shipped as the
 latter.
 
-### S6 residual — 9 sandbox-frozen whole-world mocks still held in the suite
+### ~~S6 residual — 9 sandbox-frozen whole-world mocks still held in the suite~~ — OBSOLETE 2026-12-13
+**Closed:** the cited sites were deleted with the local loader in v129; the mocks left in `test_models_api.py` / `test_models_service.py` answer only `/v1/models` URLs (verified 2026-12-13). Original entry retained.
 **Priority:** P3
 **Why:** D-128 scopes S6's whole-world-mock check to delta-touched tests;
 test_models_api.py:140,166,319 and test_models_service.py:159,181,190,202,214,357
@@ -471,7 +503,8 @@ already in the inventory pre-v66. See
 needs TPM spec coverage if pipeline work resumes
 **Rough size:** Spec-only (code done)
 
-### status.py RAM-helper coverage — the standing gap behind the coverage floor
+### ~~status.py RAM-helper coverage — the standing gap behind the coverage floor~~ — OBSOLETE 2026-12-13
+**Closed:** the loader removal (v129) shrank `src/api/status.py` to 34 statements, now 88% covered (only the two exception branches miss). Total coverage 88%; the CI floor moved 79 → 85 on 2026-12-13. Original entry retained.
 **Priority:** P2
 **Why:** `src/api/status.py` sits at **38% (61 of 99 statements never executed
 by any test)** — far the worst file in the tree; next worst is storage.py at
@@ -572,6 +605,7 @@ per the repo rules.
 ## Later (existing)
 
 - ~~Mobile/responsive layout (sidebar needs touch treatment)~~ — REMOVED 2026-08-08 (CEO: not needed)
+- ~~Excel attachments (`.xlsx`; decide whether legacy `.xls` matters) — next attachments milestone (M3)~~ — DONE 2026-12-14, spec v146 (CEO: `.xlsx` only; legacy `.xls` refused with 422)
 - Export/import conversations
 - ~~Search across threads~~ — DONE: shipped M18–M20 (AC-63..71); the sidebar search matches
   BOTH thread titles and message content (`src/static/threads.js:374-377`), hit
@@ -593,7 +627,8 @@ show that this intentional safety fallback creates material recurring cost.
 
 ## Icebox (someday/maybe)
 
-- Image/file upload support
+- ~~Image/file upload support~~ — DONE: documents in attachments M1 (v135–v143), images and scanned PDFs in M2 (v144), Excel `.xlsx` in M3 (v146)
+- PowerPoint (`.pptx`) attachments
 - Voice input
 - Conversation branching / forking
 

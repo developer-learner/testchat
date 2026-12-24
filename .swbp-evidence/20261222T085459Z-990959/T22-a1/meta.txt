@@ -1,0 +1,3 @@
+model=local/qwen4-35b-a3b
+call_id=chatcmpl-f3f26cb177cf4eb104c690b56d7e3f0c
+ts=2026-12-22T08:56:39Z

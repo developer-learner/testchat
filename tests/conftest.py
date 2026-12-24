@@ -223,6 +223,8 @@ def app_url(llm_stub, app_data_path):
             # M25: the app under test runs web-configured against the stub
             "TAVILY_API_KEY": "ui-test-key",
             "TAVILY_ENDPOINT": f"{llm_stub}/search",
+            # Attachments M2: every stub model reads images.
+            "VISION_MODELS": "alpha-model,beta-model,slow-model",
         },
     )
     try:
@@ -289,6 +291,21 @@ def _fresh_snapshot(request):
         with urllib.request.urlopen(req, timeout=5):
             pass
     yield
+
+
+@pytest.fixture
+def hydrated(page):
+    """Wait until the page has loaded its saved history (2026-12-13 flake).
+
+    A model picked before GET /api/v1/threads hydrates has no active thread
+    to belong to; hydration then restores that thread's earlier choice. The
+    sidebar's thread rows are first drawn by hydration (or by the new thread
+    it creates on an empty history), so a row's presence marks the page as
+    ready. Call it after every goto/reload that is followed by a model pick.
+    """
+    def wait() -> None:
+        page.get_by_test_id("thread-item").first.wait_for()
+    return wait
 
 
 @pytest.fixture

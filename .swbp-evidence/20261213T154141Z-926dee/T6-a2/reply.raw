@@ -1,0 +1,86 @@
+<<<<<<< SEARCH
+    data: str
+    text: str
+
+    @field_validator("name")
+=======
+    data: str
+    text: str
+    kind: Literal["image", "scan"] | None = None
+    media_type: str | None = None
+
+    @model_validator(mode="after")
+    def _check_kind(self) -> "Attachment":
+        vision.check_record(self.kind, self.media_type, self.text)
+        return self
+
+    @field_validator("name")
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
+=======
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator, model_validator
+
+from src.services import vision
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        if not v or not v.strip():
+            raise ValueError("Text must be non-blank")
+=======
+        # Non-blank text is checked per kind in _check_kind (M2).
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    if ext in _TEXT_EXTENSIONS:
+=======
+    kind: Literal["image", "scan"] | None = None
+    media_type: str | None = None
+    if ext in _TEXT_EXTENSIONS:
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        text_content = _extract_pdf(raw)
+=======
+        if vision.is_scanned_pdf(raw):
+            kind, media_type, text_content = "scan", "application/pdf", ""
+        else:
+            text_content = _extract_pdf(raw)
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        text_content = _extract_docx(raw)
+=======
+        text_content = _extract_docx(raw)
+    elif ext in vision.IMAGE_EXTENSIONS:
+        kind, media_type, text_content = "image", vision.image_media_type(raw, ext), ""
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+{'.pdf', '.docx'}))}"
+=======
+{'.pdf', '.docx'} | set(vision.IMAGE_EXTENSIONS)))}"
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    if not text_content or not text_content.strip():
+=======
+    if kind is None and not text_content.strip():
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        text=text_content,
+=======
+        text=text_content,
+        kind=kind,
+        media_type=media_type,
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    return attachment.model_dump()
+=======
+    return attachment.model_dump(exclude_none=True)
+>>>>>>> REPLACE

@@ -1,0 +1,406 @@
+
+### existing (src/api/chat.py)
+```
+import json
+from typing import Literal
+
+from fastapi import APIRouter
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field, StrictStr
+
+import src.services.llm as llm_mod
+import src.services.models as models_mod
+from src.services import websearch
+
+
+class HistoryEntry(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(..., max_length=32_000)
+    model: StrictStr | None = None
+    history: list[HistoryEntry] = Field(default_factory=list, max_length=100)
+    web: bool = False
+
+
+router = APIRouter()
+
+
+# Sync handler on purpose: the router readiness probe below is a blocking
+# httpx call, and must not run on the event loop.
+@router.post("/api/v1/chat")
+def chat(request: ChatRequest) -> StreamingResponse:
+    endpoint_override = None
+    # A model Vortex reports ready streams through Vortex; anything else takes
+    # the default LLM_ENDPOINT path.
+    if (
+        request.model
+        and models_mod.is_router_configured()
+        and models_mod.is_router_model(request.model)
+    ):
+        endpoint_override = models_mod.router_chat_endpoint()
+
+    # Sync generator on purpose: Starlette iterates it in a threadpool, so the
+    # blocking urllib reads in stream_reply/search_web can't stall the event
+    # loop (status polls and thread saves kept freezing during think gaps).
+    def event_generator():
+        def _messageless_error() -> str:
+            # Every message-less failure — router-routed or not, model still
+            # ready or gone — shows the one generic retry line (AC-182). No
+            # model-switch suggestion: testchat delegates model management to
+            # Vortex, so "pick a local model" is obsolete.
+            return llm_mod.FALLBACK_REPLY
+
+        history_dicts = [
+            {"role": e.role, "content": e.content} for e in request.history
+        ]
+        prompt_message = request.message
+        if request.web:
+            try:
+                sources = websearch.search_web(request.message)
+                numbered = [
+                    {"n": i + 1, "title": s["title"], "url": s["url"]}
+                    for i, s in enumerate(sources)
+                ]
+                payload = json.dumps({"sources": numbered})
+                yield f"event: sources\ndata: {payload}\n\n".encode()
+                prompt_message = websearch.build_prompt(request.message, sources)
+            except websearch.WebSearchError:
+                yield b'event: sources\ndata: {"sources": [], "notice": "web search unavailable"}\n\n'
+        try:
+            for item in llm_mod.stream_reply(
+                prompt_message, history_dicts, endpoint_override, model=request.model
+            ):
+                if item[0] == "token":
+                    content = json.dumps(item[1])
+                    yield f'event: token\ndata: {{"content": {content}}}\n\n'.encode()
+                elif item[0] == "think":
+                    content = json.dumps(item[1])
+                    yield f'event: think\ndata: {{"content": {content}}}\n\n'.encode()
+                elif item[0] == "done":
+                    yield b"event: done\ndata: {}\n\n"
+                elif item[0] == "error":
+                    msg = (
+                        json.dumps(item[1])
+                        if len(item) > 1
+                        else json.dumps(_messageless_error())
+                    )
+                    yield f'event: error\ndata: {{"message": {msg}}}\n\n'.encode()
+        except (ConnectionError, TimeoutError, OSError) as e:
+            if str(e):
+                msg = json.dumps(str(e))
+            else:
+                msg = json.dumps(_messageless_error())
+            yield f'event: error\ndata: {{"message": {msg}}}\n\n'.encode()
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+```
+
+### interface (src/services/models.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+"""Model discovery: the LM Studio list and the Vortex ready set.
+
+Model lifecycle (load / unload / eviction) belongs to Vortex; testchat only
+lists models that are already serving and routes chat to them (v129).
+"""
+
+import logging
+import os
+
+import httpx
+
+logger = logging.getLogger(__name__)
+
+
+def list_models() -> list[dict]:
+    models: list[dict] = []
+
+    llm_endpoint = os.environ.get(
+        "LLM_ENDPOINT", "http://localhost:1234/v1/chat/completions"
+    )
+    if llm_endpoint:
+        base = llm_endpoint.removesuffix("/v1/chat/completions")
+        try:
+            response = httpx.get(base + "/api/v1/models", timeout=5)
+            if response.status_code == 200:
+                for model in response.json().get("models", []):
+                    if model.get("loaded_instances"):
+                        models.append({"id": model["key"], "source": "lmstudio"})
+        except Exception:
+            logger.exception("Failed to fetch LM Studio models")
+
+    models.extend(router_models())
+
+    return models
+
+
+def _router_base_url() -> str | None:
+    return os.environ.get("VORTEX_URL") or None
+
+
+def is_router_configured() -> bool:
+    return _router_base_url() is not None
+
+
+def router_chat_endpoint() -> str:
+    base = _router_base_url()
+    if base is None:
+        return ""
+    return base + "/v1/chat/completions"
+
+
+def _router_probe() -> list[dict] | None:
+    base = _router_base_url()
+    if base is None:
+        return None
+    try:
+        response = httpx.get(base + "/v1/models", timeout=5)
+    except (httpx.HTTPError, OSError, ValueError) as exc:
+        logger.warning("Router model probe failed: %s", exc)
+        return None
+    if response.status_code != 200:
+        return None
+    try:
+        data = response.json().get("data", [])
+    except (httpx.HTTPError, OSError, ValueError) as exc:
+        logger.warning("Router model probe JSON parse failed: %s", exc)
+        return None
+    entries: list[dict] = []
+    for entry in data:
+        if isinstance(entry, dict):
+            model_id = entry.get("id")
+            if isinstance(model_id, str):
+                result: dict = {"id": model_id}
+                for key in ("identity", "display_name", "quant", "engine", "runtime"):
+                    if key in entry:
+                        result[key] = entry[key]
+                entries.append(result)
+    return entries
+
+
+def router_models() -> list[dict]:
+    probe = _router_probe()
+    if probe is None:
+        return []
+    seen: set[str] = set()
+    models: list[dict] = []
+    for entry in probe:
+        model_id = entry["id"]
+        if model_id not in seen:
+            seen.add(model_id)
+            row: dict = {"id": model_id, "source": "router"}
+            for key in ("identity", "display_name", "quant", "engine", "runtime"):
+                if key in entry:
+                    row[key] = entry[key]
+            models.append(row)
+    return models
+
+
+def is_router_model(model_id: str) -> bool:
+    ids = _router_probe()
+    return ids is not None and model_id in ids
+
+
+def router_status() -> dict[str, bool]:
+    return {"configured": is_router_configured(), "reachable": _router_probe() is not None}
+
+```
+
+### interface (src/api/models.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+import logging
+from typing import Literal, Optional
+
+from fastapi import APIRouter
+from pydantic import BaseModel
+
+from src.services.models import list_models, router_status
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api/v1")
+
+
+class ModelInfo(BaseModel):
+    id: str
+    source: Literal["lmstudio", "router"]
+    identity: Optional[str] = None
+    display_name: Optional[str] = None
+    quant: Optional[str] = None
+    engine: Optional[str] = None
+    runtime: Optional[str] = None
+
+
+class RouterStatus(BaseModel):
+    configured: bool
+    reachable: bool
+
+
+class ModelsListResponse(BaseModel):
+    models: list[ModelInfo]
+    router: RouterStatus
+
+
+# This list endpoint runs blocking probes (list_models hits LM Studio and the
+# Vortex ready set with httpx timeouts). As plain `def` FastAPI runs it in the
+# threadpool, off the event loop, so a slow probe never stalls other requests.
+@router.get("/models")
+def get_models() -> ModelsListResponse:
+    return ModelsListResponse(
+        models=[ModelInfo(**m) for m in list_models()],
+        router=RouterStatus(**router_status()),
+    )
+
+```
+
+### interface (src/services/llm.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+import json
+import os
+from typing import Iterator, Sequence
+
+import urllib.error
+import urllib.request
+
+
+StreamChunk = tuple[str, ...]
+
+FALLBACK_REPLY = (
+    "The language model is currently unavailable. Please try again in a moment."
+)
+
+
+def stream_reply(
+    message: str,
+    history: Sequence[dict[str, str]] = (),
+    endpoint_override: str | None = None,
+    model: str | None = None,
+    model_identity: str | None = None,
+) -> Iterator[StreamChunk]:
+    endpoint = (
+        endpoint_override
+        if endpoint_override is not None
+        else os.environ.get("LLM_ENDPOINT", "http://localhost:1234/v1/chat/completions")
+    )
+    try:
+        from src.services.settings import get_system_prompt
+
+        LLM_SYSTEM_PROMPT = get_system_prompt()
+    except ImportError:
+        LLM_SYSTEM_PROMPT = os.environ.get("LLM_SYSTEM_PROMPT", "")
+    LLM_TIMEOUT_SECONDS = float(os.environ.get("LLM_TIMEOUT_SECONDS", "120"))
+
+    request_model = model or os.environ.get("LLM_MODEL", "local-model")
+
+    messages: list[dict[str, str]] = []
+    if LLM_SYSTEM_PROMPT:
+        messages.append({"role": "system", "content": LLM_SYSTEM_PROMPT})
+    for entry in history:
+        messages.append({"role": entry["role"], "content": entry["content"]})
+    messages.append({"role": "user", "content": message})
+
+    request_body = {
+        "model": request_model,
+        "messages": messages,
+        "stream": True,
+    }
+
+    tokens_yielded = False
+
+    try:
+        headers = {"Content-Type": "application/json"}
+        if model_identity is not None:
+            headers["X-Vortex-Model-Identity"] = model_identity
+        req = urllib.request.Request(
+            endpoint,
+            json.dumps(request_body).encode(),
+            headers,
+        )
+        with urllib.request.urlopen(req, timeout=LLM_TIMEOUT_SECONDS) as response:
+            if response.status != 200:
+                yield ("error",)
+                return
+
+            buf = b""
+            while True:
+                chunk = response.fp.read1(4096)
+                if not chunk:
+                    break
+                buf += chunk
+                while b"\n" in buf:
+                    raw_line, buf = buf.split(b"\n", 1)
+                    line = raw_line.decode("utf-8", errors="replace").strip()
+                    if not line.startswith("data: "):
+                        continue
+
+                    data = line[6:]
+
+                    if data.strip() == "[DONE]":
+                        if tokens_yielded:
+                            yield ("done",)
+                        else:
+                            yield ("error",)
+                        return
+
+                    try:
+                        parsed = json.loads(data)
+                        # A chunk with no choices (e.g. a trailing usage
+                        # chunk) carries no text — skip it, don't fail.
+                        choices = parsed.get("choices") or []
+                        if not choices:
+                            continue
+                        delta = choices[0].get("delta") or {}
+                        reasoning = delta.get("reasoning_content")
+                        content = delta.get("content")
+                        if reasoning:
+                            yield ("think", reasoning)
+                            tokens_yielded = True
+                        if content:
+                            yield ("token", content)
+                            tokens_yielded = True
+                    except (json.JSONDecodeError, KeyError, IndexError):
+                        yield ("error",)
+                        return
+
+        yield ("error",)
+
+    except urllib.error.HTTPError as exc:
+        if model_identity is not None and exc.code in (409, 404):
+            yield ("error", "Model unavailable. Reload it or select another model.")
+        else:
+            yield ("error",)
+
+    except (urllib.error.URLError, ValueError, OSError):
+        yield ("error",)
+
+
+__all__ = ["stream_reply", "FALLBACK_REPLY"]
+
+```
+In src/api/chat.py add optional model_identity (StrictStr or None, default None) to ChatRequest. For any non-None identity (even empty), require a nonempty identity and a current router_models() row from models_mod matching both the requested model id and identical identity string, else raise HTTPException 409 detail model_changed before starting a stream, searching or calling an engine. Always use the router chat endpoint for matches. Pass the exact raw string as model_identity keyword to stream_reply only for a pinned request. Preserve existing call signature when absent for legacy clients. Forward the explicit error tuple message for a pinned model change as a single SSE error. Preserve streaming and existing nonblocking preflight execution. Verify imports are sorted and there is no fallback from a pinned request.
+
+Write EXACTLY one file: src/api/chat.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+This file already defines and wires: class HistoryEntry; class ChatRequest; function chat. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.

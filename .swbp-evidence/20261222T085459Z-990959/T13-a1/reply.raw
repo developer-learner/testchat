@@ -1,0 +1,60 @@
+<<<<<<< SEARCH
+from src.services import websearch
+=======
+from src.services import folder_access, folder_chat, folder_prompt, vision, websearch
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    images: list[ImageRef] = Field(default_factory=list, max_length=100)
+=======
+    images: list[ImageRef] = Field(default_factory=list, max_length=100)
+    folder: StrictStr | None = None
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+                return
+        prompt_message = request.message
+=======
+                return
+        folder_root = None
+        if request.folder:
+            try:
+                folder_root = folder_access.open_folder(request.folder)
+            except ValueError as exc:
+                yield f'event: error\ndata: {{"message": {json.dumps(str(exc))}}}\n\n'.encode()
+                return
+        prompt_message = request.message
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+        if request.web:
+=======
+        if folder_root is not None:
+            prompt_message = folder_prompt.intro(folder_root) + prompt_message
+        if request.web:
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+                kwargs["images"] = image_parts
+            for item in llm_mod.stream_reply(
+                prompt_message, history_dicts, endpoint_override, **kwargs
+            ):
+                if item[0] == "token":
+=======
+                kwargs["images"] = image_parts
+
+            def model_call(followup: list[dict]):
+                return llm_mod.stream_reply(
+                    prompt_message, history_dicts, endpoint_override,
+                    tools=folder_prompt.TOOLS, followup=followup, **kwargs
+                )
+
+            if folder_root is not None:
+                can_see = vision.is_vision_model(request.model)
+                items = folder_chat.folder_reply(model_call, folder_root, can_see)
+            else:
+                items = llm_mod.stream_reply(
+                    prompt_message, history_dicts, endpoint_override, **kwargs
+                )
+            for item in items:
+                if item[0] == "step":
+                    label = json.dumps(item[1])
+                    yield f'event: step\ndata: {{"label": {label}}}\n\n'.encode()
+                elif item[0] == "token":
+>>>>>>> REPLACE

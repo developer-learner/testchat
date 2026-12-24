@@ -1,0 +1,172 @@
+Decompose the frozen ERD into atomic ONE-FILE tasks and reply with ONLY the plan as JSON matching the schema you were given — no prose, no markdown fence. SCHEMA — name these keys verbatim; the validator rejects any others. Top-level object: {"erd_version": N, "version": N, "tasks": [ ... ]} — the tasks array is under the key "tasks" (never "plan"). Each task object has EXACTLY these six keys: {"id": "...", "file": "...", "depends_on": [], "brief": "...", "contracts": [], "tests": ["<node-id>", ...]}. The names test_nodes, acceptance, regression, and status are NOT valid task keys and are rejected. CONTRACT IDS — the task "contracts" array holds ONLY exact strings from the valid-id list the shell prints after this rule (or is empty). Copy ids VERBATIM: a registered id is its exact string — never convert a file path to dotted form (src/api/models.py is a path; "src.api.models" is not a registered id), never add or drop a file extension, never invent a prefix. The validator rejects any contracts entry not on the list. Valid contract ids (copy verbatim): src/api/models.py, src/static/catalog.js, src/static/context-use.js, src.api.models:ModelInfo, route:GET /api/v1/models, route:GET /api/v1/context-sizes, schema:ModelInfo, schema:ModelsListResponse, schema:RouterStatus, schema:ContextSizesResponse, external:vortex-tool-calls, ui:model-select ERD-DELTA active packet is the authoritative current-change slice; it includes every skipped freeze since the last successful milestone. The test-nodeids block is the required frozen milestone scope. Map every listed node-id. Requirements: exactly one task per file in this exact active inventory and no others: src/api/models.py, src/static/catalog.js, src/static/context-use.js. Every test node-id in test-nodeids that exercises an active-inventory file maps to exactly one task (the task after which it should pass, given its depends_on) — node-ids testing only carried-forward files are handled by the shell: do NOT map them and do NOT emit a 'regression' key (the validator rejects it); the full-suite fallback may contain carried tests; the frozen milestone scope requires every listed test. Placement is gate-owned, never yours: a node-id pinned by contracts.json's test_mapping is auto-placed by the gate at the task owning its pinned file; a node-id from a Playwright-importing test file with no mapping entry is auto-placed at the DAG's final task (D-64) — map every node-id where natural and add NO depends_on edges for this. Every task's contracts list uses ids that exist in contracts.json; when no registered id covers a file, use an empty contracts array and never invent one. Every brief self-contained per BLUEPRINT.md Rule 8 (exact path, signatures, inputs/outputs, acceptance) — the coder sees only the brief. For an EXISTING file (D-59 edit mode: the coder gets the file content and emits anchored SEARCH/REPLACE blocks; carried behavior is structurally untouched) the brief describes ONLY the change from current behavior — do NOT restate what the file already does (the plan gate rejects an existing-file brief that backticks a symbol the file already defines but the active ERD-delta packet never names as changed — restated carried behavior, D-133); for a NEW file the brief describes the whole file (target under 150 lines). Do NOT include a smoke_check field — smoke checks are TPM-authored and live in contracts.json. Set erd_version to 152. Set the top-level version key to an integer >= 1 (1 for a fresh plan; bump it on every re-emit). NO status fields. The previous plan failed validation with these errors — fix all of them: PLAN GATE FAIL: task T2 claims contract(s) ['ui:model-select'] that are unchanged in the active milestone delta range and pinned to its own file 'src/static/catalog.js' — a task claims only contracts this milestone changed and interfaces it directly depends on; unchanged self-owned contracts must not ride (v99: GET-only milestone claiming PUT/DELETE). Trim these claims or the milestone's acceptance and invalidation both over-reach.
+
+### standing (.pipeline-state/standing-summary.md)
+```
+ERD — testchat (standing architecture)
+
+## Model-selector invariant
+
+**The `#model-select` element MUST NEVER be programmatically disabled by
+JavaScript based on a thread's `.locked` field or any per-thread state.** The
+only transient disable permitted is the load-in-progress pattern
+(`modelSelect.disabled = true` at load start, `modelSelect.disabled = false` at
+load completion, unconditionally re-enabled in the `.finally` handler) — a
+lifecycle-of-the-load state, not a lifecycle-of-the-thread state. The `.locked`
+boolean remains in the persistence schema for backward compatibility but is
+never read to disable the selector. Frozen tests assert this
+(`test_selector_stays_enabled_across_all_ui_states`,
+`test_mid_chat_switch_updates_thread_model_and_routes_next_send`).
+
+## File map
+
+- `src/static/chrome.js` — themes (10 including matrix and phosphor with their side effects: matrix-rain canvas start/stop, phosphor titlebar `display: flex`)...
+
+- `src/static/catalog.js` — model dropdown lifecycle: `fetchModels` (parallel `/api/v1/models` + `/api/v1/models/catalog` with LM-Studio-first merging)...
+
+- `src/static/current-chat.js` — owns the header title for the active thread: display + tooltip refresh, inline rename (click → input focused and pre-selected...
+
+- `src/static/current-chat.css` — header-title truncation (`max-width: 38%`, ellipsis, native tooltip carries the full string), edit-input styling, the `data-active`...
+
+- `src/static/sidebar-resize.js` — drag handle logic on `#sidebar-resizer`: drives a `--sidebar-w` CSS custom property, clamps to [250px, 50vw], persists the width to...
+
+- `src/static/sidebar-resize.css` — re-points `.sidebar`'s fixed width at `var(--sidebar-w, 250px)` with `max-width: 50vw`, and styles the 5px grab strip (hover/active...
+
+- `src/static/index.html` — links both new stylesheets after `style.css`, hosts the header title span + rename input (between the model field and the settings...
+
+- `src/static/threads.js` — sidebar rows carry `data-active="true|false"` and `data-thread-id`; `renderSidebar()` re-syncs the header via `CurrentChat.refresh()`...
+
+- `src/static/app.js` — the chat surface: initial-load hydration opens the **newest** thread (`threads[]` is oldest-first, so the last element — AC-123) and...
+
+- `src/services/storage.py` — public surface: `load_snapshot()` (list-only compatibility view for frozen imports), `save_snapshot()`, `quarantine_files()`...
+
+- `src/api/threads.py` — `ThreadsPayload` carries required `revision: int >= 0`; DELETE carries a body model with required `revision: int >= 0`. GET performs...
+
+- `src/services/models.py` — LM Studio discovery plus the script-model registry. `SCRIPT_MODELS` maps a model id to a launch/probe descriptor (`id`, `base_url`...
+
+- `src/api/models.py` — projects the registry to the UI. `ModelInfo` (`GET /api/v1/models`) and `CatalogEntry` (`GET /api/v1/models/catalog`) each pin a closed...
+
+```
+
+### ERD-delta (.pipeline-state/active-erd-delta.md)
+```
+## Active freeze instructions — v152
+# ERD-DELTA v152 — Context limit before the first reply (ratify, D-63)
+
+Records a direct change (D-132) the CEO asked for on 2026-12-22. No coder work.
+
+`models.context_limits` reads every known size from Vortex's `/api/catalog` in one call; `chat.py` uses it for the reply's `usage` event and `GET /api/v1/context-sizes` returns it. `catalog.js` asks for the sizes after the model list has been shown, because Vortex answers one request at a time and asking inside the list doubled its time from 0.4 to 0.8 seconds. `context-use.js` keeps the sizes and shows the picked model's before the first count.
+
+Host check `browser`: run the frozen UI suite on the Mac.
+
+## Changed acceptance criteria
+
+- AC-305: WHEN the browser asks for `GET /api/v1/context-sizes`, Testchat SHALL return the context size of every model Vortex knows it for, such that models without a known size are left out, and IF Vortex is not set up or cannot say, the list SHALL be empty.
+- AC-306: WHILE the open chat has no messages and the picked model's context size is known, Testchat SHALL show the readout as `Context 0/size (0%)`, or `Context 0%` where there is no room, such that picking another model shows that model's size, and nothing where it is not known.
+- AC-307: WHILE the open chat has messages but no count, Testchat SHALL show only the size, as `Context –/size`, such that a chat of unknown length, or one whose first reply failed, is never shown as empty.
+- AC-308: Testchat SHALL list the models without waiting for the context sizes, such that a slow answer about sizes never delays choosing a model.
+
+## Superseded acceptance criteria
+
+- AC-301: superseded by AC-307 where it says a chat without a count shows none. The rest stands.
+
+## Changed files
+
+None. `src/api/models.py`, `src/static/catalog.js`, `src/static/context-use.js` are carried acceptance-only (no_edit) to own the tests' pins.
+
+## Task DAG
+
+No tasks: no source file changes.
+
+## Test-to-file mapping
+
+* `tests/test_context_use.py::test_sizes_list_only_models_with_a_known_size` -> `src/api/models.py`
+* `tests/test_context_use.py::test_sizes_are_empty_when_vortex_cannot_say` -> `src/api/models.py`
+* `tests/test_context_use.py::test_sizes_are_empty_without_vortex` -> `src/api/models.py`
+* `tests/test_ui_context_use.py::test_new_chat_starts_at_zero` -> `src/static/context-use.js`
+* `tests/test_ui_context_use.py::test_uncounted_chat_shows_only_the_limit` -> `src/static/context-use.js`
+* `tests/test_ui_context_use.py::test_failed_first_reply_is_not_shown_as_empty` -> `src/static/context-use.js`
+* `tests/test_ui_context_use.py::test_picker_does_not_wait_for_the_sizes` -> `src/static/catalog.js`
+
+## Changed contracts (machine-computed from the active DELTA range)
+
+The milestone's DELTA snapshots declare these contracts changed:
+- `route:GET /api/v1/context-sizes`
+- `schema:ContextSizesResponse`
+- `ui:context-use`
+
+Claim rule: a task claims only ids listed here, plus cross-file interfaces its work directly depends on (pinned to another file, or unpinned). A contract pinned to the task's OWN file that is not listed here must not be claimed — the plan gate rejects ride-along claims (v99: a GET-only milestone claiming PUT/DELETE dragged unchanged behavior into acceptance and invalidation).
+
+```
+
+### contracts (.pipeline-state/contracts-delta.json)
+```
+{"files":["src/api/models.py","src/static/catalog.js","src/static/context-use.js"],"changed_files":[],"no_edit_files":["src/api/models.py","src/static/catalog.js","src/static/context-use.js"],"erd_version":152,"entry_points":["src.api.models:ModelInfo"],"test_mapping":{"tests/test_context_use.py::test_sizes_list_only_models_with_a_known_size":"src/api/models.py","tests/test_context_use.py::test_sizes_are_empty_when_vortex_cannot_say":"src/api/models.py","tests/test_context_use.py::test_sizes_are_empty_without_vortex":"src/api/models.py","tests/test_ui_context_use.py::test_new_chat_starts_at_zero":"src/static/context-use.js","tests/test_ui_context_use.py::test_uncounted_chat_shows_only_the_limit":"src/static/context-use.js","tests/test_ui_context_use.py::test_failed_first_reply_is_not_shown_as_empty":"src/static/context-use.js","tests/test_ui_context_use.py::test_picker_does_not_wait_for_the_sizes":"src/static/catalog.js"},"smoke_checks":{},"host_checks":["browser"],"routes":[{"id":"route:GET /api/v1/models","method":"GET","path":"/api/v1/models","file":"src/api/models.py"},{"id":"route:GET /api/v1/context-sizes","method":"GET","path":"/api/v1/context-sizes","file":"src/api/models.py"}],"schemas":[{"id":"schema:ModelInfo","fields":{"id":"string","source":"string, literal 'lmstudio' or 'router' (v129: script-model sources retired with the local loader)","identity":"optional string, default null","display_name":"optional string, default null","quant":"optional string, default null","engine":"optional string, default null","runtime":"optional string, default null"},"file":"src/api/models.py"},{"id":"schema:ModelsListResponse","fields":{"models":"array of ModelInfo","router":"RouterStatus"},"file":"src/api/models.py"},{"id":"schema:RouterStatus","fields":{"configured":"boolean","reachable":"boolean"},"file":"src/api/models.py"},{"id":"schema:ContextSizesResponse","fields":{"sizes":"object: model id to positive integer context size; models without a known size are absent"},"file":"src/api/models.py"}],"ui":[{"id":"ui:model-select","testid":"model-select","description":"Ready model selector grouped by source. Show variant and engine. Restore the same id and identity per conversation or pause on an unavailable placeholder. Require user choice among multiple identified options. Preserve local-only legacy defaults.","file":"src/static/catalog.js"}],"externals":[{"id":"external:vortex-tool-calls","probe":"curl -sN http://127.0.0.1:9000/v1/chat/completions -H 'Content-Type: application/json' -d '{\"model\":\"qwen4-35b-a3b-splash\",\"stream\":true,\"tools\":[read_file(path,start)],\"messages\":[{\"role\":\"user\",\"content\":\"Read both a.txt and b.txt with the tool, then compare them.\"}]}'","capture":"captures/vortex-tool-calls.txt","notes":"Captured 2026-12-22. Each call opens with index, id and name; its arguments follow in fragments by index. Reasoning deltas come first."}],"modules":{},"module_boundaries":{},"errors":[]}
+
+```
+
+### test-nodeids (.pipeline-state/nodeids-scope.txt)
+```
+tests/test_context_use.py::test_sizes_are_empty_when_vortex_cannot_say[None]
+tests/test_context_use.py::test_sizes_are_empty_when_vortex_cannot_say[catalog1]
+tests/test_context_use.py::test_sizes_are_empty_without_vortex
+tests/test_context_use.py::test_sizes_list_only_models_with_a_known_size
+tests/test_ui_context_use.py::test_failed_first_reply_is_not_shown_as_empty[chromium]
+tests/test_ui_context_use.py::test_new_chat_starts_at_zero[chromium]
+tests/test_ui_context_use.py::test_picker_does_not_wait_for_the_sizes[chromium]
+tests/test_ui_context_use.py::test_uncounted_chat_shows_only_the_limit[chromium]
+
+```
+
+### plan-being-revised (tasks/plan.json)
+```
+{
+  "version": 7,
+  "erd_version": 152,
+  "tasks": [
+    {
+      "id": "T1",
+      "file": "src/api/models.py",
+      "depends_on": [],
+      "brief": "No source edits (no_edit file). This task owns the acceptance signal for AC-305: GET /api/v1/context-sizes returns a ContextSizesResponse whose sizes object maps each model id Vortex reports a known context size for to that positive integer; models without a known size are absent. When Vortex is not configured or cannot answer, sizes is an empty object.",
+      "contracts": [
+        "route:GET /api/v1/context-sizes",
+        "schema:ContextSizesResponse"
+      ],
+      "tests": [
+        "tests/test_context_use.py::test_sizes_are_empty_when_vortex_cannot_say[None]",
+        "tests/test_context_use.py::test_sizes_are_empty_when_vortex_cannot_say[catalog1]",
+        "tests/test_context_use.py::test_sizes_are_empty_without_vortex",
+        "tests/test_context_use.py::test_sizes_list_only_models_with_a_known_size"
+      ]
+    },
+    {
+      "id": "T2",
+      "file": "src/static/catalog.js",
+      "depends_on": [
+        "T1",
+        "T3"
+      ],
+      "brief": "No source edits (no_edit file). This task owns the acceptance signal for AC-308: the model list fetch and render must complete without awaiting the context-sizes request \u2014 the picker is usable before sizes arrive so a slow Vortex catalog response never delays choosing a model.",
+      "contracts": [
+        "ui:model-select"
+      ],
+      "tests": [
+        "tests/test_ui_context_use.py::test_picker_does_not_wait_for_the_sizes[chromium]"
+      ]
+    },
+    {
+      "id": "T3",
+      "file": "src/static/context-use.js",
+      "depends_on": [],
+      "brief": "No source edits (no_edit file). This task owns the acceptance signal for AC-306 and AC-307: when the open chat has no messages and the picked model's context size is known, display 'Context 0/size (0%)' (or 'Context 0%' where there is no room); picking another model shows that model's size; show nothing when size is unknown. When the chat has messages but no count yet (e.g. first reply failed), display only the size as 'Context \u2013/size'. A chat of unknown length or one whose first reply failed is never shown as empty.",
+      "contracts": [],
+      "tests": [
+        "tests/test_ui_context_use.py::test_new_chat_starts_at_zero[chromium]",
+        "tests/test_ui_context_use.py::test_uncounted_chat_shows_only_the_limit[chromium]",
+        "tests/test_ui_context_use.py::test_failed_first_reply_is_not_shown_as_empty[chromium]"
+      ]
+    }
+  ]
+}
+
+```

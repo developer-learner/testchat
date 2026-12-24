@@ -1,0 +1,31 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_attachment_integration.py::test_extraction_runs_at_most_four_at_once",
+    "tests/test_ui.py::test_message_input_cmd_enter_does_not_send[chromium]",
+    "tests/test_ui.py::test_message_input_ctrl_enter_does_not_send[chromium]",
+    "tests/test_ui.py::test_message_input_plain_enter_sends[chromium]",
+    "tests/test_ui.py::test_message_input_shift_enter_inserts_newline_without_sending[chromium]",
+    "tests/test_ui.py::test_stop_button_keeps_partial_reply[chromium]",
+    "tests/test_ui.py::test_thread_model_selection_persists_across_reload_without_send[chromium]",
+    "tests/test_ui_vortex_identity.py::test_disappears_and_returns[chromium]",
+    "tests/test_ui_vortex_identity.py::test_same_name_new_variant_is_not_consent[chromium]",
+    "tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict[chromium]",
+    "tests/test_ui_vortex_identity.py::test_show_identity_and_require_choice[chromium]",
+    "tests/test_ui_vortex_identity.py::test_switch_threads_restores_pin[chromium]",
+    "tests/test_vortex_cutover.py::test_active_model_source_indicator[chromium]",
+    "tests/test_vortex_cutover.py::test_vortex_group_and_manage_disabled_when_unreachable[chromium]"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [
+    "tests/test_attachment_integration.py::test_documents_survive_web_search"
+  ],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [],
+  "inventory_files": [
+    "src/static/catalog.js",
+    "src/static/app.js",
+    "src/api/chat.py"
+  ]
+}

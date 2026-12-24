@@ -1,8 +1,9 @@
 from typing import Literal
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
+from src.services.attachments import Attachment
 from src.services.storage import (
     SnapshotConflict,
     SnapshotUnavailableError,
@@ -16,9 +17,27 @@ from src.services.storage import (
 router = APIRouter()
 
 
+def validate_attachments(
+    role: str, attachments: list[Attachment] | None
+) -> list[Attachment] | None:
+    """Allow at most four attachments, and only on user messages."""
+    if attachments is None:
+        return None
+    if role != "user":
+        raise ValueError("Attachments are only allowed on user messages")
+    if len(attachments) > 4:
+        raise ValueError("At most four attachments per message")
+    return attachments
+
+
 class SourceLink(BaseModel):
     title: str
     url: str
+
+
+class ContextUse(BaseModel):
+    used: int = Field(ge=0)
+    max: int | None = Field(default=None, gt=0)
 
 
 class HistoryEntry(BaseModel):
@@ -27,6 +46,14 @@ class HistoryEntry(BaseModel):
     ts: float = 0
     model: str = ""
     sources: list[SourceLink] | None = None
+    attachments: list[Attachment] | None = None
+    steps: list[str] | None = None
+    context: ContextUse | None = None
+
+    @model_validator(mode="after")
+    def _check_attachments(self) -> "HistoryEntry":
+        validate_attachments(self.role, self.attachments)
+        return self
 
 
 class ThreadSnapshot(BaseModel):
@@ -35,6 +62,7 @@ class ThreadSnapshot(BaseModel):
     messages: list[HistoryEntry]
     model: str = ""
     locked: bool = False
+    folder: str | None = None
     revision: int | None = Field(default=None, ge=0)
 
 

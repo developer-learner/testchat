@@ -1,0 +1,16 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_ui_model_refresh.py::test_opening_model_picker_refreshes_models[chromium]"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/static/catalog.js"
+  ],
+  "inventory_files": [
+    "src/static/catalog.js"
+  ]
+}

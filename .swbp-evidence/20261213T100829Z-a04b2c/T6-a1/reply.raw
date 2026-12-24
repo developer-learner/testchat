@@ -1,0 +1,7 @@
+<<<<<<< SEARCH
+            fallbackSpan.textContent = file.name + ' (' + Math.round(file.size / 1024) + ' KB)';
+=======
+            fallbackSpan.textContent = file.name + ' (' + file.size + ' bytes)';
+            fallbackSpan.style.display = 'inline-block';
+            fallbackSpan.style.marginRight = '0.75em';
+>>>>>>> REPLACE

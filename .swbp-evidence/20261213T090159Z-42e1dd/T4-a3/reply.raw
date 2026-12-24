@@ -1,0 +1,5 @@
+<<<<<<< SEARCH
+    return { name: data.name, size: data.size, text: data.text };
+=======
+    return { name: data.name, size: data.size, text: data.text, data: data.data };
+>>>>>>> REPLACE

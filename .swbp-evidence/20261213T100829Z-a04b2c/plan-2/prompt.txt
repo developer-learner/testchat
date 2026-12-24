@@ -1,0 +1,168 @@
+Delta re-plan. The validated plan for the previous spec version is carried forward by the shell; its tasks are immutable and keep their ids (see the carried-plan context: id, file, depends_on only — briefs omitted deliberately). ERD-DELTA is the authoritative current-change slice when present; follow its explicit supersessions over standing ERD prose. The spec has advanced; you re-plan ONLY the delta. SCHEMA — name these keys verbatim; the validator rejects any others. Top-level object: {"erd_version": N, "version": N, "tasks": [ ... ]} — the tasks array is under the key "tasks" (never "plan"). Each task object has EXACTLY these six keys: {"id": "...", "file": "...", "depends_on": [], "brief": "...", "contracts": [], "tests": ["<node-id>", ...]}. The names test_nodes, acceptance, regression, and status are NOT valid task keys and are rejected. CONTRACT IDS — the task "contracts" array holds ONLY exact strings from the valid-id list the shell prints after this rule (or is empty). Copy ids VERBATIM: a registered id is its exact string — never convert a file path to dotted form (src/api/models.py is a path; "src.api.models" is not a registered id), never add or drop a file extension, never invent a prefix. The validator rejects any contracts entry not on the list. Valid contract ids (copy verbatim): src/static/threads.js, src/api/chat.py, src/static/app.js, src/static/attachments.js, src/api/threads.py, src/services/attachments.py, src.api.chat, src.api.threads, src.services.attachments, src.services.attachments:extract_file, src.services.attachments:Attachment, route:POST /api/v1/chat, route:GET /api/v1/threads, route:PUT /api/v1/threads, route:DELETE /api/v1/threads, route:PUT /api/v1/threads/{thread_id}, route:DELETE /api/v1/threads/{thread_id}, route:POST /api/v1/attachments, schema:ChatRequest, schema:HistoryEntry, schema:SourceLink, schema:SSESources, schema:SSEToken, schema:SSEThink, schema:SSEDone, schema:SSEError, schema:ThreadSnapshot, schema:ThreadsPayload, schema:ThreadsRevisionPrecondition, schema:ThreadsListResponse, schema:ThreadsMutationResponse, schema:RevisionConflictResponse, schema:ThreadSavePayload, schema:ThreadSaveResponse, schema:ThreadDeleteResponse, schema:Attachment, error:422-validation, error:409-revision-conflict, error:503-snapshot-unavailable, external:lmstudio-models, external:lmstudio-chat-stream, external:tavily-search, external:vortex-identity, external:vortex-changed, ui:new-thread-btn, ui:thread-item, ui:message-input, ui:send-btn, ui:think-toggle, ui:msg-user, ui:msg-assistant, ui:delete-confirm-modal, ui:delete-confirm, ui:delete-cancel, ui:status-strip, ui:thread-rename-btn, ui:thread-delete-btn, ui:thread-rename-input, ui:thread-search-input, ui:search-hit, ui:search-hit-count, ui:search-prev-btn, ui:search-next-btn, ui:save-status, ui:history-status, ui:msg-meta, ui:web-toggle, ui:msg-sources, ui:source-link, ui:web-notice, ui:msg-error, ui:active-model-source, ui:attachment-preview, ui:attachment-remove, ui:attachment-error, ui:attachment-saved Reply with ONLY a plan JSON matching the schema whose tasks array contains EXACTLY one task per file in this list and NO others: src/static/threads.js (new file). A task for a re-planned file MUST reuse the stated keep id; tasks for new files use fresh T-ids not present in the carried plan. depends_on may reference carried task ids. Map ONLY node-ids from this list, each to exactly one of your tasks: tests/test_ui_attachment_fallback.py::test_saved_labels_without_composer_module[chromium]. If a listed node-id is not exercised by any file you are planning, OMIT it — the shell routes carried coverage itself; do NOT emit a 'regression' key (the validator rejects it), NO status fields. Placement is gate-owned, never yours: a node-id pinned by contracts.json's test_mapping is auto-placed by the gate at the task owning its pinned file; a node-id from a Playwright-importing test file with no mapping entry is auto-placed at the DAG's final task (D-64) — map every node-id where natural and add NO depends_on edges for this. Every brief self-contained per BLUEPRINT.md Rule 8 (exact path, signatures, inputs/outputs, acceptance; constraints first) — the coder sees only the brief. For a re-planned EXISTING file the brief describes ONLY the change from current behavior (the coder gets the file content and emits anchored edits per D-59 — carried behavior is structurally untouched, so do NOT restate what the file already does; the plan gate rejects an existing-file brief that backticks a symbol the file already defines but the ERD-DELTA never names as changed — D-133); for a NEW file the brief describes the whole file (target under 150 lines). Every contract id must already exist in contracts.json; when no registered id covers a file, use an empty contracts array and never invent one. Do NOT include a smoke_check field. Set erd_version to 142 and version to any integer >= 1 — the shell renumbers the merged plan. The previous attempt failed validation with these errors — fix all of them: PLAN GATE FAIL: plan is stale: erd_version=141 but frozen VERSION=142 — the EM must re-derive from the current ERD
+
+### standing (.pipeline-state/standing-summary.md)
+```
+ERD — testchat (standing architecture)
+
+## Model-selector invariant
+
+**The `#model-select` element MUST NEVER be programmatically disabled by
+JavaScript based on a thread's `.locked` field or any per-thread state.** The
+only transient disable permitted is the load-in-progress pattern
+(`modelSelect.disabled = true` at load start, `modelSelect.disabled = false` at
+load completion, unconditionally re-enabled in the `.finally` handler) — a
+lifecycle-of-the-load state, not a lifecycle-of-the-thread state. The `.locked`
+boolean remains in the persistence schema for backward compatibility but is
+never read to disable the selector. Frozen tests assert this
+(`test_selector_stays_enabled_across_all_ui_states`,
+`test_mid_chat_switch_updates_thread_model_and_routes_next_send`).
+
+## File map
+
+- `src/static/chrome.js` — themes (10 including matrix and phosphor with their side effects: matrix-rain canvas start/stop, phosphor titlebar `display: flex`)...
+
+- `src/static/catalog.js` — model dropdown lifecycle: `fetchModels` (parallel `/api/v1/models` + `/api/v1/models/catalog` with LM-Studio-first merging)...
+
+- `src/static/current-chat.js` — owns the header title for the active thread: display + tooltip refresh, inline rename (click → input focused and pre-selected...
+
+- `src/static/current-chat.css` — header-title truncation (`max-width: 38%`, ellipsis, native tooltip carries the full string), edit-input styling, the `data-active`...
+
+- `src/static/sidebar-resize.js` — drag handle logic on `#sidebar-resizer`: drives a `--sidebar-w` CSS custom property, clamps to [250px, 50vw], persists the width to...
+
+- `src/static/sidebar-resize.css` — re-points `.sidebar`'s fixed width at `var(--sidebar-w, 250px)` with `max-width: 50vw`, and styles the 5px grab strip (hover/active...
+
+- `src/static/index.html` — links both new stylesheets after `style.css`, hosts the header title span + rename input (between the model field and the settings...
+
+- `src/static/threads.js` — sidebar rows carry `data-active="true|false"` and `data-thread-id`; `renderSidebar()` re-syncs the header via `CurrentChat.refresh()`...
+
+- `src/static/app.js` — the chat surface: initial-load hydration opens the **newest** thread (`threads[]` is oldest-first, so the last element — AC-123) and...
+
+- `src/services/storage.py` — public surface: `load_snapshot()` (list-only compatibility view for frozen imports), `save_snapshot()`, `quarantine_files()`...
+
+- `src/api/threads.py` — `ThreadsPayload` carries required `revision: int >= 0`; DELETE carries a body model with required `revision: int >= 0`. GET performs...
+
+- `src/services/models.py` — LM Studio discovery plus the script-model registry. `SCRIPT_MODELS` maps a model id to a launch/probe descriptor (`id`, `base_url`...
+
+- `src/api/models.py` — projects the registry to the UI. `ModelInfo` (`GET /api/v1/models`) and `CatalogEntry` (`GET /api/v1/models/catalog`) each pin a closed...
+
+```
+
+### ERD-delta (.pipeline-state/active-erd-delta.md)
+```
+## Active freeze instructions — v142
+# ERD-DELTA v142 — Conversation attachments: saved-label fallback matches label()
+
+Found by a fresh full-suite run before push: when a conversation renders before /static/attachments.js has loaded, threads.js used its own fallback label 'name (0 KB)' without spacing, so AC-243/AC-244 held only when the module won the race.
+
+## Changed acceptance criteria
+
+- AC-246: WHEN a conversation is opened before the composer module has loaded, Testchat SHALL render each saved attachment label in the same text and spacing as label() does, such that labels read 'name (N bytes)' and adjacent labels never touch.
+
+## Superseded acceptance criteria
+
+None.
+
+## Changed files
+
+- `src/static/threads.js` — EDIT
+
+Acceptance-only carry (no_edit_files): `src/api/chat.py`, `src/static/app.js`, `src/static/attachments.js`, `src/api/threads.py`, `src/services/attachments.py`.
+
+## Test-to-file mapping
+
+* `tests/test_ui_attachment_fallback.py::test_saved_labels_without_composer_module` -> `src/static/threads.js`
+
+## Task DAG
+
+Task order: T1 (src/static/threads.js) -> T2 (src/api/chat.py) -> T3 (src/static/app.js) -> T4 (src/static/attachments.js) -> T5 (src/api/threads.py) -> T6 (src/services/attachments.py)
+
+`src/api/chat.py` depends on `src/static/threads.js`
+`src/static/app.js` depends on `src/api/chat.py`
+`src/static/attachments.js` depends on `src/static/app.js`
+`src/api/threads.py` depends on `src/static/attachments.js`
+`src/services/attachments.py` depends on `src/api/threads.py`
+
+## Coder briefs (verbatim)
+
+### T1 — src/static/threads.js (edit)
+
+Make exactly one edit to src/static/threads.js, as one SEARCH/REPLACE block whose SEARCH text is the single line quoted. Change nothing else.
+
+Replace the line (twelve leading spaces)
+            fallbackSpan.textContent = file.name + ' (' + Math.round(file.size / 1024) + ' KB)';
+with these three lines
+            fallbackSpan.textContent = file.name + ' (' + file.size + ' bytes)';
+            fallbackSpan.style.display = 'inline-block';
+            fallbackSpan.style.marginRight = '0.75em';
+
+### T2 — src/api/chat.py (edit)
+
+No change. This file is carried as acceptance-only (no_edit_files); its existing tests and smoke check gate it. If asked, reply with exactly the single line === NO CHANGES ===.
+
+### T3 — src/static/app.js (edit)
+
+No change. This file is carried as acceptance-only (no_edit_files); its existing tests and smoke check gate it. If asked, reply with exactly the single line === NO CHANGES ===.
+
+### T4 — src/static/attachments.js (edit)
+
+No change. This file is carried as acceptance-only (no_edit_files); its existing tests and smoke check gate it. If asked, reply with exactly the single line === NO CHANGES ===.
+
+### T5 — src/api/threads.py (edit)
+
+No change. This file is carried as acceptance-only (no_edit_files); its existing tests and smoke check gate it. If asked, reply with exactly the single line === NO CHANGES ===.
+
+### T6 — src/services/attachments.py (edit)
+
+No change. This file is carried as acceptance-only (no_edit_files); its existing tests and smoke check gate it. If asked, reply with exactly the single line === NO CHANGES ===.
+
+## Changed contracts (machine-computed from the active DELTA range)
+
+The milestone's DELTA snapshots declare NO contracts changed. Claim no self-owned contract: a task's contracts array holds only cross-file interfaces its work directly depends on (pinned to another file, or unpinned) — or is empty.
+
+```
+
+### contracts (.pipeline-state/contracts-delta.json)
+```
+{"files":["src/static/threads.js","src/api/chat.py","src/static/app.js","src/static/attachments.js","src/api/threads.py","src/services/attachments.py"],"changed_files":["src/static/threads.js"],"erd_version":142,"entry_points":["src.api.chat","src.api.threads","src.services.attachments","src.services.attachments:extract_file","src.services.attachments:Attachment"],"no_edit_files":["src/api/chat.py","src/api/threads.py","src/services/attachments.py","src/static/app.js","src/static/attachments.js"],"test_mapping":{"tests/test_live_fix_regressions.py::test_chat_precheck_does_not_stall_other_requests":"src/api/chat.py","tests/test_ui_vortex_identity.py::test_send_exact_choice_and_pause_on_conflict":"src/static/app.js","tests/test_attachment_files.py::test_plain_documents":"src/services/attachments.py","tests/test_attachment_files.py::test_pdf_text":"src/services/attachments.py","tests/test_attachment_files.py::test_docx_body_and_cells":"src/services/attachments.py","tests/test_attachment_files.py::test_unreadable_files":"src/services/attachments.py","tests/test_attachment_files.py::test_upload_bytes":"src/api/chat.py","tests/test_attachment_files.py::test_rejected_upload":"src/api/chat.py","tests/test_attachment_turns.py::test_store_original_and_text":"src/api/threads.py","tests/test_attachment_turns.py::test_bad_record_preserves_history":"src/api/threads.py","tests/test_attachment_turns.py::test_document_in_user_turn_only":"src/api/chat.py","tests/test_attachment_turns.py::test_budget_rejects_before_inference":"src/api/chat.py","tests/test_ui_attachments.py::test_collect_in_order":"src/static/attachments.js","tests/test_ui_attachments.py::test_restore_after_reload":"src/static/app.js","tests/test_ui_attachments.py::test_isolate_conversations":"src/static/app.js","tests/test_attachment_integration.py::test_documents_survive_web_search":"src/api/chat.py","tests/test_attachment_integration.py::test_extraction_runs_at_most_four_at_once":"src/api/chat.py","tests/test_ui_attachment_polish.py::test_label_same_before_and_after_reload":"src/static/app.js","tests/test_ui_attachment_polish.py::test_labels_are_visually_separate":"src/static/attachments.js","tests/test_ui_attachment_polish.py::test_send_clears_attachment_error":"src/static/attachments.js","tests/test_ui_attachment_fallback.py::test_saved_labels_without_composer_module":"src/static/threads.js"},"smoke_checks":{"src/api/chat.py":"! grep -q 'get_script_model' src/api/chat.py","src/static/app.js":"! grep -q 'loadable_gb' src/static/app.js","src/api/threads.py":"grep -q 'def validate_attachments' src/api/threads.py","src/services/attachments.py":"grep -q 'def extract_file' src/services/attachments.py","src/static/attachments.js":"grep -q 'function label' src/static/attachments.js"},"externals":[{"id":"external:lmstudio-models","probe":"curl -sS http://localhost:1234/api/v1/models","capture":"captures/lmstudio-models.json","notes":"Backend reads models[].key and models[].loaded_instances (non-empty = loaded). The UI-test mock serves this shape."},{"id":"external:lmstudio-chat-stream","probe":"curl -sS -N -X POST http://localhost:1234/v1/chat/completions -H 'Content-Type: application/json' -d '{\"model\":\"qwen/qwen3.6-27b\",\"messages\":[{\"role\":\"user\",\"content\":\"/no_think Say hi in three words\"}],\"stream\":true}'","capture":"captures/lmstudio-chat-stream.txt","notes":"OpenAI chunk shape. Captured reality (2026-07-08): thinking arrives INLINE as <think>...</think> inside delta.content — this LM Studio config emits no reasoning_content. Think text therefore reaches the frontend through SSE 'token' events; the frontend must render it via the think toggle AND strip it from stored/POSTed history. The 'think' SSE event path (reasoning_content) remains contractually valid for configs that parse reasoning."},{"id":"external:tavily-search","probe":"curl -sS https://api.tavily.com/search -H 'Content-Type: application/json' -H \"Authorization: Bearer $TAVILY_API_KEY\" -d '{\"query\":\"latest stable Python version July 2026\",\"max_results\":4}'","capture":"captures/tavily-search.json","notes":"Captured 2026-07-17 against the live API. Backend reads top-level results[] only: url, title, content (extracted page prose — quality varies by page, hence the per-source char cap). score/raw_content/answer/images are present in the shape but unread. Key travels as Authorization: Bearer; TAVILY_ENDPOINT env overrides the URL so the sandboxed suite binds a loopback stub."},{"id":"external:vortex-identity","probe":"curl -sS http://127.0.0.1:9000/v1/models","capture":"captures/vortex-identity.json"},{"id":"external:vortex-changed","probe":"curl -sS -H 'Content-Type: application/json' -H 'X-Vortex-Model-Identity: stale' -d '{\"model\":\"qwen4-35b-a3b-splash\",\"messages\":[]}' http://127.0.0.1:9000/v1/chat/completions","capture":"captures/vortex-changed.json","notes":"HTTP 409"}],"modules":{"src/services/attachments.py":{"exports":["extract_file","Attachment"]},"src/static/attachments.js":{"exports":["documentsFor","read","reset","label","error"]},"src/api/chat.py":{"exports":["ChatRequest","extract_attachment"]},"src/api/threads.py":{"exports":["validate_attachments"]}},"module_boundaries":{"src/services/attachments.py":{"responsibility":"Validate and extract one local document","owns":"Filename, bytes, decoded body","compatibility":"extract_file(name, raw) returns name,size,data (standard base64),text. Shared Attachment model checks saved records.","failure":"Reject invalid input with ValueError and a safe explanation.","producer_tests":["tests/test_attachment_files.py::test_plain_documents","tests/test_attachment_files.py::test_pdf_text","tests/test_attachment_files.py::test_docx_body_and_cells","tests/test_attachment_files.py::test_unreadable_files"],"consumers":{"src/api/chat.py":["tests/test_attachment_files.py::test_upload_bytes","tests/test_attachment_files.py::test_rejected_upload"],"src/api/threads.py":["tests/test_attachment_turns.py::test_store_original_and_text","tests/test_attachment_turns.py::test_bad_record_preserves_history"]}},"src/api/threads.py":{"responsibility":"Save message attachments","owns":"User message attachments in revisioned snapshots","compatibility":"Both save routes preserve optional Attachment arrays. Old rows omit the field.","failure":"Invalid writes return 422 and stale writes retain conflict handling.","producer_tests":["tests/test_attachment_turns.py::test_store_original_and_text","tests/test_attachment_turns.py::test_bad_record_preserves_history"],"consumers":{"src/static/threads.js":["tests/test_ui_attachments.py::test_display_saved_record"],"src/static/app.js":["tests/test_ui_attachments.py::test_restore_after_reload"]}},"src/api/chat.py":{"responsibility":"Extract raw uploads and deliver selected text to inference","owns":"POST attachments uses a name query and bytes. ChatRequest accepts optional documents.","compatibility":"Extraction produces an Attachment. Chat accepts name/text pairs. Missing documents retain legacy behavior.","failure":"413 or 422 before model dispatch. Keep model identity checks.","producer_tests":["tests/test_attachment_files.py::test_upload_bytes","tests/test_attachment_files.py::test_rejected_upload","tests/test_attachment_turns.py::test_document_in_user_turn_only","tests/test_attachment_turns.py::test_budget_rejects_before_inference"],"consumers":{"src/static/attachments.js":["tests/test_ui_attachments.py::test_drop_and_invalid_file"],"src/static/app.js":["tests/test_ui_attachments.py::test_restore_after_reload","tests/test_ui_attachments.py::test_isolate_conversations"]}},"src/static/attachments.js":{"responsibility":"Own the current file selection and document projection","owns":"Per-composer pending records and upload status","compatibility":"documentsFor(messages,pending) returns ordered name/text pairs. Window facade exposes read, reset, label, documentsFor and error.","failure":"Invalid data stays out of the selection. Reset invalidates pending responses.","producer_tests":["tests/test_ui_attachments.py::test_collect_in_order"],"consumers":{"src/static/index.html":["tests/test_ui_attachments.py::test_preview_and_remove","tests/test_ui_attachments.py::test_drop_and_invalid_file"],"src/static/threads.js":["tests/test_ui_attachments.py::test_display_saved_record"],"src/static/app.js":["tests/test_ui_attachments.py::test_restore_after_reload","tests/test_ui_attachments.py::test_isolate_conversations"]}}},"host_checks":["browser"],"routes":[{"id":"route:POST /api/v1/chat","method":"POST","path":"/api/v1/chat","file":"src/api/chat.py"},{"id":"route:GET /api/v1/threads","method":"GET","path":"/api/v1/threads","file":"src/api/threads.py"},{"id":"route:PUT /api/v1/threads","method":"PUT","path":"/api/v1/threads","file":"src/api/threads.py"},{"id":"route:DELETE /api/v1/threads","method":"DELETE","path":"/api/v1/threads","file":"src/api/threads.py"},{"id":"route:PUT /api/v1/threads/{thread_id}","method":"PUT","path":"/api/v1/threads/{thread_id}","file":"src/api/threads.py"},{"id":"route:DELETE /api/v1/threads/{thread_id}","method":"DELETE","path":"/api/v1/threads/{thread_id}","file":"src/api/threads.py"},{"id":"route:POST /api/v1/attachments","method":"POST","path":"/api/v1/attachments","file":"src/api/chat.py"}],"schemas":[{"id":"schema:ChatRequest","fields":{"message":"string","history":"array of HistoryEntry, optional, default []","model":"string, optional, default null","web":"boolean, optional, default false — when true the backend performs one Tavily search before the LLM call (AC-86)","model_identity":"optional string, default null","documents":"optional ordered list of {name, text} from this thread"},"file":"src/api/chat.py"},{"id":"schema:HistoryEntry","fields":{"role":"string, literal 'user' or 'assistant'","content":"string"},"file":"src/api/chat.py"},{"id":"schema:SourceLink","fields":{"title":"string","url":"string"},"file":"src/api/threads.py"},{"id":"schema:SSESources","fields":{"event":"literal 'sources' — emitted at most once, BEFORE any token event, only when the request had web=true","sources":"array of {n: integer 1-based, title, url}; empty on search failure","notice":"string, present only on search failure: 'web search unavailable' (AC-89)"},"file":"src/api/chat.py"},{"id":"schema:SSEToken","fields":{"event":"literal 'token'","content":"string"},"file":"src/api/chat.py"},{"id":"schema:SSEThink","fields":{"event":"literal 'think'","content":"string"},"file":"src/api/chat.py"},{"id":"schema:SSEDone","fields":{"event":"literal 'done'"},"file":"src/api/chat.py"},{"id":"schema:SSEError","fields":{"event":"literal 'error'","message":"string"},"file":"src/api/chat.py"},{"id":"schema:ThreadSnapshot","fields":{"id":"integer","title":"string","messages":"array of HistoryEntry (role: \"user\"|\"assistant\", content, ts, model, optional sources: array of SourceLink — absent, never empty-list, when the message had no web sources) User messages may carry attachments: array of Attachment.","model":"string, may be empty","locked":"boolean","revision":"integer >= 0, optional — this thread's accepted per-thread revision; absent means 0 (never saved per thread)"},"file":"src/api/threads.py"},{"id":"schema:ThreadsPayload","fields":{"revision":"integer >= 0, required expected current persisted generation","threads":"array of ThreadSnapshot"},"file":"src/api/threads.py"},{"id":"schema:ThreadsRevisionPrecondition","fields":{"revision":"integer >= 0, required expected current persisted generation"},"file":"src/api/threads.py"},{"id":"schema:ThreadsListResponse","fields":{"threads":"array of ThreadSnapshot","revision":"integer >= 0, current persisted generation","quarantined":"boolean — true while a quarantined (unreadable) snapshot file sits beside the data file"},"file":"src/api/threads.py"},{"id":"schema:ThreadsMutationResponse","fields":{"status":"string, literal 'ok'","revision":"integer >= 1, newly accepted persisted generation"},"file":"src/api/threads.py"},{"id":"schema:RevisionConflictResponse","fields":{"error":"string, literal 'revision_conflict'","current_revision":"integer >= 0, authoritative persisted generation"},"file":"src/api/threads.py"},{"id":"schema:ThreadSavePayload","fields":{"revision":"integer >= 0, required — the thread's expected current per-thread revision (0 when not yet stored)","thread":"ThreadSnapshot whose id equals the path thread_id"},"file":"src/api/threads.py"},{"id":"schema:ThreadSaveResponse","fields":{"status":"string, literal 'ok'","revision":"integer >= 1, the thread's newly accepted per-thread revision"},"file":"src/api/threads.py"},{"id":"schema:ThreadDeleteResponse","fields":{"status":"string, literal 'ok'"},"file":"src/api/threads.py"},{"id":"schema:Attachment","file":"src/services/attachments.py","fields":{"name":"safe filename","size":"positive byte length","text":"nonempty extracted string","data":"standard base64 original"}}],"errors":[{"id":"error:422-validation","status":422,"file":"src/api/chat.py"},{"id":"error:409-revision-conflict","status":409,"file":"src/api/threads.py"},{"id":"error:503-snapshot-unavailable","status":503,"file":"src/api/threads.py"}],"ui":[{"id":"ui:new-thread-btn","testid":"new-thread-btn","description":"sidebar 'New Chat' button","file":"src/static/app.js"},{"id":"ui:thread-item","testid":"thread-item","description":"each thread entry in the sidebar list (one per thread, newest thread first — reverse creation order)","file":"src/static/threads.js"},{"id":"ui:message-input","testid":"message-input","description":"chat text input","file":"src/static/app.js"},{"id":"ui:send-btn","testid":"send-btn","description":"send button","file":"src/static/app.js"},{"id":"ui:think-toggle","testid":"think-toggle","description":"global thinking-visibility toggle button","file":"src/static/app.js"},{"id":"ui:msg-user","testid":"msg-user","description":"each user message bubble in the chat container","file":"src/static/app.js"},{"id":"ui:msg-assistant","testid":"msg-assistant","description":"each assistant reply bubble in the chat container","file":"src/static/app.js"},{"id":"ui:delete-confirm-modal","testid":"delete-confirm-modal","description":"confirmation dialog for destructive actions (message-pair delete, thread delete); reuses the settings-modal overlay pattern (M28d)","file":"src/static/threads.js"},{"id":"ui:delete-confirm","testid":"delete-confirm","description":"confirm button inside delete-confirm-modal; closes the modal and executes the pending delete (M28d)","file":"src/static/threads.js"},{"id":"ui:delete-cancel","testid":"delete-cancel","description":"cancel button inside delete-confirm-modal; closes the modal, nothing is deleted (M28d)","file":"src/static/threads.js"},{"id":"ui:status-strip","testid":"status-strip","description":"footer status strip (model / RAM / tok-s)","file":"src/static/app.js"},{"id":"ui:thread-rename-btn","testid":"thread-rename-btn","description":"per-thread rename button in the sidebar (one per thread)","file":"src/static/threads.js"},{"id":"ui:thread-delete-btn","testid":"thread-delete-btn","description":"per-thread delete button in the sidebar (one per thread)","file":"src/static/threads.js"},{"id":"ui:thread-rename-input","testid":"thread-rename-input","description":"inline rename input that replaces a thread title during rename","file":"src/static/threads.js"},{"id":"ui:thread-search-input","testid":"thread-search-input","description":"sidebar search box; typing filters the thread list to threads whose title or message content contains the text (case-insensitive); empty restores the full list","file":"src/static/threads.js"},{"id":"ui:search-hit","testid":"search-hit","description":"highlight wrapper around each occurrence of the active sidebar search text inside an opened thread's messages; present ONLY while a search is active","file":"src/static/threads.js"},{"id":"ui:search-hit-count","testid":"search-hit-count","description":"current-position/total counter for search hits in the open thread (e.g. '2/7'); visible only while a search is active","file":"src/static/threads.js"},{"id":"ui:search-prev-btn","testid":"search-prev-btn","description":"moves the current-search-hit selection to the previous hit, wrapping from the first to the last","file":"src/static/threads.js"},{"id":"ui:search-next-btn","testid":"search-next-btn","description":"moves the current-search-hit selection to the next hit, wrapping from the last back to the first","file":"src/static/threads.js"},{"id":"ui:save-status","testid":"save-status","description":"status-strip save indicator: empty while persists succeed; 'not saved' after ordinary failure (AC-75/76); exact 'history changed elsewhere — reload required' after a 409 until reload (AC-147/148)","file":"src/static/threads.js"},{"id":"ui:history-status","testid":"history-status","description":"status-strip history indicator: empty after healthy hydration; 'history unreadable (backup kept)' after quarantine (AC-80/81); exact 'history unavailable — retrying' while initial hydration is failing and retrying (AC-158/159)","file":"src/static/threads.js"},{"id":"ui:msg-meta","testid":"msg-meta","description":"per-bubble meta span; its data-meta attribute carries the hover text: time for today's messages, date + time for past-day messages (AC-83), plus the model name when stored","file":"src/static/threads.js"},{"id":"ui:web-toggle","testid":"web-toggle","description":"composer globe button arming web search for the NEXT message only; default OFF, carries class 'active' while armed, resets to OFF on send (AC-84); disabled while the backend reports web_configured false (AC-90)","file":"src/static/app.js"},{"id":"ui:msg-sources","testid":"msg-sources","description":"container under an assistant reply bubble holding that reply's source links (and the failure notice); present ONLY on web-informed replies (AC-88)","file":"src/static/threads.js"},{"id":"ui:source-link","testid":"source-link","description":"each numbered source anchor inside msg-sources; href = the source URL, opens in a new tab (AC-88)","file":"src/static/threads.js"},{"id":"ui:web-notice","testid":"web-notice","description":"'web search unavailable' span inside msg-sources when the search failed (AC-89); live-render only, never persisted","file":"src/static/threads.js"},{"id":"ui:msg-error","testid":"msg-error","description":"guidance/error bubble in the chat container (AC-131); distinct from msg-assistant","file":"src/static/app.js"},{"id":"ui:active-model-source","testid":"active-model-source","description":"Status-strip indicator reading 'via Vortex' for the selected option in an enabled Vortex group, else 'via local'; updates after models load, refresh, thread selection and picker change (AC-187).","file":"src/static/app.js"},{"id":"ui:attachment-preview","testid":"attachment-preview","file":"src/static/attachments.js","description":"One pending file"},{"id":"ui:attachment-remove","testid":"attachment-remove","file":"src/static/attachments.js","description":"Remove pending file"},{"id":"ui:attachment-error","testid":"attachment-error","file":"src/static/attachments.js","description":"Accessible reason for rejection"},{"id":"ui:attachment-saved","testid":"attachment-saved","file":"src/static/attachments.js","description":"One file label on a sent message"}]}
+
+```
+
+### carried-plan (.pipeline-state/carried-summary.json)
+```
+[
+ {
+  "id": "T1",
+  "file": "src/api/chat.py",
+  "depends_on": []
+ },
+ {
+  "id": "T2",
+  "file": "src/static/app.js",
+  "depends_on": [
+   "T1"
+  ]
+ },
+ {
+  "id": "T3",
+  "file": "src/static/attachments.js",
+  "depends_on": [
+   "T2"
+  ]
+ },
+ {
+  "id": "T4",
+  "file": "src/api/threads.py",
+  "depends_on": [
+   "T3"
+  ]
+ },
+ {
+  "id": "T5",
+  "file": "src/services/attachments.py",
+  "depends_on": [
+   "T4"
+  ]
+ }
+]
+
+```

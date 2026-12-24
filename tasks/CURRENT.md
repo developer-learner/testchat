@@ -5,6 +5,167 @@
 
 ---
 
+## 2026-12-22 — Context limit before the first reply (v152, ratify)
+
+- **CEO request:** the readout was blank until a reply arrived and looked broken.
+  A new chat now shows "Context 0/131K (0%)"; a chat without a count yet shows
+  "Context –/131K", because its size is unknown until the model next replies.
+- **Built direct (D-132)** in `1cd1584`. The limits come from their own request,
+  `GET /api/v1/context-sizes`, after the model list: Vortex answers one request at
+  a time, and asking inside the list doubled its time from 0.4 to 0.8 seconds.
+- **Frozen as v152** (run `20261222T161103Z-840e56`): `AC-305`..`AC-308`, 8 new test cases, no
+  source change. `AC-301` is superseded only for chats without a count.
+- **Limit not known:** the readout stays blank until a reply (some models, such as
+  `nemochonk-nano-95b`, have no size in Vortex).
+- **Checked:** `343/343` on the Mac and the full suite in the VM, coverage 89%,
+  `ruff` and `mypy` clean. 7 of the 8 cases fail on `4e91eb5`; the "picker does not
+  wait" case guards against a slowdown. Live with Qwen4 through Vortex.
+
+## 2026-12-22 — Folder picked while the page loads (v151, ratify)
+
+- **CEO request:** fix the folder version of the attachment bug below.
+- **Cause:** + remembers the open chat when pressed. Before the chats have loaded
+  there is none, so the chosen folder was dropped without a message.
+- **Fixed direct (D-132)** in `e6e9cf6`: the folder shows in its tag at once and
+  goes to the chat that opens. `AC-304`, 5 new test cases; all 5 fail before it.
+- **Frozen as v151** (run `20261222T131611Z-6f314b`), no source change.
+- **Checked:** `335/335` on the Mac and the full suite in the VM, coverage 89%,
+  `ruff` and `mypy` clean. The Mac window's answer is simulated in the tests; not
+  tried by hand in the real window.
+
+## 2026-12-22 — Matrix theme review and context readout (v150, ratify)
+
+- **CEO decisions from a before/after preview:** green text on 3D vivid (was
+  blue); a square "V" Vortex button; one size and border for the top-bar buttons,
+  kept soft; an aligned message row; the model/RAM line centred under the message
+  box; "Context x/max (%)" after RAM. Message boxes keep fitting their text.
+- **Unchanged:** Matrix still opens in Classic rain (AC-54 test).
+- **Built direct (D-132)** on top of PR #15. Frozen spec and tests untouched.
+- **Frozen as v150** (run `20261222T131131Z-f38a41`): `AC-296`..`AC-303`, 17 new
+  test cases, no source change. `AC-302` replaces `AC-185` for the visible "V".
+- **Random attachment test failures, cause found:** with no saved chats the page
+  made one when the history answer arrived, and that cleared a file already picked
+  or still uploading. Users could hit it on first use. Fixed direct in `d9e62d0`
+  (`AC-303`): 2 of 8 loaded runs failed before, 0 of 8 after.
+- **Same gap for folders:** fixed in v151, above.
+- **Checked:** `330/330` on the Mac and the full suite in the VM, coverage 89%,
+  `ruff` and `mypy` clean. Each new feature test fails on `f9cabdf`; the two
+  no-count cases pass there by design. Live with Qwen4 through Vortex: plain
+  chat, folder question, reload; web search and documents with made-up results.
+- **One-off:** `test_thinking_placeholder_shows_then_clears` failed once under
+  load, then passed 10 of 10 on both versions. Cause not found.
+
+## 2026-12-22 — One + button for files and folders (v149, ratify)
+
+- **CEO decisions from live use:** + opens one Mac window for files, a folder or
+  both; no folder button in the top bar; the connected folder shows as a tag left
+  of the message box (above it in a narrow window) with an × to remove it.
+- **Built direct (D-132), not by the coder:** `bacffdf`, `87d5133`, `50bdb49`.
+  The v149 freeze (run `20261222T094106Z-934fa2`) records them with tests; no source changed.
+  `AC-291`..`AC-295` added; `AC-283`, `AC-288`, `AC-289` superseded.
+- **Test fix:** `test_two_tabs_editing_different_chats_both_persist` read the chat
+  list before it had loaded after a reload. It failed at random on `ecd58d4` too;
+  with a wait it passed 16 of 16 repeats.
+- **Checked:** `313/313` on the Mac and in the VM; the CEO picked a folder in the
+  real Mac window.
+
+## 2026-12-22 — Folder access (v148)
+
+- **Scope & CEO decision:** a chat can connect one folder, read-only. The model
+  finds files with `list_files`, `search` and `read_file`; everything attachments
+  read plus any text file. Hidden, password and key files are blocked. Replies list
+  what was opened. `AC-264`..`AC-290`. Branched off PR #14.
+- **Seats:** Claude as TPM and conductor; Qwen4 35B A3B (Splash) as coder.
+- **Reference proof:** new tests failed on `7e42968` except the no-folder guard
+  test; `307/307` on the reference; briefs reproduced it byte for byte.
+- **Pipeline build (`dev-vm`, run `20261222T085445Z-bab577`):** 21 of 21 tasks passed on attempt 1
+  in 180 s, full suite green, D-245 verified. Builder moved to `fa0e297` by the
+  freeze. Two earlier starts stopped before any code: one for a `--ref` override
+  (new milestones must use current main), one because the placeholder gate read a
+  list comprehension in a brief as an unfilled blank.
+- **Direct fixes after `[success]` (D-132):** the coder dropped `no-auto-margin`
+  from the settings button (no test covers it; found by comparing with the
+  reference), and the folder name shrank to "…" in a crowded top bar.
+- **Host & live:** suite `307/307`, coverage `88.71%`, `ruff` and `mypy` clean.
+  Real Qwen4 through Vortex, isolated data: text, Word, Excel, photo and scanned
+  PDF; follow-up, attachment, web search, edit-and-resend, Stop and reload with a
+  folder connected; test folder unchanged. The Mac dialog opened and cancelling it
+  left the chat alone; the CEO later chose a folder in the v149 window.
+
+## 2026-12-15 — Model picker refresh on open (v147)
+
+- **Scope & CEO decision:** Opening the model picker (`model-select` via
+  `mousedown` or `focus` once enabled) triggers one deduplicated
+  `GET /api/v1/models` refresh (`AC-263`) without tab-switch polling.
+  `src/static/catalog.js` skips rebuilding `modelSelect.innerHTML` when the
+  `(models, router)` payload is unchanged and ignores stale out-of-order
+  responses via a sequence counter; explicit `Catalog.refreshModels()` calls
+  still issue a fresh fetch.
+- **Seats:** Antigravity (Gemini 4 Neon) as TPM and conductor; `Qwen4 35B A3B (Splash)`
+  via Vortex (`local/qwen4-35b-a3b`, both `coder` and `em` seat checks admitted)
+  as EM and coder.
+- **Pipeline build (`dev-vm`, run `20261215T042256Z-2264d7`):** branched off
+  `feat/thread-attachments-m3` (`v146`, PR #11 open and green on CI) to avoid a
+  `v146` collision. `refreeze --diff` green (`DIFF-SHA 84ae6147281a...`), frozen
+  as `4ffed6f [refreeze v147]`, B3 mechanical plan (`1624c61`), `T1`
+  (`src/static/catalog.js`) passed on attempt 1 in 72 s, full frozen suite
+  `283/283` in Linux, `70f5fdc [success] spec v147`, D-245 ledger verified.
+- **Host & live verification:** `VORTEX_URL=""` host suite `283/283` under `-n 4`,
+  coverage `88.74%` (floor `85%`), `ruff` + `mypy` clean, `swbp-guard` 0 findings
+  over `main..HEAD`, `swbp readiness` `ready` (host `browser` pass). Live
+  Chromium check on isolated `:8096` against Vortex `:9000` confirmed clicking
+  `model-select` triggers one live `GET /api/v1/models` request (`1 -> 2`).
+
+## 2026-12-14 — Conversation attachments M3 (.xlsx) + pre-hydration model-picker lock (v146)
+
+- **Scope & CEO decisions:** `.xlsx` only (`openpyxl==3.1.5`, `et-xmlfile==2.0.0`,
+  `types-openpyxl==3.1.5.20261204`; legacy `.xls` refused with HTTP 422); disable
+  `model-select` until initial `GET /api/v1/threads` finishes hydrating (including
+  across `history unavailable — retrying`), then enable once the open conversation
+  is restored or created. New `AC-258`..`AC-262`; `AC-133` superseded for the
+  pre-hydration startup window only.
+- **Seats:** Gemini 4 Carbon (Antigravity) as TPM and conductor; `Qwen4 35B A3B (Splash)`
+  via Vortex (`local/qwen4-35b-a3b` on `:8301` / `:9000`, both `seat-check.sh coder`
+  and `em` admitted) as EM and coder.
+- **Pre-freeze proof:** scratch reference worktree verified all 5 new tests and both
+  new smoke checks RED on pre-milestone `68c8b2c`, verbatim briefs (`<=2465` chars)
+  applied cleanly via `apply-edit-blocks.py`, `282/282` GREEN, `ruff` + `mypy` clean.
+- **Pipeline build (`dev-vm`, run `20261214T160548Z-b0870e`):** `refreeze --diff` all
+  preflights GREEN (`DIFF-SHA 4085a65fa55e...`), frozen as `007c236 [refreeze v146]`,
+  B3 mechanical plan (`27d4f60`), all 4 tasks (`T4 src/services/xlsx.py`,
+  `T5 src/services/attachments.py`, `T6 src/static/index.html`,
+  `T2 src/static/app.js`) passed on attempt 1 in 98 s, full frozen suite `282/282`
+  in Linux, `a2cfb5b [success] spec v146`, D-245 ledger verified.
+- **Host & live verification:** `VORTEX_URL=""` host suite `282/282` under `-n 4`,
+  total coverage `88.74%` (`src/services/xlsx.py` `94%`, CI floor `85%`), `ruff` +
+  `mypy` clean, `swbp-guard` 0 findings over `main..HEAD`, `swbp readiness` `ready`
+  (host `browser` pass). Live isolated server on `:8095` against Vortex `:9000`
+  (`qwen4-35b-a3b-splash`) uploaded a 2-sheet `.xlsx` workbook, rejected `.xls` with
+  422, answered Turn 1 invoice sum + contact lead accurately, answered Turn 2
+  follow-up accurately, and answered Turn 3 combining the `.xlsx` workbook with live
+  Tavily web search (4 sources cited).
+- **Host test notes:** (1) `tests/conftest.py` `app_url` inherits `os.environ` without
+  blanking `VORTEX_URL`, so `src/main.py`'s `load_dotenv()` reads `VORTEX_URL` from
+  local `.env` unless `VORTEX_URL=""` is passed on the host command line. (2) Observed
+  one `-n 4` load race in `tests/test_ui_thread_saves.py:170-171` (`tab_b.reload()`
+  followed immediately by un-waited `.all_text_contents()`); passes on re-run.
+
+## 2026-12-12 — Vortex client milestone 2 (v134)
+
+- AC-213 through AC-223 cover discovery, per-thread selection, stale
+  requests and model changes during a send. Blueprint adc312e, ChatGPT
+  as TPM and operator, local Qwen4 as EM and coder. Direct repairs in
+  1069dcf and 0ebbbda. The frozen tests stayed unchanged during repairs.
+- Blueprint success 115e032. All 243 passed in Linux including 80 browser
+  checks. A separate browser probe delayed history until after model discovery
+  and verified a reused ID stayed paused. Mac passed 163 non-browser tests,
+  Ruff and mypy. Mac Chromium bootstrap denied by the execution environment.
+  Repeat the full host suite before release.
+- Live isolated TestClient call through Vortex on port 9000 discovered
+  Qwen4 35B A3B (Splash, UD-Q8_K_XL), rejected an incorrect identity
+  with HTTP 409 and streamed OK with the correct one. Replacement scenarios
+  used fixtures. No live models were swapped or user chats edited.
+
 ## State at 2026-12-02 (later) — v129 local loader retired
 
 - **Spec v129 frozen** (`[refreeze v129]`, `2204603`). TPM seat: the
@@ -1115,3 +1276,59 @@ fallback; Vortex is primary when configured. Frozen tests stayed unchanged.
 ## Results
 
   Delta-mapped frozen tests green against spec v128 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v134 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v139 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v141 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v142 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v143 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v144 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Delta-mapped frozen tests green against spec v145 — feature done (verdict scope: mapped tests only, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v146 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v147 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v148 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v149 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v150 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v151 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v152 (on-demand regression check, D-112). Feature built and validated.

@@ -1,10 +1,10 @@
 import logging
-from typing import Literal
+from typing import Literal, Optional
 
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from src.services.models import list_models, router_status
+from src.services.models import context_limits, list_models, router_status
 
 logger = logging.getLogger(__name__)
 
@@ -14,6 +14,11 @@ router = APIRouter(prefix="/api/v1")
 class ModelInfo(BaseModel):
     id: str
     source: Literal["lmstudio", "router"]
+    identity: Optional[str] = None
+    display_name: Optional[str] = None
+    quant: Optional[str] = None
+    engine: Optional[str] = None
+    runtime: Optional[str] = None
 
 
 class RouterStatus(BaseModel):
@@ -35,3 +40,14 @@ def get_models() -> ModelsListResponse:
         models=[ModelInfo(**m) for m in list_models()],
         router=RouterStatus(**router_status()),
     )
+
+
+class ContextSizesResponse(BaseModel):
+    sizes: dict[str, int]
+
+
+# Apart from the list: Vortex answers one request at a time, so asking for the
+# sizes there would double the wait for the picker.
+@router.get("/context-sizes")
+def get_context_sizes() -> ContextSizesResponse:
+    return ContextSizesResponse(sizes=context_limits())

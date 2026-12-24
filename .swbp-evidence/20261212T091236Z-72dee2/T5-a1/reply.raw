@@ -1,0 +1,115 @@
+<<<<<<< SEARCH
+      var modelSelect = document.getElementById('model-select');
+      var newThreadBtn = document.getElementById('new-thread-btn');
+      var activeModelSource = document.getElementById('active-model-source');
+=======
+      var modelSelect = document.getElementById('model-select');
+      var newThreadBtn = document.getElementById('new-thread-btn');
+      var activeModelSource = document.getElementById('active-model-source');
+      var modelDescriptionEl = document.getElementById('model-description');
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        statusModel.classList.toggle('ok', currentLoaded);
+        // Send disabled unless a loaded model is selected. Guard: during
+        // streaming the Send button IS the Stop button — must stay clickable.
+        if (!TC.streaming) {
+          sendBtn.disabled = !currentLoaded;
+        }
+        updateSourceIndicator();
+=======
+        statusModel.classList.toggle('ok', currentLoaded);
+        // Send disabled unless a loaded model is selected. Guard: during
+        // streaming the Send button IS the Stop button — must stay clickable.
+        if (!TC.streaming) {
+          sendBtn.disabled = !currentLoaded;
+        }
+        updateSourceIndicator();
+        updateModelDescription(currentOpt, currentLoaded);
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        activeModelSource.textContent = viaRouter ? 'via Vortex' : 'via local';
+      }
+
+      setInterval(pollStatus, 5000);
+=======
+        activeModelSource.textContent = viaRouter ? 'via Vortex' : 'via local';
+      }
+
+      function updateModelDescription(opt, loaded) {
+        if (!modelDescriptionEl) return;
+        if (loaded && opt) {
+          var desc = opt.dataset.description || opt.text || '';
+          modelDescriptionEl.textContent = desc;
+        } else {
+          modelDescriptionEl.textContent = '';
+        }
+      }
+
+      setInterval(pollStatus, 5000);
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        if (modelSelect.value) {
+          bodyObj.model = modelSelect.value;
+        }
+        if (webArmed) bodyObj.web = true;
+=======
+        if (modelSelect.value) {
+          bodyObj.model = modelSelect.value;
+        }
+        var selectedOpt = modelSelect.options[modelSelect.selectedIndex];
+        if (selectedOpt && selectedOpt.dataset.identity) {
+          bodyObj.model_identity = selectedOpt.dataset.identity;
+        }
+        if (webArmed) bodyObj.web = true;
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        .then(function (response) {
+          if (!response.ok) {
+            throw new Error('Request failed with status ' + response.status);
+          }
+=======
+        .then(function (response) {
+          if (response.status === 409) {
+            streamEnded = true;
+            userStored = true;
+            currentThread.messages.push({ role: 'user', content: message, ts: Date.now() / 1000 });
+            replyBubble.className = 'chat-bubble error';
+            replyBubble.textContent = 'Model unavailable. Reload it or select another model.';
+            Threads.persistThreads();
+            if (window.Catalog && window.Catalog.refreshModels) window.Catalog.refreshModels();
+            return;
+          }
+          if (!response.ok) {
+            throw new Error('Request failed with status ' + response.status);
+          }
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+              var errPartial = MD.stripThink(replyText).replace(/^\s+|\s+$/g, '');
+              if (errPartial) {
+=======
+              var isModelUnavailable = errMsg.indexOf('Model unavailable') !== -1;
+              var errPartial = MD.stripThink(replyText).replace(/^\s+|\s+$/g, '');
+              if (isModelUnavailable) {
+                if (window.Catalog && window.Catalog.refreshModels) window.Catalog.refreshModels();
+              }
+              if (errPartial) {
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+          input.focus();
+        });
+      });
+
+      // Per-message hover actions (event delegation)
+=======
+          input.focus();
+        });
+      });
+
+      // Per-message hover actions (event delegation)
+>>>>>>> REPLACE

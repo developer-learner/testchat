@@ -1,0 +1,5 @@
+<<<<<<< SEARCH
+      <div id="attachment-error" role="alert" data-testid="attachment-error" hidden></div>
+=======
+      <div id="attachment-error" role="alert" data-testid="attachment-error"></div>
+>>>>>>> REPLACE

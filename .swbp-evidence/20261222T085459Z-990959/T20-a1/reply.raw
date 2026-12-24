@@ -1,0 +1,46 @@
+<<<<<<< SEARCH
+  <link rel="stylesheet" href="/static/sidebar-resize.css">
+</head>
+=======
+  <link rel="stylesheet" href="/static/sidebar-resize.css">
+  <link rel="stylesheet" href="/static/folder.css">
+</head>
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        <button type="button" class="theme-toggle" id="settings-toggle" data-testid="settings-toggle" title="System prompt">⚙</button>
+=======
+        <button type="button" class="theme-toggle folder-btn" id="folder-btn" data-testid="folder-btn">📁 Folder</button>
+        <button type="button" class="theme-toggle" id="settings-toggle" data-testid="settings-toggle" title="System prompt">⚙</button>
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+  <script src="/static/rain.js"></script>
+=======
+  <div class="modal-overlay" id="folder-modal" data-testid="folder-modal" hidden>
+    <div class="modal">
+      <div class="modal-title">Folder for this chat</div>
+      <p class="modal-hint">The model can list, search and read files here to answer you. It can't change anything. Hidden, password and key files are skipped.</p>
+      <div class="folder-row">
+        <input type="text" id="folder-path-input" data-testid="folder-path-input" aria-label="Folder path" placeholder="/Users/you/Documents/notes" autocomplete="off" spellcheck="false">
+        <button type="button" id="folder-browse" data-testid="folder-browse">Browse…</button>
+      </div>
+      <p id="folder-error" data-testid="folder-error" class="modal-status" role="alert"></p>
+      <div class="modal-actions">
+        <button type="button" id="folder-remove" data-testid="folder-remove">Remove folder</button>
+        <button type="button" id="folder-cancel" data-testid="folder-cancel">Cancel</button>
+        <button type="button" id="folder-connect" data-testid="folder-connect" class="primary">Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/rain.js"></script>
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+  <script src="/static/chrome.js"></script>
+=======
+  <script src="/static/folder-steps.js"></script>
+  <script src="/static/folder.js"></script>
+  <script src="/static/chrome.js"></script>
+>>>>>>> REPLACE

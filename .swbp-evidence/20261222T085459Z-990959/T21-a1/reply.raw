@@ -1,0 +1,31 @@
+<<<<<<< SEARCH
+    }), locked: !!t.locked });
+=======
+    }), locked: !!t.locked, folder: t.folder || '' });
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    }), model: t.model || '', locked: !!t.locked };
+  }
+=======
+    }), model: t.model || '', locked: !!t.locked, folder: t.folder || undefined };
+  }
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+      container.appendChild(bubble);
+=======
+      if (msg.role === 'assistant') window.FolderSteps.show(bubble, msg.steps);
+      container.appendChild(bubble);
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+  }
+
+  function startRename(thread, titleEl, itemEl) {
+=======
+    if (window.Folder) window.Folder.refresh();
+  }
+
+  function startRename(thread, titleEl, itemEl) {
+>>>>>>> REPLACE

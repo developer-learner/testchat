@@ -7,7 +7,9 @@ window.TC = {
   liveBubbles: null,
   currentController: null,
   showThinking: false,
-  modelLoading: false
+  modelLoading: false,
+  // Thread whose edit-and-resend has no reply yet; its saves are held.
+  unsavedRewindId: null
 };
 
 let threadSearchQuery = '';
@@ -45,11 +47,19 @@ window.Threads = (function () {
   }
 
   function _fingerprint(t) {
-    return JSON.stringify({ id: t.id, title: t.title, messages: t.messages, locked: !!t.locked });
+    return JSON.stringify({ id: t.id, title: t.title, messages: t.messages.map(function (m) {
+      const copy = Object.assign({}, m);
+      if (copy.attachments) copy.attachments = copy.attachments.map(function (a) { return Object.assign({}, a); });
+      return copy;
+    }), locked: !!t.locked, folder: t.folder || '' });
   }
 
   function _threadPayload(t) {
-    return { id: t.id, title: t.title, messages: t.messages, model: t.model || '', locked: !!t.locked };
+    return { id: t.id, title: t.title, messages: t.messages.map(function (m) {
+      const copy = Object.assign({}, m);
+      if (copy.attachments) copy.attachments = copy.attachments.map(function (a) { return Object.assign({}, a); });
+      return copy;
+    }), model: t.model || '', locked: !!t.locked, folder: t.folder || undefined };
   }
 
   function markHydrated(threads) {
@@ -63,7 +73,11 @@ window.Threads = (function () {
   // --- ERD-DELTA v73: snapshot capture helpers (called at enqueue time) ---
   function _captureSnapshot() {
     return TC.threads.map(function (t) {
-      return { id: t.id, title: t.title, messages: t.messages, model: t.model || '', locked: !!t.locked };
+      return { id: t.id, title: t.title, messages: t.messages.map(function (m) {
+        const copy = Object.assign({}, m);
+        if (copy.attachments) copy.attachments = copy.attachments.map(function (a) { return Object.assign({}, a); });
+        return copy;
+      }), model: t.model || '', locked: !!t.locked };
     });
   }
 
@@ -203,6 +217,7 @@ window.Threads = (function () {
   function persistThreads() {
     for (var i = 0; i < TC.threads.length; i++) {
       var t = TC.threads[i];
+      if (t.id === TC.unsavedRewindId) continue;
       if (_fingerprint(t) !== _savedThreads[t.id]) {
         _savedThreads[t.id] = _fingerprint(t);
         _enqueueMutation('THREAD_PUT', { id: t.id, thread: _threadPayload(t) });
@@ -224,16 +239,9 @@ window.Threads = (function () {
   }
 
   function restoreThreadModelState(thread) {
-    var ms = el('model-select');
-    // P2-8: prefer the client-side per-thread store — it captures bare model
-    // switches the server round-trip never persisted (a switch with no send).
-    // This restore point runs on reload AFTER hydration sets activeThreadId, so
-    // it wins the race against the catalog populate; fall back to the
-    // server-hydrated thread.model when the store has nothing for this thread.
-    var stored = (window.Catalog && window.Catalog.storedThreadModel)
-      ? window.Catalog.storedThreadModel(thread.id) : '';
-    ms.value = stored || thread.model || '';
-    ms.classList.toggle('select-empty', !ms.value);
+    // History and the model list may arrive in either order. A bare id
+    // must never override the identity check when history arrives last.
+    window.Catalog.restoreSelection();
   }
 
   function addBubbleChrome(bubble, raw, ts, model, idx) {
@@ -261,6 +269,14 @@ window.Threads = (function () {
     copyBtn.className = 'b-act b-copy';
     copyBtn.title = 'Copy message';
     actions.appendChild(copyBtn);
+    if (bubble.classList.contains('user')) {
+      var editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'b-act b-edit';
+      editBtn.title = 'Edit and resend from here';
+      editBtn.setAttribute('data-testid', 'msg-edit-btn');
+      actions.appendChild(editBtn);
+    }
     if (typeof idx === 'number') {
       var delBtn = document.createElement('button');
       delBtn.type = 'button';
@@ -269,7 +285,10 @@ window.Threads = (function () {
       delBtn.setAttribute('data-idx', String(idx));
       actions.appendChild(delBtn);
     }
-    bubble.appendChild(actions);
+    // First child so position:sticky can pin it to the top of the visible
+    // part of a long message (a sticky element only moves within its parent,
+    // downward from where it sits in the flow).
+    bubble.insertBefore(actions, bubble.firstChild);
   }
 
 function addSources(bubble, sources, notice) {
@@ -329,7 +348,24 @@ function addSources(bubble, sources, notice) {
         bubble.textContent = msg.content;
       }
       addBubbleChrome(bubble, copySource, msg.ts || 0, msg.role === 'assistant' ? (msg.model || '') : '', i);
+      if (msg.role === 'user' && msg.attachments && msg.attachments.length > 0) {
+        for (var ai = 0; ai < msg.attachments.length; ai++) {
+          var file = msg.attachments[ai];
+          if (window.Attachments && typeof window.Attachments.label === 'function') {
+            bubble.appendChild(window.Attachments.label(file));
+          } else {
+            const fallbackSpan = document.createElement('span');
+            fallbackSpan.className = 'attachment-saved';
+            fallbackSpan.setAttribute('data-testid', 'attachment-saved');
+            fallbackSpan.textContent = file.name + ' (' + file.size + ' bytes)';
+            fallbackSpan.style.display = 'inline-block';
+            fallbackSpan.style.marginRight = '0.75em';
+            bubble.appendChild(fallbackSpan);
+          }
+        }
+      }
       if (msg.role === 'assistant' && msg.sources && msg.sources.length) addSources(bubble, msg.sources, '');
+      if (msg.role === 'assistant') window.FolderSteps.show(bubble, msg.steps);
       container.appendChild(bubble);
     }
     if (TC.streaming && thread.id === TC.streamingThreadId && TC.liveBubbles) {
@@ -513,6 +549,8 @@ function addSources(bubble, sources, notice) {
     // AC-119: every path that re-renders the sidebar also re-syncs the header
     // (switch, create, delete, retitle, sidebar rename).
     if (window.CurrentChat) window.CurrentChat.refresh();
+    if (window.Folder) window.Folder.refresh();
+    if (window.ContextUse) window.ContextUse.refresh();
   }
 
   function startRename(thread, titleEl, itemEl) {
@@ -549,6 +587,9 @@ function addSources(bubble, sources, notice) {
       // reply doesn't keep landing in an object that's about to be dropped.
       if (TC.streaming && id === TC.streamingThreadId && TC.currentController) {
         TC.currentController.abort();
+      }
+      if (id === TC.activeThreadId && window.Attachments && typeof window.Attachments.reset === 'function') {
+        window.Attachments.reset();
       }
       TC.threads = TC.threads.filter(function (t) { return t.id !== id; });
       // Re-render the sidebar immediately so the UI reflects the survivors.
@@ -599,26 +640,17 @@ function addSources(bubble, sources, notice) {
     }
   }
 
-  function createThread() {
+  // atStartup: the page made this chat itself because there was no history, so
+  // files already picked belong to it. A chat the user opens starts empty.
+  function createThread(atStartup) {
+    if (!atStartup && window.Attachments && typeof window.Attachments.reset === 'function') window.Attachments.reset();
     TC.threadCounter++;
     var modelSelect = el('model-select');
-    // Don't inherit the dropdown's current value unconditionally — with an
-    // unloaded model showing it produced new chats born pinned to something
-    // Send would 422 on. Prefer whichever option is actually loaded; leave
-    // model empty (placeholder) when nothing is loaded.
-    var picked = '';
-    for (var i = 0; i < modelSelect.options.length; i++) {
-      var o = modelSelect.options[i];
-      if (o.value && o.dataset.loaded === 'true') { picked = o.value; break; }
-    }
-    if (!picked && modelSelect.value && modelSelect.options[modelSelect.selectedIndex] && modelSelect.options[modelSelect.selectedIndex].dataset.loaded === 'true') {
-      picked = modelSelect.value;
-    }
     var thread = {
       id: TC.threadCounter,
       title: 'New Chat',
       messages: [],
-      model: picked,
+      model: '',
       locked: false
     };
     TC.threads.push(thread);
@@ -627,10 +659,7 @@ function addSources(bubble, sources, notice) {
     container.innerHTML = '';
     container.classList.toggle('show-thinking', TC.showThinking);
     modelSelect.disabled = false;
-    // Push the chosen (or empty) value to the field so a lingering selection
-    // from the prior thread doesn't visually contradict the new thread.model.
-    modelSelect.value = picked;
-    modelSelect.classList.toggle('select-empty', !picked);
+    window.Catalog.restoreSelection();
     renderSidebar();
     el('message-input').focus();
     persistThreads();
@@ -640,6 +669,7 @@ function addSources(bubble, sources, notice) {
     // AC-118: an open header rename belongs to the thread being left, so it
     // has to land before activeThreadId moves.
     if (window.CurrentChat) window.CurrentChat.commitPending();
+    if (window.Attachments && typeof window.Attachments.reset === 'function') window.Attachments.reset();
     saveThreadModelState();
     TC.activeThreadId = id;
     var container = el('chat-container');

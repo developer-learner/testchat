@@ -1,0 +1,5 @@
+<<<<<<< SEARCH
+from src.services.attachments import Attachment as _Attachment
+=======
+from src.services.attachments import Attachment
+>>>>>>> REPLACE

@@ -1,0 +1,151 @@
+Decompose the frozen ERD into atomic ONE-FILE tasks and reply with ONLY the plan as JSON matching the schema you were given — no prose, no markdown fence. SCHEMA — name these keys verbatim; the validator rejects any others. Top-level object: {"erd_version": N, "version": N, "tasks": [ ... ]} — the tasks array is under the key "tasks" (never "plan"). Each task object has EXACTLY these six keys: {"id": "...", "file": "...", "depends_on": [], "brief": "...", "contracts": [], "tests": ["<node-id>", ...]}. The names test_nodes, acceptance, regression, and status are NOT valid task keys and are rejected. CONTRACT IDS — the task "contracts" array holds ONLY exact strings from the valid-id list the shell prints after this rule (or is empty). Copy ids VERBATIM: a registered id is its exact string — never convert a file path to dotted form (src/api/models.py is a path; "src.api.models" is not a registered id), never add or drop a file extension, never invent a prefix. The validator rejects any contracts entry not on the list. Valid contract ids (copy verbatim): src/api/folders.py, src/static/attachments.js, src/static/folder.js, src/static/folder.css, src/static/index.html, src/static/threads.js, route:POST /api/v1/folders/check, route:POST /api/v1/folders/pick, schema:FolderPath, schema:FolderCheck, schema:FolderPick, external:vortex-tool-calls, ui:thread-item, ui:delete-confirm-modal, ui:delete-confirm, ui:delete-cancel, ui:thread-rename-btn, ui:thread-delete-btn, ui:thread-rename-input, ui:thread-search-input, ui:search-hit, ui:search-hit-count, ui:search-prev-btn, ui:search-next-btn, ui:save-status, ui:history-status, ui:msg-meta, ui:msg-sources, ui:source-link, ui:web-notice, ui:manage-in-vortex, ui:attach-btn, ui:attachment-input, ui:attachment-preview, ui:attachment-remove, ui:attachment-error, ui:attachment-saved, ui:attachment-thumb, ui:folder-remove, ui:folder-chip ERD-DELTA active packet is the authoritative current-change slice; it includes every skipped freeze since the last successful milestone. The test-nodeids block is the required frozen milestone scope. Map every listed node-id. Requirements: exactly one task per file in this exact active inventory and no others: src/api/folders.py, src/static/attachments.js, src/static/folder.js, src/static/folder.css, src/static/index.html, src/static/threads.js. Every test node-id in test-nodeids that exercises an active-inventory file maps to exactly one task (the task after which it should pass, given its depends_on) — node-ids testing only carried-forward files are handled by the shell: do NOT map them and do NOT emit a 'regression' key (the validator rejects it); the full-suite fallback may contain carried tests; the frozen milestone scope requires every listed test. Placement is gate-owned, never yours: a node-id pinned by contracts.json's test_mapping is auto-placed by the gate at the task owning its pinned file; a node-id from a Playwright-importing test file with no mapping entry is auto-placed at the DAG's final task (D-64) — map every node-id where natural and add NO depends_on edges for this. Every task's contracts list uses ids that exist in contracts.json; when no registered id covers a file, use an empty contracts array and never invent one. Every brief self-contained per BLUEPRINT.md Rule 8 (exact path, signatures, inputs/outputs, acceptance) — the coder sees only the brief. For an EXISTING file (D-59 edit mode: the coder gets the file content and emits anchored SEARCH/REPLACE blocks; carried behavior is structurally untouched) the brief describes ONLY the change from current behavior — do NOT restate what the file already does (the plan gate rejects an existing-file brief that backticks a symbol the file already defines but the active ERD-delta packet never names as changed — restated carried behavior, D-133); for a NEW file the brief describes the whole file (target under 150 lines). Do NOT include a smoke_check field — smoke checks are TPM-authored and live in contracts.json. Set erd_version to 149. Set the top-level version key to an integer >= 1 (1 for a fresh plan; bump it on every re-emit). NO status fields. The previous plan failed validation with these errors — fix all of them: PLAN GATE FAIL: task T1: no mapped tests and no smoke_check in contracts for 'src/api/folders.py' — every task needs an acceptance signal
+PLAN GATE FAIL: task T2: no mapped tests and no smoke_check in contracts for 'src/static/attachments.js' — every task needs an acceptance signal
+PLAN GATE FAIL: task T3: no mapped tests and no smoke_check in contracts for 'src/static/folder.js' — every task needs an acceptance signal
+
+### standing (.pipeline-state/standing-summary.md)
+```
+ERD — testchat (standing architecture)
+
+## Model-selector invariant
+
+**The `#model-select` element MUST NEVER be programmatically disabled by
+JavaScript based on a thread's `.locked` field or any per-thread state.** The
+only transient disable permitted is the load-in-progress pattern
+(`modelSelect.disabled = true` at load start, `modelSelect.disabled = false` at
+load completion, unconditionally re-enabled in the `.finally` handler) — a
+lifecycle-of-the-load state, not a lifecycle-of-the-thread state. The `.locked`
+boolean remains in the persistence schema for backward compatibility but is
+never read to disable the selector. Frozen tests assert this
+(`test_selector_stays_enabled_across_all_ui_states`,
+`test_mid_chat_switch_updates_thread_model_and_routes_next_send`).
+
+## File map
+
+- `src/static/chrome.js` — themes (10 including matrix and phosphor with their side effects: matrix-rain canvas start/stop, phosphor titlebar `display: flex`)...
+
+- `src/static/catalog.js` — model dropdown lifecycle: `fetchModels` (parallel `/api/v1/models` + `/api/v1/models/catalog` with LM-Studio-first merging)...
+
+- `src/static/current-chat.js` — owns the header title for the active thread: display + tooltip refresh, inline rename (click → input focused and pre-selected...
+
+- `src/static/current-chat.css` — header-title truncation (`max-width: 38%`, ellipsis, native tooltip carries the full string), edit-input styling, the `data-active`...
+
+- `src/static/sidebar-resize.js` — drag handle logic on `#sidebar-resizer`: drives a `--sidebar-w` CSS custom property, clamps to [250px, 50vw], persists the width to...
+
+- `src/static/sidebar-resize.css` — re-points `.sidebar`'s fixed width at `var(--sidebar-w, 250px)` with `max-width: 50vw`, and styles the 5px grab strip (hover/active...
+
+- `src/static/index.html` — links both new stylesheets after `style.css`, hosts the header title span + rename input (between the model field and the settings...
+
+- `src/static/threads.js` — sidebar rows carry `data-active="true|false"` and `data-thread-id`; `renderSidebar()` re-syncs the header via `CurrentChat.refresh()`...
+
+- `src/static/app.js` — the chat surface: initial-load hydration opens the **newest** thread (`threads[]` is oldest-first, so the last element — AC-123) and...
+
+- `src/services/storage.py` — public surface: `load_snapshot()` (list-only compatibility view for frozen imports), `save_snapshot()`, `quarantine_files()`...
+
+- `src/api/threads.py` — `ThreadsPayload` carries required `revision: int >= 0`; DELETE carries a body model with required `revision: int >= 0`. GET performs...
+
+- `src/services/models.py` — LM Studio discovery plus the script-model registry. `SCRIPT_MODELS` maps a model id to a launch/probe descriptor (`id`, `base_url`...
+
+- `src/api/models.py` — projects the registry to the UI. `ModelInfo` (`GET /api/v1/models`) and `CatalogEntry` (`GET /api/v1/models/catalog`) each pin a closed...
+
+```
+
+### ERD-delta (.pipeline-state/active-erd-delta.md)
+```
+## Active freeze instructions — v149
+# ERD-DELTA v149 — One + button for files and folders (ratify, D-63)
+
+Records direct changes (D-132) the CEO accepted in live use on 2026-12-22; the tag's place beside the box is the CEO's request from the same session. No coder work.
+
+`POST /api/v1/folders/pick` opens one NSOpenPanel through `osascript` that accepts files and folders, and returns the chosen folder (checked as in AC-273) and the files' names and bytes. `attachments.js` sends the files through the existing upload path and hands the folder to `folder.js`, which saves it with the chat that was open when + was pressed. A 501 falls back to the browser's file picker. The connected folder shows as a tag left of the message box, or above it in a narrow window. The top-bar button, its dialog and `/api/v1/folders/choose` are removed.
+
+Host check `browser`: run the frozen UI suite on the Mac. The Mac window cannot run in the VM; the CEO picked a folder in it on the Mac on 2026-12-22.
+
+`tests/test_ui_thread_saves.py::test_two_tabs_editing_different_chats_both_persist` read the chat list straight after a reload, before it had loaded, and failed at random on code from before this feature (`ecd58d4`). It now waits for the two rows first; its assertions are unchanged.
+
+## Changed acceptance criteria
+
+- AC-291: WHEN the user presses the + button, Testchat SHALL open one Mac window that takes files, a folder or both, attach the files to the message and connect the folder to the open chat, and IF nothing is chosen it SHALL change nothing.
+- AC-292: IF the Mac window is unavailable, Testchat SHALL open the browser's own file picker instead.
+- AC-293: WHILE a chat has a folder, Testchat SHALL show its name in a tag beside the message box, or above it where there is no room beside it, and WHEN the user removes it there Testchat SHALL forget it, such that the tag disappears and the next question is sent without a folder.
+- AC-294: IF a choice has more than one folder, a folder without readable files, more than four files or a file over 5 MiB, Testchat SHALL refuse it with a readable reason above the message box, such that the typed question and the connected folder stay as they were.
+- AC-295: WHEN a new choice is accepted or the window is closed without choosing, Testchat SHALL remove the earlier reason, such that no old message stays on screen.
+
+## Superseded acceptance criteria
+
+- AC-283: superseded by AC-293 for where the folder's name is shown. Its path is still sent with each question in that chat.
+- AC-288: superseded by AC-294 and AC-295. There is no folder dialog any more.
+- AC-289: superseded by AC-291.
+
+`tests/test_ui_folder.py::test_browse_uses_the_chosen_folder` is retired with the dialog.
+
+## Changed files
+
+None. `src/api/folders.py`, `src/static/attachments.js`, `src/static/folder.js`, `src/static/folder.css`, `src/static/index.html`, `src/static/threads.js` are carried acceptance-only (no_edit) to own the tests' pins.
+
+## Task DAG
+
+No tasks: no source file changes.
+
+## Test-to-file mapping
+
+* `tests/test_folder_pick.py::test_files_and_a_folder_come_back_together` -> `src/api/folders.py`
+* `tests/test_folder_pick.py::test_cancelling_returns_nothing` -> `src/api/folders.py`
+* `tests/test_folder_pick.py::test_choices_that_cannot_be_used_say_why` -> `src/api/folders.py`
+* `tests/test_folder_pick.py::test_other_systems_are_told_it_is_unavailable` -> `src/api/folders.py`
+* `tests/test_ui_folder.py::test_connect_ask_reload_and_remove` -> `src/static/folder.js`
+* `tests/test_ui_folder.py::test_folder_belongs_to_one_chat` -> `src/static/folder.js`
+* `tests/test_ui_folder.py::test_refusal_and_cancel_change_nothing` -> `src/static/attachments.js`
+* `tests/test_ui_folder.py::test_files_and_folder_from_one_window` -> `src/static/attachments.js`
+* `tests/test_ui_folder.py::test_reply_without_lookups_says_so` -> `src/static/folder.js`
+* `tests/test_ui_folder.py::test_browser_picker_when_the_mac_window_is_unavailable` -> `src/static/attachments.js`
+* `tests/test_ui_folder.py::test_folder_tag_sits_beside_the_message_box_when_there_is_room` -> `src/static/folder.css`
+* `tests/test_ui_thread_saves.py::test_two_tabs_editing_different_chats_both_persist` -> `src/static/threads.js`
+
+## Changed contracts (machine-computed from the active DELTA range)
+
+The milestone's DELTA snapshots declare these contracts changed:
+- `route:POST /api/v1/folders/choose`
+- `route:POST /api/v1/folders/pick`
+- `schema:FolderPick`
+- `ui:attach-btn`
+- `ui:folder-browse`
+- `ui:folder-btn`
+- `ui:folder-cancel`
+- `ui:folder-chip`
+- `ui:folder-connect`
+- `ui:folder-error`
+- `ui:folder-modal`
+- `ui:folder-path-input`
+- `ui:folder-remove`
+
+Claim rule: a task claims only ids listed here, plus cross-file interfaces its work directly depends on (pinned to another file, or unpinned). A contract pinned to the task's OWN file that is not listed here must not be claimed — the plan gate rejects ride-along claims (v99: a GET-only milestone claiming PUT/DELETE dragged unchanged behavior into acceptance and invalidation).
+
+```
+
+### contracts (.pipeline-state/contracts-delta.json)
+```
+{"files":["src/api/folders.py","src/static/attachments.js","src/static/folder.js","src/static/folder.css","src/static/index.html","src/static/threads.js"],"changed_files":[],"no_edit_files":["src/api/folders.py","src/static/attachments.js","src/static/folder.js","src/static/folder.css","src/static/index.html","src/static/threads.js"],"erd_version":149,"entry_points":[],"test_mapping":{"tests/test_folder_pick.py::test_files_and_a_folder_come_back_together":"src/api/folders.py","tests/test_folder_pick.py::test_cancelling_returns_nothing":"src/api/folders.py","tests/test_folder_pick.py::test_choices_that_cannot_be_used_say_why":"src/api/folders.py","tests/test_folder_pick.py::test_other_systems_are_told_it_is_unavailable":"src/api/folders.py","tests/test_ui_folder.py::test_connect_ask_reload_and_remove":"src/static/folder.js","tests/test_ui_folder.py::test_folder_belongs_to_one_chat":"src/static/folder.js","tests/test_ui_folder.py::test_refusal_and_cancel_change_nothing":"src/static/attachments.js","tests/test_ui_folder.py::test_files_and_folder_from_one_window":"src/static/attachments.js","tests/test_ui_folder.py::test_reply_without_lookups_says_so":"src/static/folder.js","tests/test_ui_folder.py::test_browser_picker_when_the_mac_window_is_unavailable":"src/static/attachments.js","tests/test_ui_folder.py::test_folder_tag_sits_beside_the_message_box_when_there_is_room":"src/static/folder.css","tests/test_ui_thread_saves.py::test_two_tabs_editing_different_chats_both_persist":"src/static/threads.js"},"smoke_checks":{"src/static/index.html":"grep -q 'folder-chip' src/static/index.html","src/static/folder.css":"grep -q 'folder-chip' src/static/folder.css","src/static/threads.js":"grep -q 'FolderSteps.show' src/static/threads.js"},"host_checks":["browser"],"routes":[{"id":"route:POST /api/v1/folders/check","method":"POST","path":"/api/v1/folders/check","file":"src/api/folders.py"},{"id":"route:POST /api/v1/folders/pick","method":"POST","path":"/api/v1/folders/pick","file":"src/api/folders.py"}],"schemas":[{"id":"schema:FolderPath","fields":{"path":"string"},"file":"src/api/folders.py"},{"id":"schema:FolderCheck","fields":{"path":"string, resolved","name":"string","files":"integer","more":"boolean, true when the count was cut at 5000"},"file":"src/api/folders.py"},{"id":"schema:FolderPick","fields":{"folder":"FolderCheck or null","files":"array of {name: string, data: standard base64}"},"file":"src/api/folders.py"}],"ui":[{"id":"ui:thread-item","testid":"thread-item","description":"each thread entry in the sidebar list (one per thread, newest thread first — reverse creation order)","file":"src/static/threads.js"},{"id":"ui:delete-confirm-modal","testid":"delete-confirm-modal","description":"confirmation dialog for destructive actions (message-pair delete, thread delete); reuses the settings-modal overlay pattern (M28d)","file":"src/static/threads.js"},{"id":"ui:delete-confirm","testid":"delete-confirm","description":"confirm button inside delete-confirm-modal; closes the modal and executes the pending delete (M28d)","file":"src/static/threads.js"},{"id":"ui:delete-cancel","testid":"delete-cancel","description":"cancel button inside delete-confirm-modal; closes the modal, nothing is deleted (M28d)","file":"src/static/threads.js"},{"id":"ui:thread-rename-btn","testid":"thread-rename-btn","description":"per-thread rename button in the sidebar (one per thread)","file":"src/static/threads.js"},{"id":"ui:thread-delete-btn","testid":"thread-delete-btn","description":"per-thread delete button in the sidebar (one per thread)","file":"src/static/threads.js"},{"id":"ui:thread-rename-input","testid":"thread-rename-input","description":"inline rename input that replaces a thread title during rename","file":"src/static/threads.js"},{"id":"ui:thread-search-input","testid":"thread-search-input","description":"sidebar search box; typing filters the thread list to threads whose title or message content contains the text (case-insensitive); empty restores the full list","file":"src/static/threads.js"},{"id":"ui:search-hit","testid":"search-hit","description":"highlight wrapper around each occurrence of the active sidebar search text inside an opened thread's messages; present ONLY while a search is active","file":"src/static/threads.js"},{"id":"ui:search-hit-count","testid":"search-hit-count","description":"current-position/total counter for search hits in the open thread (e.g. '2/7'); visible only while a search is active","file":"src/static/threads.js"},{"id":"ui:search-prev-btn","testid":"search-prev-btn","description":"moves the current-search-hit selection to the previous hit, wrapping from the first to the last","file":"src/static/threads.js"},{"id":"ui:search-next-btn","testid":"search-next-btn","description":"moves the current-search-hit selection to the next hit, wrapping from the last back to the first","file":"src/static/threads.js"},{"id":"ui:save-status","testid":"save-status","description":"status-strip save indicator: empty while persists succeed; 'not saved' after ordinary failure (AC-75/76); exact 'history changed elsewhere — reload required' after a 409 until reload (AC-147/148)","file":"src/static/threads.js"},{"id":"ui:history-status","testid":"history-status","description":"status-strip history indicator: empty after healthy hydration; 'history unreadable (backup kept)' after quarantine (AC-80/81); exact 'history unavailable — retrying' while initial hydration is failing and retrying (AC-158/159)","file":"src/static/threads.js"},{"id":"ui:msg-meta","testid":"msg-meta","description":"per-bubble meta span; its data-meta attribute carries the hover text: time for today's messages, date + time for past-day messages (AC-83), plus the model name when stored","file":"src/static/threads.js"},{"id":"ui:msg-sources","testid":"msg-sources","description":"container under an assistant reply bubble holding that reply's source links (and the failure notice); present ONLY on web-informed replies (AC-88)","file":"src/static/threads.js"},{"id":"ui:source-link","testid":"source-link","description":"each numbered source anchor inside msg-sources; href = the source URL, opens in a new tab (AC-88)","file":"src/static/threads.js"},{"id":"ui:web-notice","testid":"web-notice","description":"'web search unavailable' span inside msg-sources when the search failed (AC-89); live-render only, never persisted","file":"src/static/threads.js"},{"id":"ui:manage-in-vortex","testid":"manage-in-vortex","description":"'Manage models in Vortex ↗' link; targets http://127.0.0.1:9000/ in a new tab; aria-disabled when the router is unreachable (AC-185/AC-186)","file":"src/static/index.html"},{"id":"ui:attach-btn","testid":"attach-btn","file":"src/static/index.html","description":"Add files or a folder"},{"id":"ui:attachment-input","testid":"attachment-input","file":"src/static/index.html","description":"Multiple file input"},{"id":"ui:attachment-preview","testid":"attachment-preview","file":"src/static/attachments.js","description":"One pending file"},{"id":"ui:attachment-remove","testid":"attachment-remove","file":"src/static/attachments.js","description":"Remove pending file"},{"id":"ui:attachment-error","testid":"attachment-error","file":"src/static/attachments.js","description":"Accessible reason for rejection"},{"id":"ui:attachment-saved","testid":"attachment-saved","file":"src/static/attachments.js","description":"One file label on a sent message"},{"id":"ui:attachment-thumb","testid":"attachment-thumb","file":"src/static/attachments.js","description":"Thumbnail of one pending image"},{"id":"ui:folder-remove","testid":"folder-remove","file":"src/static/index.html","description":"Stop reading the folder, inside its tag"},{"id":"ui:folder-chip","testid":"folder-chip","file":"src/static/index.html","description":"Tag naming the connected folder"}],"externals":[{"id":"external:vortex-tool-calls","probe":"curl -sN http://127.0.0.1:9000/v1/chat/completions -H 'Content-Type: application/json' -d '{\"model\":\"qwen4-35b-a3b-splash\",\"stream\":true,\"tools\":[read_file(path,start)],\"messages\":[{\"role\":\"user\",\"content\":\"Read both a.txt and b.txt with the tool, then compare them.\"}]}'","capture":"captures/vortex-tool-calls.txt","notes":"Captured 2026-12-22. Each call opens with index, id and name; its arguments follow in fragments by index. Reasoning deltas come first."}],"modules":{},"module_boundaries":{"src/api/threads.py":{"responsibility":"Save message attachments","owns":"User message attachments in revisioned snapshots","compatibility":"Both save routes preserve optional Attachment arrays. Old rows omit the field.","failure":"Invalid writes return 422 and stale writes retain conflict handling.","producer_tests":["tests/test_attachment_turns.py::test_store_original_and_text","tests/test_attachment_turns.py::test_bad_record_preserves_history"],"consumers":{"src/static/threads.js":["tests/test_ui_attachments.py::test_display_saved_record"],"src/static/app.js":["tests/test_ui_attachments.py::test_restore_after_reload"]}},"src/api/chat.py":{"responsibility":"Extract raw uploads and deliver selected text to inference","owns":"POST attachments uses a name query and bytes. ChatRequest accepts optional documents.","compatibility":"Extraction produces an Attachment. Chat accepts name/text pairs. Missing documents retain legacy behavior.","failure":"413 or 422 before model dispatch. Keep model identity checks.","producer_tests":["tests/test_attachment_files.py::test_upload_bytes","tests/test_attachment_files.py::test_rejected_upload","tests/test_attachment_turns.py::test_document_in_user_turn_only","tests/test_attachment_turns.py::test_budget_rejects_before_inference"],"consumers":{"src/static/attachments.js":["tests/test_ui_attachments.py::test_drop_and_invalid_file"],"src/static/app.js":["tests/test_ui_attachments.py::test_restore_after_reload","tests/test_ui_attachments.py::test_isolate_conversations"]}},"src/static/attachments.js":{"responsibility":"Own the current file selection and document projection","owns":"Per-composer pending records and upload status","compatibility":"documentsFor(messages,pending) returns ordered name/text pairs. Window facade exposes read, reset, label, documentsFor and error.","failure":"Invalid data stays out of the selection. Reset invalidates pending responses.","producer_tests":["tests/test_ui_attachments.py::test_collect_in_order"],"consumers":{"src/static/index.html":["tests/test_ui_attachments.py::test_preview_and_remove","tests/test_ui_attachments.py::test_drop_and_invalid_file"],"src/static/threads.js":["tests/test_ui_attachments.py::test_display_saved_record"],"src/static/app.js":["tests/test_ui_attachments.py::test_restore_after_reload","tests/test_ui_attachments.py::test_isolate_conversations"]}}},"errors":[]}
+
+```
+
+### test-nodeids (.pipeline-state/nodeids-scope.txt)
+```
+tests/test_folder_pick.py::test_cancelling_returns_nothing
+tests/test_folder_pick.py::test_choices_that_cannot_be_used_say_why
+tests/test_folder_pick.py::test_files_and_a_folder_come_back_together
+tests/test_folder_pick.py::test_other_systems_are_told_it_is_unavailable
+tests/test_ui_folder.py::test_browser_picker_when_the_mac_window_is_unavailable[chromium]
+tests/test_ui_folder.py::test_connect_ask_reload_and_remove[chromium]
+tests/test_ui_folder.py::test_files_and_folder_from_one_window[chromium]
+tests/test_ui_folder.py::test_folder_belongs_to_one_chat[chromium]
+tests/test_ui_folder.py::test_folder_tag_sits_beside_the_message_box_when_there_is_room[chromium]
+tests/test_ui_folder.py::test_refusal_and_cancel_change_nothing[chromium]
+tests/test_ui_folder.py::test_reply_without_lookups_says_so[chromium]
+tests/test_ui_thread_saves.py::test_two_tabs_editing_different_chats_both_persist[chromium]
+
+```
+
+### plan-being-revised (tasks/plan.json)
+```
+{"version": 2, "erd_version": 149, "tasks": [{"id": "T1", "file": "src/api/folders.py", "depends_on": [], "brief": "No source edits. This task owns the acceptance signal for the new `POST /api/v1/folders/pick` endpoint and its response schema. The route opens one NSOpenPanel via osascript accepting files and folders, validates constraints (single folder, readable files, max four files, each under 5 MiB), checks the folder per AC-273 rules, and returns the chosen folder plus file names and base64 data. Returns HTTP 501 on non-Mac systems so the client falls back to the browser file picker.", "contracts": ["route:POST /api/v1/folders/pick", "schema:FolderPick"], "tests": []}, {"id": "T2", "file": "src/static/attachments.js", "depends_on": ["T1"], "brief": "No source edits. This task owns the acceptance signal for the + button integration in attachments.js. The + button now triggers a POST to `/api/v1/folders/pick`; returned files are sent through the existing upload path and the returned folder is handed to Folder.connect(). A 501 response falls back to the browser's own file picker. Validation refusals display a readable reason above the message box; cancel or window-close clears any earlier reason.", "contracts": ["ui:attach-btn"], "tests": []}, {"id": "T3", "file": "src/static/folder.js", "depends_on": ["T2"], "brief": "No source edits. This task owns the acceptance signal for folder state management in folder.js. The folder is saved with the chat that was open when + was pressed. Each chat carries its own folder independently. When an assistant reply has no lookup steps, the UI says so explicitly.", "contracts": ["ui:folder-chip"], "tests": []}, {"id": "T4", "file": "src/static/folder.css", "depends_on": ["T3"], "brief": "No source edits. This task owns the acceptance signal for the folder tag layout in folder.css. The connected folder's name appears as a tag beside the message box when there is horizontal room; it moves above the message box in a narrow window where there is no room beside it.", "contracts": [], "tests": []}, {"id": "T5", "file": "src/static/index.html", "depends_on": ["T4"], "brief": "No source edits. This task owns the acceptance signal for HTML structure changes in index.html. The top-bar folder button, its dialog markup, and the reference to `/api/v1/folders/choose` are removed. The + button gets updated description text. The folder chip element and its remove button remain present for the tag display.", "contracts": ["ui:folder-remove"], "tests": []}, {"id": "T6", "file": "src/static/threads.js", "depends_on": ["T5"], "brief": "No source edits. This task owns the acceptance signal for thread persistence in threads.js. Two tabs editing different chats both persist correctly after reload. The test now waits for the two sidebar rows to appear before reading the chat list, fixing a random failure from before this feature.", "contracts": [], "tests": []}]}
+```

@@ -1,0 +1,21 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_ui_attachment_fallback.py::test_saved_labels_without_composer_module[chromium]"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/static/threads.js"
+  ],
+  "inventory_files": [
+    "src/static/threads.js",
+    "src/api/chat.py",
+    "src/static/app.js",
+    "src/static/attachments.js",
+    "src/api/threads.py",
+    "src/services/attachments.py"
+  ]
+}

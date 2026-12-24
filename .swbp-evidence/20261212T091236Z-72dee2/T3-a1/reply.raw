@@ -1,0 +1,87 @@
+<<<<<<< SEARCH
+from fastapi import APIRouter
+=======
+from fastapi import APIRouter, HTTPException
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+class ChatRequest(BaseModel):
+    message: str = Field(..., max_length=32_000)
+    model: StrictStr | None = None
+    history: list[HistoryEntry] = Field(default_factory=list, max_length=100)
+    web: bool = False
+=======
+class ChatRequest(BaseModel):
+    message: str = Field(..., max_length=32_000)
+    model: StrictStr | None = None
+    history: list[HistoryEntry] = Field(default_factory=list, max_length=100)
+    web: bool = False
+    model_identity: StrictStr | None = None
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+@router.post("/api/v1/chat")
+def chat(request: ChatRequest) -> StreamingResponse:
+    endpoint_override = None
+    # A model Vortex reports ready streams through Vortex; anything else takes
+    # the default LLM_ENDPOINT path.
+    if (
+        request.model
+        and models_mod.is_router_configured()
+        and models_mod.is_router_model(request.model)
+    ):
+        endpoint_override = models_mod.router_chat_endpoint()
+
+    # Sync generator on purpose: Starlette iterates it in a threadpool, so the
+    # blocking urllib reads in stream_reply/search_web can't stall the event
+    # loop (status polls and thread saves kept freezing during think gaps).
+    def event_generator():
+=======
+@router.post("/api/v1/chat")
+def chat(request: ChatRequest) -> StreamingResponse:
+    endpoint_override = None
+    pinned_identity: str | None = None
+    pinned_error: str | None = None
+
+    if request.model_identity is not None:
+        if not request.model or not request.model_identity:
+            raise HTTPException(status_code=409, detail="model_changed")
+        matched = False
+        for m in models_mod.router_models():
+            if m.get("id") == request.model and m.get("identity") == request.model_identity:
+                matched = True
+                break
+        if not matched:
+            raise HTTPException(status_code=409, detail="model_changed")
+        endpoint_override = models_mod.router_chat_endpoint()
+        pinned_identity = request.model_identity
+    elif (
+        request.model
+        and models_mod.is_router_configured()
+        and models_mod.is_router_model(request.model)
+    ):
+        endpoint_override = models_mod.router_chat_endpoint()
+
+    # Sync generator on purpose: Starlette iterates it in a threadpool, so the
+    # blocking urllib reads in stream_reply/search_web can't stall the event
+    # loop (status polls and thread saves kept freezing during think gaps).
+    def event_generator():
+        if pinned_error is not None:
+            msg = json.dumps(pinned_error)
+            yield f'event: error\ndata: {{"message": {msg}}}\n\n'.encode()
+            return
+
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+            for item in llm_mod.stream_reply(
+                prompt_message, history_dicts, endpoint_override, model=request.model
+            ):
+=======
+            kwargs: dict = {"model": request.model}
+            if pinned_identity is not None:
+                kwargs["model_identity"] = pinned_identity
+            for item in llm_mod.stream_reply(
+                prompt_message, history_dicts, endpoint_override, **kwargs
+            ):
+>>>>>>> REPLACE

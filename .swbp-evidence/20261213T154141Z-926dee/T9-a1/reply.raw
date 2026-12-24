@@ -1,0 +1,28 @@
+<<<<<<< SEARCH
+    model_identity: str | None = None,
+) -> Iterator[StreamChunk]:
+=======
+    model_identity: str | None = None,
+    images: Sequence[tuple[str, str]] = (),
+) -> Iterator[StreamChunk]:
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    messages: list[dict[str, str]] = []
+=======
+    messages: list[dict[str, object]] = []
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    messages.append({"role": "user", "content": message})
+=======
+    if images:
+        # M2: the question, then each labelled image, as content parts.
+        parts: list[dict[str, object]] = [{"type": "text", "text": message}]
+        for label, url in images:
+            parts.append({"type": "text", "text": f"[Image: {label}]"})
+            parts.append({"type": "image_url", "image_url": {"url": url}})
+        messages.append({"role": "user", "content": parts})
+    else:
+        messages.append({"role": "user", "content": message})
+>>>>>>> REPLACE
