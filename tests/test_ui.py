@@ -103,10 +103,11 @@ def test_thread_title_set_from_first_message(page: Page, app_url: str) -> None:
 # AC-34 [M8 — replaces AC-25: refresh RESTORES; v67 (M32) dropped the
 # trailing disable-after-reload assertion — AC-28 retired, AC-133 keeps
 # the selector enabled]
-def test_threads_survive_reload(page: Page, app_url: str) -> None:
+def test_threads_survive_reload(page: Page, app_url: str, saved) -> None:
     page.goto(app_url)
     _send(page, "persist me please")
     _await_reply(page)
+    saved("persist me please", messages=2)
     page.reload()
     items = page.get_by_test_id("thread-item")
     expect(items).to_have_count(1)
@@ -171,7 +172,7 @@ def test_theme_switch_persists_across_reload(page: Page, app_url: str) -> None:
 
 
 # AC-46 [M10 ratify — thread rename]
-def test_thread_rename_via_sidebar_control(page: Page, app_url: str) -> None:
+def test_thread_rename_via_sidebar_control(page: Page, app_url: str, saved) -> None:
     page.goto(app_url)
     item = page.get_by_test_id("thread-item").first
     item.hover()
@@ -180,23 +181,26 @@ def test_thread_rename_via_sidebar_control(page: Page, app_url: str) -> None:
     box.fill("Renamed by test")
     box.press("Enter")
     expect(page.get_by_test_id("thread-item").first).to_contain_text("Renamed by test")
+    saved("Renamed by test")
     page.reload()
     expect(page.get_by_test_id("thread-item").first).to_contain_text("Renamed by test")
 
 
 # AC-47 [M10 ratify — thread delete via themed modal]
 # Recut M28d: native dialog replaced by delete-confirm-modal.
-def test_thread_delete_removes_thread(page: Page, app_url: str) -> None:
+def test_thread_delete_removes_thread(page: Page, app_url: str, saved) -> None:
     page.goto(app_url)
     _send(page, "first thread message")
     _await_reply(page)
     page.get_by_test_id("new-thread-btn").click()
     items = page.get_by_test_id("thread-item")
     expect(items).to_have_count(2)
+    saved("first thread message", messages=2, chats=2)
     items.first.hover()
     page.get_by_test_id("thread-delete-btn").first.click()
     page.get_by_test_id("delete-confirm").click()
     expect(page.get_by_test_id("thread-item")).to_have_count(1)
+    saved("first thread message", messages=2, chats=1)
     page.reload()
     expect(page.get_by_test_id("thread-item")).to_have_count(1)
 
@@ -512,7 +516,7 @@ def test_click_header_title_enters_edit_mode(page: Page, app_url: str) -> None:
 
 
 # AC-114: Enter commits header-title edit and persists
-def test_enter_commits_header_title_edit(page: Page, app_url: str) -> None:
+def test_enter_commits_header_title_edit(page: Page, app_url: str, saved) -> None:
     page.goto(app_url)
     _send(page, "seed message")
     _await_reply(page)
@@ -524,6 +528,7 @@ def test_enter_commits_header_title_edit(page: Page, app_url: str) -> None:
         "Committed via Enter"
     )
     # Persists across reload
+    saved("Committed via Enter", messages=2)
     page.reload()
     expect(page.get_by_test_id("current-thread-title")).to_have_text(
         "Committed via Enter"
@@ -531,7 +536,7 @@ def test_enter_commits_header_title_edit(page: Page, app_url: str) -> None:
 
 
 # AC-115: Escape reverts header-title edit
-def test_escape_reverts_header_title_edit(page: Page, app_url: str) -> None:
+def test_escape_reverts_header_title_edit(page: Page, app_url: str, saved) -> None:
     page.goto(app_url)
     _send(page, "seed message")
     _await_reply(page)
@@ -542,6 +547,7 @@ def test_escape_reverts_header_title_edit(page: Page, app_url: str) -> None:
     box.press("Escape")
     expect(page.get_by_test_id("current-thread-title")).to_have_text(prior)
     # Persisted title unchanged: reload shows the prior title, not the discard
+    saved("seed message", messages=2)
     page.reload()
     expect(page.get_by_test_id("current-thread-title")).to_have_text(prior)
 
@@ -712,7 +718,7 @@ def test_reload_opens_newest_thread(page: Page, app_url: str) -> None:
 
 # AC-123: reload after deleting the current thread opens the newest remaining
 def test_reload_after_current_deleted_opens_newest_remaining(
-    page: Page, app_url: str
+    page: Page, app_url: str, saved
 ) -> None:
     page.goto(app_url)
     _send(page, "keeper thread")
@@ -720,18 +726,16 @@ def test_reload_after_current_deleted_opens_newest_remaining(
     page.get_by_test_id("new-thread-btn").click()
     _send(page, "doomed thread")
     _await_reply(page)
+    saved("doomed thread", messages=2, chats=2)
     # Delete the newest (currently active)
     items = page.get_by_test_id("thread-item")
     items.first.hover()
     page.get_by_test_id("thread-delete-btn").first.click()
     page.get_by_test_id("delete-confirm").click()
     expect(page.get_by_test_id("thread-item")).to_have_count(1)
-    # The per-thread DELETE may still be in flight once the row is gone;
-    # wait until the server holds one thread (CI flake, 2026-12-02).
-    page.wait_for_function("""async () => {
-        const response = await fetch('/api/v1/threads');
-        return (await response.json()).threads.length === 1;
-    }""", polling=100)
+    # The per-thread DELETE may still be in flight once the row is gone
+    # (CI flake, 2026-12-02).
+    saved("keeper thread", messages=2, chats=1)
     # Reload — must land on the remaining keeper, not attempt to restore
     # the deleted thread.
     page.reload()
@@ -830,11 +834,12 @@ def test_thread_title_stores_full_text_beyond_thirty_chars(
 
 # AC-128: a history-restored reply's copy source is reasoning-free
 def test_reply_copy_source_strips_think_after_reload(
-    page: Page, app_url: str
+    page: Page, app_url: str, saved
 ) -> None:
     page.goto(app_url)
     _send(page, "seed for copy provenance")
     _await_reply(page)
+    saved("seed for copy provenance", messages=2)
     page.reload()
     expect(page.get_by_test_id("msg-assistant").first).to_be_visible()
     # Fixture sanity: the stub stream embeds inline <think>...</think>, so

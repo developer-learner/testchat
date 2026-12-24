@@ -905,3 +905,11 @@ Outcome: the context readout is no longer blank until a reply arrives. Chosen by
 * **AC-306:** WHILE the open chat has no messages and the picked model's context size is known, Testchat SHALL show the readout as `Context 0/size (0%)`, or `Context 0%` where there is no room, such that picking another model shows that model's size, and nothing where it is not known.
 * **AC-307:** WHILE the open chat has messages but no count, Testchat SHALL show only the size, as `Context –/size`, such that a chat of unknown length, or one whose first reply failed, is never shown as empty.
 * **AC-308:** Testchat SHALL list the models without waiting for the context sizes, such that a slow answer about sizes never delays choosing a model.
+
+## Chat history survives a power cut (v153)
+
+Outcome: saves were swapped in whole but never forced onto the drive, so a power cut or system crash could leave the chat history empty. Each save now takes about 4 ms longer. Browser tests that reload the page now wait for the save they rely on.
+
+* **AC-309:** WHEN a save replaces the chat history, Testchat SHALL first force the new history and the backup onto the drive, such that a power cut at any moment leaves either the earlier or the new history whole, never an empty or cut-short file.
+* **AC-310:** IF the new history cannot be forced onto the drive, Testchat SHALL report the save as failed, such that the earlier history stays in place and no temporary file is left behind.
+* **AC-311:** IF the drive does not support the full flush, Testchat SHALL use the ordinary one, and IF the folder cannot be flushed after the swap Testchat SHALL log it, such that the save still counts as done.

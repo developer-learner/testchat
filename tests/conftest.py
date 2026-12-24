@@ -107,6 +107,10 @@ _chat_requests: list[dict] = []
 # event — the test controls when the "thinking..." placeholder clears,
 # eliminating the wall-clock race.
 _slowping_gate = threading.Event()
+# Set while a SLOWPING reply is being held. The page shows "thinking..."
+# before its request arrives here, so a release waits for this first;
+# otherwise the request would clear the release and hang (2026-12-24).
+_slowping_held = threading.Event()
 
 
 class _StubHandler(BaseHTTPRequestHandler):
@@ -125,6 +129,7 @@ class _StubHandler(BaseHTTPRequestHandler):
         if self.path == "/api/v1/models":
             self._json(200, _models_response())
         elif self.path == "/release-slowping":
+            _slowping_held.wait(timeout=10)
             _slowping_gate.set()
             self._json(200, {"released": True})
         elif self.path == "/last-chat-request":
@@ -154,11 +159,13 @@ class _StubHandler(BaseHTTPRequestHandler):
         self.end_headers()
         if any("SLOWPING" in m.get("content", "") for m in body.get("messages", [])):
             _slowping_gate.clear()
+            _slowping_held.set()
             for delta in [{"content": "<think>"}, {"content": "musing"}, {"content": "</think>"}]:
                 chunk = {"choices": [{"index": 0, "delta": delta, "finish_reason": None}]}
                 self.wfile.write(b"data: " + json.dumps(chunk).encode() + b"\n\n")
                 self.wfile.flush()
             _slowping_gate.wait(timeout=30)
+            _slowping_held.clear()
             for delta in [{"content": "Hello"}, {"content": " there"}]:
                 chunk = {"choices": [{"index": 0, "delta": delta, "finish_reason": None}]}
                 self.wfile.write(b"data: " + json.dumps(chunk).encode() + b"\n\n")
@@ -305,6 +312,38 @@ def hydrated(page):
     """
     def wait() -> None:
         page.get_by_test_id("thread-item").first.wait_for()
+    return wait
+
+
+@pytest.fixture
+def saved(page):
+    """Wait until the server holds what the page just changed.
+
+    A change is on screen before its save reaches the server, so a reload
+    right after it can load the history from before the change (CI flake,
+    2026-12-22). Call this before every goto/reload that follows a change.
+    `title` and `messages` name a chat and how many messages it must hold;
+    `chats` is the exact number of chats. All must be true at once.
+    """
+    def wait(title: str = "", messages: int = 0, chats: int | None = None) -> None:
+        # Not page.wait_for_function: it takes an async check's promise as
+        # true and returns at once.
+        page.evaluate(
+            """async ([title, messages, chats]) => {
+                const deadline = Date.now() + 15000;
+                let threads;
+                do {
+                    const response = await fetch('/api/v1/threads');
+                    threads = (await response.json()).threads;
+                    if ((chats === null || threads.length === chats)
+                        && threads.some(t => t.title.includes(title) && t.messages.length >= messages)) return;
+                    await new Promise(resolve => setTimeout(resolve, 50));
+                } while (Date.now() < deadline);
+                const held = threads.map(t => [t.title, t.messages.length]);
+                throw new Error('not saved: ' + JSON.stringify({title, messages, chats, held}));
+            }""",
+            [title, messages, chats],
+        )
     return wait
 
 

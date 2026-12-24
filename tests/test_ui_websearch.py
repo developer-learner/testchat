@@ -54,12 +54,13 @@ def test_web_reply_shows_source_links_and_toggle_resets(
 
 
 # AC-91 — sources survive persistence and re-render after a reload
-def test_sources_persist_across_reload(page: Page, app_url: str) -> None:
+def test_sources_persist_across_reload(page: Page, app_url: str, saved) -> None:
     page.goto(app_url)
     page.get_by_test_id("web-toggle").click()
     _send(page, "what is new")
     _await_reply(page)
     expect(page.get_by_test_id("source-link")).to_have_count(2)
+    saved("what is new", messages=2)
     page.goto(app_url)
     # locate by title (first message titles the thread) — a fresh page
     # load may seat an empty New Chat at the top of the newest-first list

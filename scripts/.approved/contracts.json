@@ -1,16 +1,37 @@
 {
   "files": [
-    "src/api/models.py",
-    "src/static/catalog.js",
-    "src/static/context-use.js"
+    "src/services/storage.py",
+    "src/static/app.js",
+    "src/static/threads.js"
   ],
   "changed_files": [],
   "no_edit_files": [
-    "src/api/models.py",
-    "src/static/catalog.js",
-    "src/static/context-use.js"
+    "src/services/storage.py",
+    "src/static/app.js",
+    "src/static/threads.js"
   ],
-  "erd_version": 152,
+  "erd_version": 153,
+  "test_mapping": {
+    "tests/test_storage_service.py::test_save_reaches_the_drive_before_the_swap": "src/services/storage.py",
+    "tests/test_storage_service.py::test_drive_without_full_flush_uses_the_ordinary_one": "src/services/storage.py",
+    "tests/test_storage_service.py::test_failed_flush_fails_the_save_and_keeps_the_history": "src/services/storage.py",
+    "tests/test_storage_service.py::test_failed_folder_flush_is_logged_not_reported": "src/services/storage.py",
+    "tests/test_ui.py::test_threads_survive_reload": "src/static/app.js",
+    "tests/test_ui.py::test_thinking_placeholder_shows_then_clears": "src/static/app.js",
+    "tests/test_ui.py::test_reply_copy_source_strips_think_after_reload": "src/static/app.js",
+    "tests/test_ui.py::test_thread_rename_via_sidebar_control": "src/static/threads.js",
+    "tests/test_ui.py::test_thread_delete_removes_thread": "src/static/threads.js",
+    "tests/test_ui.py::test_enter_commits_header_title_edit": "src/static/threads.js",
+    "tests/test_ui.py::test_escape_reverts_header_title_edit": "src/static/threads.js",
+    "tests/test_ui.py::test_reload_after_current_deleted_opens_newest_remaining": "src/static/threads.js",
+    "tests/test_ui_websearch.py::test_sources_persist_across_reload": "src/static/app.js",
+    "tests/test_ui_attachment_images.py::test_image_kept_for_follow_ups": "src/static/app.js",
+    "tests/test_ui_thread_saves.py::test_two_tabs_editing_different_chats_both_persist": "src/static/threads.js"
+  },
+  "smoke_checks": {},
+  "host_checks": [
+    "browser"
+  ],
   "entry_points": [
     "src.main:app",
     "src.services.llm",
@@ -52,19 +73,6 @@
     "src.services.imaging",
     "src.services.xlsx",
     "src.services.folder_tools"
-  ],
-  "test_mapping": {
-    "tests/test_context_use.py::test_sizes_list_only_models_with_a_known_size": "src/api/models.py",
-    "tests/test_context_use.py::test_sizes_are_empty_when_vortex_cannot_say": "src/api/models.py",
-    "tests/test_context_use.py::test_sizes_are_empty_without_vortex": "src/api/models.py",
-    "tests/test_ui_context_use.py::test_new_chat_starts_at_zero": "src/static/context-use.js",
-    "tests/test_ui_context_use.py::test_uncounted_chat_shows_only_the_limit": "src/static/context-use.js",
-    "tests/test_ui_context_use.py::test_failed_first_reply_is_not_shown_as_empty": "src/static/context-use.js",
-    "tests/test_ui_context_use.py::test_picker_does_not_wait_for_the_sizes": "src/static/catalog.js"
-  },
-  "smoke_checks": {},
-  "host_checks": [
-    "browser"
   ],
   "routes": [
     {

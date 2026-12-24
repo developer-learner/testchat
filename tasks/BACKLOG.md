@@ -79,10 +79,33 @@ run or D-132 direct deletion if the TPM judges it deterministic.
 ### ~~Fix CI flake: delete-then-reload browser test~~ — DONE 2026-12-13, spec v144
 **Priority:** ~~P2~~ — delivered in the attachments M2 refreeze: the test now waits until the server holds one thread before `page.reload()`. Original entry retained.
 
+**Correction 2026-12-24 (v153):** the v144 wait never waited. `page.wait_for_function` takes an async check's promise as true and returns at once. Replaced by the `saved` fixture.
+
 `tests/test_ui.py::test_reload_after_current_deleted_opens_newest_remaining`
 reloads before the per-thread DELETE settles; failed once on `main` CI at
 `c6b9185` (passed on the PR, 12/12 locally). Add a wait for the save to settle
 before `page.reload()`. Details: `tasks/CURRENT.md` 2026-12-02.
+
+### ~~Pin durable thread saves with a frozen test~~ — DONE 2026-12-24, spec v153
+**Priority:** ~~P2~~ — delivered with PR #7: 6 test cases pin the flush, and the browser tests wait for their saves. Original entry retained.
+
+PR #7 (D-132 direct, 2026-12-03) made `src/services/storage.py` flush the
+temp file and `.bak` to disk (`F_FULLFSYNC` on macOS, `fsync` fallback) before
+the swap, flush `data/` after it, and route both writers through
+`_write_threads_locked`. No frozen test pins the flush, so removing it would
+pass the suite. TPM to add a test that observes each save reaching the disk
+before `os.replace`, for both the per-thread and whole-snapshot writers.
+
+**PR #7 is held (draft) until this refreeze lands.** The flush adds ~4 ms per
+save (14 ms on a 1.4 MB file) and that widens timing races in frozen browser
+tests that act on the page without waiting for a save: local full-suite runs
+failed 3/26 on the branch vs 0/13 on `main`
+(`test_two_tabs_editing_different_chats_both_persist` ×2 — it reads
+`thread-item` text right after `reload()` at `test_ui_thread_saves.py:171`;
+`test_thinking_placeholder_shows_then_clears` ×2;
+`test_enter_commits_header_title_edit` ×1). The same refreeze should make
+those tests (and the two reload tests above) wait for what they assert, then
+merge PR #7 with it.
 
 ### ~~Vortex deployment rollout — T9 UI complete (v126)~~ — DONE 2026-12-02
 **Priority:** ~~P1~~ — live verification passed 2026-12-02 (streaming,
