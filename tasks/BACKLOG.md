@@ -79,13 +79,15 @@ run or D-132 direct deletion if the TPM judges it deterministic.
 ### ~~Fix CI flake: delete-then-reload browser test~~ — DONE 2026-12-13, spec v144
 **Priority:** ~~P2~~ — delivered in the attachments M2 refreeze: the test now waits until the server holds one thread before `page.reload()`. Original entry retained.
 
+**Correction 2026-12-24 (v153):** the v144 wait never waited. `page.wait_for_function` takes an async check's promise as true and returns at once. Replaced by the `saved` fixture.
+
 `tests/test_ui.py::test_reload_after_current_deleted_opens_newest_remaining`
 reloads before the per-thread DELETE settles; failed once on `main` CI at
 `c6b9185` (passed on the PR, 12/12 locally). Add a wait for the save to settle
 before `page.reload()`. Details: `tasks/CURRENT.md` 2026-12-02.
 
-### Pin durable thread saves with a frozen test
-**Priority:** P2 — rides the next refreeze
+### ~~Pin durable thread saves with a frozen test~~ — DONE 2026-12-24, spec v153
+**Priority:** ~~P2~~ — delivered with PR #7: 6 test cases pin the flush, and the browser tests wait for their saves. Original entry retained.
 
 PR #7 (D-132 direct, 2026-12-03) made `src/services/storage.py` flush the
 temp file and `.bak` to disk (`F_FULLFSYNC` on macOS, `fsync` fallback) before

@@ -5,6 +5,22 @@
 
 ---
 
+## 2026-12-24 — Saves survive a power cut (v153, ratify; PR #7)
+
+- **Why now:** `main` failed CI at `3350084` on `test_image_kept_for_follow_ups`. The
+  test reloaded before the last save reached the server: the same kind of race that
+  had held PR #7 as a draft since 2026-12-03.
+- **Found by slowing saves, deletes and loads in a scratch copy:** nine browser tests
+  raced and failed every run. The app itself was not at fault.
+- **Frozen as v153** (run `20261224T025941Z-c20204`): `AC-309`..`AC-311`, 6 new cases for
+  the flush (all fail on the old save code), a `saved` fixture for the nine tests, and
+  fixes for the "thinking..." stub and the two-tabs title read. `main` merged in.
+- **Do not use `page.wait_for_function` with an async check:** it returns at once. The
+  v144 wait for deletes was written that way and never waited.
+- **Cost:** on a copy of the real history (88 chats, 5 MB) a save takes 57 ms, was 48 ms.
+- **Checked:** `349/349` on the Mac and the full suite in the VM, coverage 90%, `ruff`
+  and `mypy` clean; browser tests also green with saves, deletes, loads and sends slowed.
+
 ## 2026-12-22 — Context limit before the first reply (v152, ratify)
 
 - **CEO request:** the readout was blank until a reply arrived and looked broken.
