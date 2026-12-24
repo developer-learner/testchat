@@ -1,0 +1,194 @@
+Decompose the frozen ERD into atomic ONE-FILE tasks and reply with ONLY the plan as JSON matching the schema you were given — no prose, no markdown fence. SCHEMA — name these keys verbatim; the validator rejects any others. Top-level object: {"erd_version": N, "version": N, "tasks": [ ... ]} — the tasks array is under the key "tasks" (never "plan"). Each task object has EXACTLY these six keys: {"id": "...", "file": "...", "depends_on": [], "brief": "...", "contracts": [], "tests": ["<node-id>", ...]}. The names test_nodes, acceptance, regression, and status are NOT valid task keys and are rejected. CONTRACT IDS — the task "contracts" array holds ONLY exact strings from the valid-id list the shell prints after this rule (or is empty). Copy ids VERBATIM: a registered id is its exact string — never convert a file path to dotted form (src/api/models.py is a path; "src.api.models" is not a registered id), never add or drop a file extension, never invent a prefix. The validator rejects any contracts entry not on the list. Valid contract ids (copy verbatim): src/services/storage.py, src/static/app.js, src/static/threads.js, src.services.storage, src.services.storage:load_snapshot, src.services.storage:save_snapshot, src.services.storage:load_versioned_snapshot, src.services.storage:save_versioned_snapshot, src.services.storage:SnapshotConflict, src.services.storage:SnapshotUnavailableError, src.services.storage:save_thread_snapshot, src.services.storage:delete_thread_snapshot, external:vortex-tool-calls, ui:new-thread-btn, ui:thread-item, ui:message-input, ui:send-btn, ui:think-toggle, ui:msg-user, ui:msg-assistant, ui:delete-confirm-modal, ui:delete-confirm, ui:delete-cancel, ui:status-strip, ui:thread-rename-btn, ui:thread-delete-btn, ui:thread-rename-input, ui:thread-search-input, ui:search-hit, ui:search-hit-count, ui:search-prev-btn, ui:search-next-btn, ui:save-status, ui:history-status, ui:msg-meta, ui:web-toggle, ui:msg-sources, ui:source-link, ui:web-notice, ui:msg-error, ui:active-model-source ERD-DELTA active packet is the authoritative current-change slice; it includes every skipped freeze since the last successful milestone. The test-nodeids block is the required frozen milestone scope. Map every listed node-id. Requirements: exactly one task per file in this exact active inventory and no others: src/services/storage.py, src/static/app.js, src/static/threads.js. Every test node-id in test-nodeids that exercises an active-inventory file maps to exactly one task (the task after which it should pass, given its depends_on) — node-ids testing only carried-forward files are handled by the shell: do NOT map them and do NOT emit a 'regression' key (the validator rejects it); the full-suite fallback may contain carried tests; the frozen milestone scope requires every listed test. Placement is gate-owned, never yours: a node-id pinned by contracts.json's test_mapping is auto-placed by the gate at the task owning its pinned file; a node-id from a Playwright-importing test file with no mapping entry is auto-placed at the DAG's final task (D-64) — map every node-id where natural and add NO depends_on edges for this. Every task's contracts list uses ids that exist in contracts.json; when no registered id covers a file, use an empty contracts array and never invent one. Every brief self-contained per BLUEPRINT.md Rule 8 (exact path, signatures, inputs/outputs, acceptance) — the coder sees only the brief. For an EXISTING file (D-59 edit mode: the coder gets the file content and emits anchored SEARCH/REPLACE blocks; carried behavior is structurally untouched) the brief describes ONLY the change from current behavior — do NOT restate what the file already does (the plan gate rejects an existing-file brief that backticks a symbol the file already defines but the active ERD-delta packet never names as changed — restated carried behavior, D-133); for a NEW file the brief describes the whole file (target under 150 lines). Do NOT include a smoke_check field — smoke checks are TPM-authored and live in contracts.json. Set erd_version to 153. Set the top-level version key to an integer >= 1 (1 for a fresh plan; bump it on every re-emit). NO status fields. The previous plan failed validation with these errors — fix all of them: PLAN GATE FAIL: task T1 claims contract(s) ['src.services.storage'] that are unchanged in the active milestone delta range and pinned to its own file 'src/services/storage.py' — a task claims only contracts this milestone changed and interfaces it directly depends on; unchanged self-owned contracts must not ride (v99: GET-only milestone claiming PUT/DELETE). Trim these claims or the milestone's acceptance and invalidation both over-reach.
+
+### standing (.pipeline-state/standing-summary.md)
+```
+ERD — testchat (standing architecture)
+
+## Model-selector invariant
+
+**The `#model-select` element MUST NEVER be programmatically disabled by
+JavaScript based on a thread's `.locked` field or any per-thread state.** The
+only transient disable permitted is the load-in-progress pattern
+(`modelSelect.disabled = true` at load start, `modelSelect.disabled = false` at
+load completion, unconditionally re-enabled in the `.finally` handler) — a
+lifecycle-of-the-load state, not a lifecycle-of-the-thread state. The `.locked`
+boolean remains in the persistence schema for backward compatibility but is
+never read to disable the selector. Frozen tests assert this
+(`test_selector_stays_enabled_across_all_ui_states`,
+`test_mid_chat_switch_updates_thread_model_and_routes_next_send`).
+
+## File map
+
+- `src/static/chrome.js` — themes (10 including matrix and phosphor with their side effects: matrix-rain canvas start/stop, phosphor titlebar `display: flex`)...
+
+- `src/static/catalog.js` — model dropdown lifecycle: `fetchModels` (parallel `/api/v1/models` + `/api/v1/models/catalog` with LM-Studio-first merging)...
+
+- `src/static/current-chat.js` — owns the header title for the active thread: display + tooltip refresh, inline rename (click → input focused and pre-selected...
+
+- `src/static/current-chat.css` — header-title truncation (`max-width: 38%`, ellipsis, native tooltip carries the full string), edit-input styling, the `data-active`...
+
+- `src/static/sidebar-resize.js` — drag handle logic on `#sidebar-resizer`: drives a `--sidebar-w` CSS custom property, clamps to [250px, 50vw], persists the width to...
+
+- `src/static/sidebar-resize.css` — re-points `.sidebar`'s fixed width at `var(--sidebar-w, 250px)` with `max-width: 50vw`, and styles the 5px grab strip (hover/active...
+
+- `src/static/index.html` — links both new stylesheets after `style.css`, hosts the header title span + rename input (between the model field and the settings...
+
+- `src/static/threads.js` — sidebar rows carry `data-active="true|false"` and `data-thread-id`; `renderSidebar()` re-syncs the header via `CurrentChat.refresh()`...
+
+- `src/static/app.js` — the chat surface: initial-load hydration opens the **newest** thread (`threads[]` is oldest-first, so the last element — AC-123) and...
+
+- `src/services/storage.py` — public surface: `load_snapshot()` (list-only compatibility view for frozen imports), `save_snapshot()`, `quarantine_files()`...
+
+- `src/api/threads.py` — `ThreadsPayload` carries required `revision: int >= 0`; DELETE carries a body model with required `revision: int >= 0`. GET performs...
+
+- `src/services/models.py` — LM Studio discovery plus the script-model registry. `SCRIPT_MODELS` maps a model id to a launch/probe descriptor (`id`, `base_url`...
+
+- `src/api/models.py` — projects the registry to the UI. `ModelInfo` (`GET /api/v1/models`) and `CatalogEntry` (`GET /api/v1/models/catalog`) each pin a closed...
+
+```
+
+### ERD-delta (.pipeline-state/active-erd-delta.md)
+```
+## Active freeze instructions — v153
+# ERD-DELTA v153 — Saves survive a power cut; browser tests wait for saves (ratify, D-63)
+
+Records the direct change (D-132) in PR #7 and recuts the browser tests that held it back. No coder work.
+
+`storage._write_threads_locked` writes the new history to a temporary file, copies the current one to `.bak` and flushes it, then issues one drive-level flush (`F_FULLFSYNC` on macOS, `fsync` elsewhere) on the new file before `os.replace`, and flushes the folder after it. The drive-level flush covers everything flushed before it, so one per save is enough. All writers share this path.
+
+A change is on screen before its save reaches the server. Nine browser tests reloaded in that gap: `test_image_kept_for_follow_ups` failed `main` at `3350084`, `test_thread_delete_removes_thread` failed PR #7. With saves or deletes slowed by 0.6 to 1 s, all nine fail every run.
+
+- `tests/conftest.py` gains `saved(title, messages, chats)`, which polls the server until it holds the change. It does not use `page.wait_for_function`: that takes an async check's promise as true and returns at once, so the wait added in v144 never waited.
+- The `SLOWPING` stub cleared its release when the request arrived, but the page shows "thinking..." before then, so an early release was lost. A release now waits until the reply is being held.
+- `test_two_tabs_editing_different_chats_both_persist` read the titles once after a reload; it now waits for them.
+
+Every other assertion is unchanged. Host check `browser`: run the frozen UI suite on the Mac.
+
+## Changed acceptance criteria
+
+- AC-309: WHEN a save replaces the chat history, Testchat SHALL first force the new history and the backup onto the drive, such that a power cut at any moment leaves either the earlier or the new history whole, never an empty or cut-short file.
+- AC-310: IF the new history cannot be forced onto the drive, Testchat SHALL report the save as failed, such that the earlier history stays in place and no temporary file is left behind.
+- AC-311: IF the drive does not support the full flush, Testchat SHALL use the ordinary one, and IF the folder cannot be flushed after the swap Testchat SHALL log it, such that the save still counts as done.
+
+## Superseded acceptance criteria
+
+None.
+
+## Changed files
+
+None. `src/services/storage.py`, `src/static/app.js`, `src/static/threads.js` are carried acceptance-only (no_edit) to own the tests' pins.
+
+## Task DAG
+
+No tasks: no source file changes.
+
+## Test-to-file mapping
+
+* `tests/test_storage_service.py::test_save_reaches_the_drive_before_the_swap` -> `src/services/storage.py`
+* `tests/test_storage_service.py::test_drive_without_full_flush_uses_the_ordinary_one` -> `src/services/storage.py`
+* `tests/test_storage_service.py::test_failed_flush_fails_the_save_and_keeps_the_history` -> `src/services/storage.py`
+* `tests/test_storage_service.py::test_failed_folder_flush_is_logged_not_reported` -> `src/services/storage.py`
+* `tests/test_ui.py::test_threads_survive_reload` -> `src/static/app.js`
+* `tests/test_ui.py::test_thinking_placeholder_shows_then_clears` -> `src/static/app.js`
+* `tests/test_ui.py::test_reply_copy_source_strips_think_after_reload` -> `src/static/app.js`
+* `tests/test_ui.py::test_thread_rename_via_sidebar_control` -> `src/static/threads.js`
+* `tests/test_ui.py::test_thread_delete_removes_thread` -> `src/static/threads.js`
+* `tests/test_ui.py::test_enter_commits_header_title_edit` -> `src/static/threads.js`
+* `tests/test_ui.py::test_escape_reverts_header_title_edit` -> `src/static/threads.js`
+* `tests/test_ui.py::test_reload_after_current_deleted_opens_newest_remaining` -> `src/static/threads.js`
+* `tests/test_ui_websearch.py::test_sources_persist_across_reload` -> `src/static/app.js`
+* `tests/test_ui_attachment_images.py::test_image_kept_for_follow_ups` -> `src/static/app.js`
+* `tests/test_ui_thread_saves.py::test_two_tabs_editing_different_chats_both_persist` -> `src/static/threads.js`
+
+## Changed contracts (machine-computed from the active DELTA range)
+
+The milestone's DELTA snapshots declare NO contracts changed. Claim no self-owned contract: a task's contracts array holds only cross-file interfaces its work directly depends on (pinned to another file, or unpinned) — or is empty.
+
+```
+
+### contracts (.pipeline-state/contracts-delta.json)
+```
+{"files":["src/services/storage.py","src/static/app.js","src/static/threads.js"],"changed_files":[],"no_edit_files":["src/services/storage.py","src/static/app.js","src/static/threads.js"],"erd_version":153,"test_mapping":{"tests/test_storage_service.py::test_save_reaches_the_drive_before_the_swap":"src/services/storage.py","tests/test_storage_service.py::test_drive_without_full_flush_uses_the_ordinary_one":"src/services/storage.py","tests/test_storage_service.py::test_failed_flush_fails_the_save_and_keeps_the_history":"src/services/storage.py","tests/test_storage_service.py::test_failed_folder_flush_is_logged_not_reported":"src/services/storage.py","tests/test_ui.py::test_threads_survive_reload":"src/static/app.js","tests/test_ui.py::test_thinking_placeholder_shows_then_clears":"src/static/app.js","tests/test_ui.py::test_reply_copy_source_strips_think_after_reload":"src/static/app.js","tests/test_ui.py::test_thread_rename_via_sidebar_control":"src/static/threads.js","tests/test_ui.py::test_thread_delete_removes_thread":"src/static/threads.js","tests/test_ui.py::test_enter_commits_header_title_edit":"src/static/threads.js","tests/test_ui.py::test_escape_reverts_header_title_edit":"src/static/threads.js","tests/test_ui.py::test_reload_after_current_deleted_opens_newest_remaining":"src/static/threads.js","tests/test_ui_websearch.py::test_sources_persist_across_reload":"src/static/app.js","tests/test_ui_attachment_images.py::test_image_kept_for_follow_ups":"src/static/app.js","tests/test_ui_thread_saves.py::test_two_tabs_editing_different_chats_both_persist":"src/static/threads.js"},"smoke_checks":{},"host_checks":["browser"],"entry_points":["src.services.storage","src.services.storage:load_snapshot","src.services.storage:save_snapshot","src.services.storage:load_versioned_snapshot","src.services.storage:save_versioned_snapshot","src.services.storage:SnapshotConflict","src.services.storage:SnapshotUnavailableError","src.services.storage:save_thread_snapshot","src.services.storage:delete_thread_snapshot"],"routes":[],"schemas":[],"ui":[{"id":"ui:new-thread-btn","testid":"new-thread-btn","description":"sidebar 'New Chat' button","file":"src/static/app.js"},{"id":"ui:thread-item","testid":"thread-item","description":"each thread entry in the sidebar list (one per thread, newest thread first — reverse creation order)","file":"src/static/threads.js"},{"id":"ui:message-input","testid":"message-input","description":"chat text input","file":"src/static/app.js"},{"id":"ui:send-btn","testid":"send-btn","description":"send button","file":"src/static/app.js"},{"id":"ui:think-toggle","testid":"think-toggle","description":"global thinking-visibility toggle button","file":"src/static/app.js"},{"id":"ui:msg-user","testid":"msg-user","description":"each user message bubble in the chat container","file":"src/static/app.js"},{"id":"ui:msg-assistant","testid":"msg-assistant","description":"each assistant reply bubble in the chat container","file":"src/static/app.js"},{"id":"ui:delete-confirm-modal","testid":"delete-confirm-modal","description":"confirmation dialog for destructive actions (message-pair delete, thread delete); reuses the settings-modal overlay pattern (M28d)","file":"src/static/threads.js"},{"id":"ui:delete-confirm","testid":"delete-confirm","description":"confirm button inside delete-confirm-modal; closes the modal and executes the pending delete (M28d)","file":"src/static/threads.js"},{"id":"ui:delete-cancel","testid":"delete-cancel","description":"cancel button inside delete-confirm-modal; closes the modal, nothing is deleted (M28d)","file":"src/static/threads.js"},{"id":"ui:status-strip","testid":"status-strip","description":"footer status strip (model / RAM / tok-s)","file":"src/static/app.js"},{"id":"ui:thread-rename-btn","testid":"thread-rename-btn","description":"per-thread rename button in the sidebar (one per thread)","file":"src/static/threads.js"},{"id":"ui:thread-delete-btn","testid":"thread-delete-btn","description":"per-thread delete button in the sidebar (one per thread)","file":"src/static/threads.js"},{"id":"ui:thread-rename-input","testid":"thread-rename-input","description":"inline rename input that replaces a thread title during rename","file":"src/static/threads.js"},{"id":"ui:thread-search-input","testid":"thread-search-input","description":"sidebar search box; typing filters the thread list to threads whose title or message content contains the text (case-insensitive); empty restores the full list","file":"src/static/threads.js"},{"id":"ui:search-hit","testid":"search-hit","description":"highlight wrapper around each occurrence of the active sidebar search text inside an opened thread's messages; present ONLY while a search is active","file":"src/static/threads.js"},{"id":"ui:search-hit-count","testid":"search-hit-count","description":"current-position/total counter for search hits in the open thread (e.g. '2/7'); visible only while a search is active","file":"src/static/threads.js"},{"id":"ui:search-prev-btn","testid":"search-prev-btn","description":"moves the current-search-hit selection to the previous hit, wrapping from the first to the last","file":"src/static/threads.js"},{"id":"ui:search-next-btn","testid":"search-next-btn","description":"moves the current-search-hit selection to the next hit, wrapping from the last back to the first","file":"src/static/threads.js"},{"id":"ui:save-status","testid":"save-status","description":"status-strip save indicator: empty while persists succeed; 'not saved' after ordinary failure (AC-75/76); exact 'history changed elsewhere — reload required' after a 409 until reload (AC-147/148)","file":"src/static/threads.js"},{"id":"ui:history-status","testid":"history-status","description":"status-strip history indicator: empty after healthy hydration; 'history unreadable (backup kept)' after quarantine (AC-80/81); exact 'history unavailable — retrying' while initial hydration is failing and retrying (AC-158/159)","file":"src/static/threads.js"},{"id":"ui:msg-meta","testid":"msg-meta","description":"per-bubble meta span; its data-meta attribute carries the hover text: time for today's messages, date + time for past-day messages (AC-83), plus the model name when stored","file":"src/static/threads.js"},{"id":"ui:web-toggle","testid":"web-toggle","description":"composer globe button arming web search for the NEXT message only; default OFF, carries class 'active' while armed, resets to OFF on send (AC-84); disabled while the backend reports web_configured false (AC-90)","file":"src/static/app.js"},{"id":"ui:msg-sources","testid":"msg-sources","description":"container under an assistant reply bubble holding that reply's source links (and the failure notice); present ONLY on web-informed replies (AC-88)","file":"src/static/threads.js"},{"id":"ui:source-link","testid":"source-link","description":"each numbered source anchor inside msg-sources; href = the source URL, opens in a new tab (AC-88)","file":"src/static/threads.js"},{"id":"ui:web-notice","testid":"web-notice","description":"'web search unavailable' span inside msg-sources when the search failed (AC-89); live-render only, never persisted","file":"src/static/threads.js"},{"id":"ui:msg-error","testid":"msg-error","description":"guidance/error bubble in the chat container (AC-131); distinct from msg-assistant","file":"src/static/app.js"},{"id":"ui:active-model-source","testid":"active-model-source","description":"Status-strip indicator reading 'via Vortex' for the selected option in an enabled Vortex group, else 'via local'; updates after models load, refresh, thread selection and picker change (AC-187).","file":"src/static/app.js"}],"externals":[{"id":"external:vortex-tool-calls","probe":"curl -sN http://127.0.0.1:9000/v1/chat/completions -H 'Content-Type: application/json' -d '{\"model\":\"qwen4-35b-a3b-splash\",\"stream\":true,\"tools\":[read_file(path,start)],\"messages\":[{\"role\":\"user\",\"content\":\"Read both a.txt and b.txt with the tool, then compare them.\"}]}'","capture":"captures/vortex-tool-calls.txt","notes":"Captured 2026-12-22. Each call opens with index, id and name; its arguments follow in fragments by index. Reasoning deltas come first."}],"modules":{},"module_boundaries":{"src/api/threads.py":{"responsibility":"Save message attachments","owns":"User message attachments in revisioned snapshots","compatibility":"Both save routes preserve optional Attachment arrays. Old rows omit the field.","failure":"Invalid writes return 422 and stale writes retain conflict handling.","producer_tests":["tests/test_attachment_turns.py::test_store_original_and_text","tests/test_attachment_turns.py::test_bad_record_preserves_history"],"consumers":{"src/static/threads.js":["tests/test_ui_attachments.py::test_display_saved_record"],"src/static/app.js":["tests/test_ui_attachments.py::test_restore_after_reload"]}},"src/api/chat.py":{"responsibility":"Extract raw uploads and deliver selected text to inference","owns":"POST attachments uses a name query and bytes. ChatRequest accepts optional documents.","compatibility":"Extraction produces an Attachment. Chat accepts name/text pairs. Missing documents retain legacy behavior.","failure":"413 or 422 before model dispatch. Keep model identity checks.","producer_tests":["tests/test_attachment_files.py::test_upload_bytes","tests/test_attachment_files.py::test_rejected_upload","tests/test_attachment_turns.py::test_document_in_user_turn_only","tests/test_attachment_turns.py::test_budget_rejects_before_inference"],"consumers":{"src/static/attachments.js":["tests/test_ui_attachments.py::test_drop_and_invalid_file"],"src/static/app.js":["tests/test_ui_attachments.py::test_restore_after_reload","tests/test_ui_attachments.py::test_isolate_conversations"]}},"src/static/attachments.js":{"responsibility":"Own the current file selection and document projection","owns":"Per-composer pending records and upload status","compatibility":"documentsFor(messages,pending) returns ordered name/text pairs. Window facade exposes read, reset, label, documentsFor and error.","failure":"Invalid data stays out of the selection. Reset invalidates pending responses.","producer_tests":["tests/test_ui_attachments.py::test_collect_in_order"],"consumers":{"src/static/index.html":["tests/test_ui_attachments.py::test_preview_and_remove","tests/test_ui_attachments.py::test_drop_and_invalid_file"],"src/static/threads.js":["tests/test_ui_attachments.py::test_display_saved_record"],"src/static/app.js":["tests/test_ui_attachments.py::test_restore_after_reload","tests/test_ui_attachments.py::test_isolate_conversations"]}}},"errors":[]}
+
+```
+
+### test-nodeids (.pipeline-state/nodeids-scope.txt)
+```
+tests/test_storage_service.py::test_drive_without_full_flush_uses_the_ordinary_one
+tests/test_storage_service.py::test_failed_flush_fails_the_save_and_keeps_the_history
+tests/test_storage_service.py::test_failed_folder_flush_is_logged_not_reported
+tests/test_storage_service.py::test_save_reaches_the_drive_before_the_swap[delete]
+tests/test_storage_service.py::test_save_reaches_the_drive_before_the_swap[one chat]
+tests/test_storage_service.py::test_save_reaches_the_drive_before_the_swap[whole history]
+tests/test_ui.py::test_enter_commits_header_title_edit[chromium]
+tests/test_ui.py::test_escape_reverts_header_title_edit[chromium]
+tests/test_ui.py::test_reload_after_current_deleted_opens_newest_remaining[chromium]
+tests/test_ui.py::test_reply_copy_source_strips_think_after_reload[chromium]
+tests/test_ui.py::test_thread_delete_removes_thread[chromium]
+tests/test_ui.py::test_thread_rename_via_sidebar_control[chromium]
+tests/test_ui.py::test_threads_survive_reload[chromium]
+tests/test_ui_attachment_images.py::test_image_kept_for_follow_ups[chromium]
+tests/test_ui_thread_saves.py::test_two_tabs_editing_different_chats_both_persist[chromium]
+tests/test_ui_websearch.py::test_sources_persist_across_reload[chromium]
+
+```
+
+### plan-being-revised (tasks/plan.json)
+```
+{
+  "version": 9,
+  "erd_version": 153,
+  "tasks": [
+    {
+      "id": "T1",
+      "file": "src/services/storage.py",
+      "depends_on": [],
+      "brief": "No source edits (no_edit file). This task owns the acceptance signal for AC-309 through AC-311: the save path must force new history and backup onto the drive before swapping, so a power cut at any moment leaves either the earlier or the new history whole; if the drive flush fails the save is reported as failed with no temp file left behind and the earlier history intact; if the drive does not support full flush the ordinary one is used; if the folder cannot be flushed after the swap it is logged but the save still counts as done.",
+      "contracts": [
+        "src.services.storage"
+      ],
+      "tests": [
+        "tests/test_storage_service.py::test_save_reaches_the_drive_before_the_swap[delete]",
+        "tests/test_storage_service.py::test_save_reaches_the_drive_before_the_swap[one chat]",
+        "tests/test_storage_service.py::test_save_reaches_the_drive_before_the_swap[whole history]",
+        "tests/test_storage_service.py::test_drive_without_full_flush_uses_the_ordinary_one",
+        "tests/test_storage_service.py::test_failed_flush_fails_the_save_and_keeps_the_history",
+        "tests/test_storage_service.py::test_failed_folder_flush_is_logged_not_reported"
+      ]
+    },
+    {
+      "id": "T2",
+      "file": "src/static/app.js",
+      "depends_on": [],
+      "brief": "No source edits (no_edit file). This task owns the acceptance signal for browser tests that exercise the chat surface: threads survive reload, thinking placeholder shows then clears, reply copy-source strips think tags after reload, web-search sources persist across reload, and image attachments are kept for follow-up messages. The conftest saved() helper now polls the server until the change is persisted rather than using a broken page.wait_for_function wait, and the SLOWPING stub release now waits until the reply is actually being held \u2014 these test-infrastructure fixes unblock the assertions without changing app.js behavior.",
+      "contracts": [],
+      "tests": [
+        "tests/test_ui.py::test_threads_survive_reload[chromium]",
+        "tests/test_ui.py::test_thinking_placeholder_shows_then_clears[chromium]",
+        "tests/test_ui.py::test_reply_copy_source_strips_think_after_reload[chromium]",
+        "tests/test_ui_websearch.py::test_sources_persist_across_reload[chromium]",
+        "tests/test_ui_attachment_images.py::test_image_kept_for_follow_ups[chromium]"
+      ]
+    },
+    {
+      "id": "T3",
+      "file": "src/static/threads.js",
+      "depends_on": [
+        "T1",
+        "T2"
+      ],
+      "brief": "No source edits (no_edit file). This task owns the acceptance signal for sidebar thread-management browser tests: rename via sidebar control, delete removes thread, enter commits header title edit, escape reverts header title edit, reload after current deleted opens newest remaining, and two tabs editing different chats both persist. The conftest saved() polling fix and SLOWPING stub timing fix unblock these assertions \u2014 in particular test_thread_delete_removes_thread which previously failed PR #7 due to the 0.6\u20131 s save/delete gap, and test_two_tabs_editing_different_chats_both_persist which now waits for titles after reload instead of reading them once.",
+      "contracts": [],
+      "tests": [
+        "tests/test_ui.py::test_thread_rename_via_sidebar_control[chromium]",
+        "tests/test_ui.py::test_thread_delete_removes_thread[chromium]",
+        "tests/test_ui.py::test_enter_commits_header_title_edit[chromium]",
+        "tests/test_ui.py::test_escape_reverts_header_title_edit[chromium]",
+        "tests/test_ui.py::test_reload_after_current_deleted_opens_newest_remaining[chromium]",
+        "tests/test_ui_thread_saves.py::test_two_tabs_editing_different_chats_both_persist[chromium]"
+      ]
+    }
+  ]
+}
+
+```
