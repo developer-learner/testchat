@@ -53,7 +53,7 @@ def test_image_preview_and_send(page: Page, app_url, last_chat_request):
     assert base64.b64encode(_png()).decode() not in str(request["messages"][:-1])
 
 
-def test_image_kept_for_follow_ups(page: Page, app_url, last_chat_request):
+def test_image_kept_for_follow_ups(page: Page, app_url, last_chat_request, saved):
     """AC-256."""
     page.goto(app_url)
     page.get_by_test_id("attachment-input").set_input_files(PHOTO)
@@ -61,6 +61,7 @@ def test_image_kept_for_follow_ups(page: Page, app_url, last_chat_request):
     _send(page, "Describe it", 1)
     _send(page, "And the size?", 2)
     assert len(_image_urls(last_chat_request())) == 1
+    saved("Describe it", messages=4)
     page.reload()
     expect(page.get_by_test_id("attachment-saved")).to_contain_text("photo.png")
     _send(page, "Once more", 3)

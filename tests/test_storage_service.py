@@ -3,6 +3,7 @@
 M24 (AC-78/AC-82): corrupt snapshots are quarantined, never destroyed;
 every save keeps the previous snapshot as <file>.bak.
 """
+import fcntl
 import json
 import logging
 import os
@@ -11,7 +12,13 @@ import shutil
 import pytest
 
 import src.services.storage as storage_mod
-from src.services.storage import load_snapshot, save_snapshot
+from src.services.storage import (
+    delete_thread_snapshot,
+    load_snapshot,
+    save_snapshot,
+    save_thread_snapshot,
+    save_versioned_snapshot,
+)
 
 SAMPLE = [
     {"id": 1, "title": "First chat", "messages": [
@@ -212,3 +219,112 @@ def test_quarantine_rename_failure_is_unavailable(tmp_path, monkeypatch):
 
     # the corrupt primary was never silently moved — it stays put
     assert path.exists()
+
+
+# AC-309..AC-311 [v153 — saves survive a power cut]
+FULL_FLUSH = 51  # macOS F_FULLFSYNC; set explicitly so Linux runs the same path
+WRITERS = {
+    "one chat": lambda: save_thread_snapshot({**SAMPLE[0], "title": "Edited"}, 0),
+    "delete": lambda: delete_thread_snapshot(2, 0),
+    "whole history": lambda: save_versioned_snapshot([SAMPLE[0]], 1),
+}
+
+
+def _watch_disk(monkeypatch, *, full_flush_error=None):
+    """Record, in order, what is flushed (with its size then) and swapped."""
+    events = []
+    real_fsync, real_fcntl, real_replace = os.fsync, fcntl.fcntl, os.replace
+
+    def note(kind, fd):
+        info = os.fstat(fd)
+        events.append((kind, info.st_ino, info.st_size))
+
+    def fsync(fd):
+        note("flush", fd)
+        real_fsync(fd)
+
+    def control(fd, command, *args):
+        if command != FULL_FLUSH:
+            return real_fcntl(fd, command, *args)
+        if full_flush_error is not None:
+            raise full_flush_error
+        note("full flush", fd)
+        return 0
+
+    def replace(source, destination):
+        info = os.stat(source)
+        events.append(("swap", info.st_ino, info.st_size))
+        real_replace(source, destination)
+
+    monkeypatch.setattr(fcntl, "F_FULLFSYNC", FULL_FLUSH, raising=False)
+    monkeypatch.setattr(fcntl, "fcntl", control)
+    monkeypatch.setattr(os, "fsync", fsync)
+    monkeypatch.setattr(os, "replace", replace)
+    return events
+
+
+@pytest.mark.parametrize("writer", WRITERS)
+def test_save_reaches_the_drive_before_the_swap(tmp_path, monkeypatch, writer):
+    """AC-309: new history and backup are on the drive before either is used."""
+    path = _use(tmp_path, monkeypatch)
+    save_snapshot(SAMPLE)
+    events = _watch_disk(monkeypatch)
+    WRITERS[writer]()
+
+    new, bak, folder = path.stat(), (tmp_path / "threads.json.bak").stat(), tmp_path.stat()
+    swap = events.index(("swap", new.st_ino, new.st_size))
+    before, after = events[:swap], events[swap + 1:]
+    # The full flush empties the drive's own cache, so it must come last.
+    assert before[-1] == ("full flush", new.st_ino, new.st_size)
+    assert ("flush", bak.st_ino, bak.st_size) in before
+    assert folder.st_ino in [inode for _, inode, _ in after]
+
+
+def test_drive_without_full_flush_uses_the_ordinary_one(tmp_path, monkeypatch):
+    """AC-311."""
+    path = _use(tmp_path, monkeypatch)
+    events = _watch_disk(monkeypatch, full_flush_error=OSError("not supported"))
+    save_snapshot(SAMPLE)
+    new = path.stat()
+    assert events.index(("flush", new.st_ino, new.st_size)) < events.index(
+        ("swap", new.st_ino, new.st_size)
+    )
+    assert load_snapshot() == SAMPLE
+
+
+def test_failed_flush_fails_the_save_and_keeps_the_history(tmp_path, monkeypatch):
+    """AC-310."""
+    path = _use(tmp_path, monkeypatch)
+    save_snapshot(SAMPLE)
+    before = path.read_bytes()
+    error = OSError("drive refused the flush")
+    _watch_disk(monkeypatch, full_flush_error=error)
+
+    def refuse(fd):
+        raise error
+
+    monkeypatch.setattr(os, "fsync", refuse)
+    with pytest.raises(OSError) as excinfo:
+        save_snapshot([])
+    assert excinfo.value is error
+    assert path.read_bytes() == before
+    assert list(tmp_path.glob("*.tmp")) == []
+
+
+def test_failed_folder_flush_is_logged_not_reported(tmp_path, monkeypatch, caplog):
+    """AC-311: the new history is already in place, so the save has worked."""
+    _use(tmp_path, monkeypatch)
+    folder = tmp_path.stat().st_ino
+    _watch_disk(monkeypatch)
+    watched_fsync = os.fsync
+
+    def refuse_folder(fd):
+        if os.fstat(fd).st_ino == folder:
+            raise OSError("folder flush refused")
+        watched_fsync(fd)
+
+    monkeypatch.setattr(os, "fsync", refuse_folder)
+    with caplog.at_level(logging.WARNING):
+        save_snapshot(SAMPLE)
+    assert load_snapshot() == SAMPLE
+    assert "folder flush refused" in caplog.text

@@ -169,8 +169,8 @@ def test_two_tabs_editing_different_chats_both_persist(page: Page, app_url: str)
 
     tab_b.reload()
     expect(tab_b.get_by_test_id("thread-item")).to_have_count(2)
-    titles = " ".join(tab_b.get_by_test_id("thread-item").all_text_contents())
+    for title in ("one by tab A", "two by tab B"):
+        expect(tab_b.get_by_test_id("thread-item").filter(has_text=title)).to_have_count(1)
     stored = {t["id"]: t["title"] for t in _request_json(f"{app_url}/api/v1/threads")["threads"]}
-    assert ("one by tab A" in titles, "two by tab B" in titles) == (True, True)
     assert stored == {1301: "one by tab A", 1302: "two by tab B"}
     tab_b.close()
