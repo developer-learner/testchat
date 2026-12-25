@@ -6,6 +6,7 @@ window.ContextUse = (function () {
   const TC = window.TC;
   const el = document.getElementById('status-context');
   const modelSelect = document.getElementById('model-select');
+  TC.HISTORY_LIMIT = 100;   // earlier messages the server takes with a question
   const sizes = {};   // model id → context size, for the models Vortex knows it for
 
   function loadSizes() {
@@ -47,6 +48,13 @@ window.ContextUse = (function () {
 
   function refresh() {
     const t = TC.threads.find(function (x) { return x.id === TC.activeThreadId; });
+    showUse(t);
+    if (!t || t.messages.length <= TC.HISTORY_LIMIT) return;
+    el.append((el.textContent ? ' · ' : '') + 'last ' + TC.HISTORY_LIMIT + ' messages');
+    el.title += (el.title ? '. ' : '') + 'This chat is long, so the model sees only its ' + TC.HISTORY_LIMIT + ' most recent messages';
+  }
+
+  function showUse(t) {
     const last = t && t.messages.filter(function (m) { return m.context; }).pop();
     el.replaceChildren();
     el.className = '';
