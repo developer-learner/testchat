@@ -940,3 +940,9 @@ Outcome: the same question can be put to several models and the answers compared
 Outcome: the model list waits for Vortex once, not twice. Chosen by the CEO on 2026-12-25.
 
 * **AC-328:** WHEN the browser asks for `GET /api/v1/models`, Testchat SHALL send Vortex one request and take both the ready models and `router.reachable` from its answer, such that the wait is one Vortex answer long and the list never disagrees with the state shown beside it.
+
+## Long chats go on (v156)
+
+Outcome: a chat no longer stops at its 52nd question. Chosen by the CEO on 2026-12-26.
+
+* **AC-329:** WHILE a chat has more than 100 earlier messages, Testchat SHALL send its 100 most recent ones with each question, starting with a question, such that the chat goes on however long it is, no stored message is removed, and the status line says that the model sees only the last 100 messages.

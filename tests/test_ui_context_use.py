@@ -1,9 +1,11 @@
-"""The context readout in the status line (AC-299..AC-301, AC-306..AC-308).
+"""The context readout in the status line (AC-299..AC-301, AC-306..AC-308), and long chats (AC-329).
 
 Chat replies are routed, so each test chooses the counts the browser is sent.
+The long-chat test uses the real server, because the server sets the limit.
 """
 import json
 import re
+import urllib.request
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -152,3 +154,36 @@ def test_picker_does_not_wait_for_the_sizes(page: Page, app_url, hydrated):
     page.get_by_test_id("model-select").select_option("beta-model")
     expect(page.get_by_test_id("send-btn")).to_be_enabled()
     _shows(page, "")
+
+
+@pytest.mark.parametrize("stored, sent, first", [
+    (100, 100, "m0"),    # everything fits
+    (102, 100, "m2"),    # the oldest question and answer are left out
+    (101, 99, "m2"),     # the last question has no answer: still start with a question
+])
+def test_long_chat_goes_on_with_its_latest_messages(page: Page, app_url, hydrated, stored, sent, first):
+    """AC-329."""
+    page.set_viewport_size({"width": 1400, "height": 800})
+    messages = [{"role": "assistant" if i % 2 else "user", "content": f"m{i}", "ts": 1} for i in range(stored)]
+    with urllib.request.urlopen(f"{app_url}/api/v1/threads", timeout=5) as r:
+        revision = json.loads(r.read())["revision"]
+    chat = {"id": 1, "title": "long", "messages": messages, "model": "beta-model"}
+    urllib.request.urlopen(urllib.request.Request(
+        f"{app_url}/api/v1/threads", method="PUT", data=json.dumps({"revision": revision, "threads": [chat]}).encode(),
+        headers={"Content-Type": "application/json"}), timeout=5).close()
+    page.goto(app_url)
+    hydrated()
+    readout = page.get_by_test_id("context-use")
+    note = re.compile("last 100 messages")
+    (expect(readout).to_have_text if stored > 100 else expect(readout).not_to_have_text)(note)
+    page.get_by_test_id("message-input").fill("one more")
+    with page.expect_response("**/api/v1/chat") as answer:
+        page.get_by_test_id("send-btn").click()
+    assert answer.value.status == 200
+    history = answer.value.request.post_data_json["history"]
+    assert [m["content"] for m in history] == [f"m{i}" for i in range(stored - sent, stored)]
+    assert (history[0]["role"], history[0]["content"]) == ("user", first)
+    expect(page.get_by_test_id("msg-assistant").last).to_contain_text("Hello there")
+    expect(page.get_by_test_id("msg-user")).to_have_count((stored + 1) // 2 + 1)
+    expect(readout).to_have_text(note)
+    expect(readout).to_have_attribute("title", re.compile("only its 100 most recent messages"))
