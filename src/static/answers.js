@@ -148,6 +148,7 @@ window.Answers = (function () {
 
   function menuKeys(e) {
     const items = Array.from(menu.querySelectorAll('button'));
+    if (!items.length && e.key !== 'Escape') return;
     const at = items.indexOf(document.activeElement);
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); items[(at + 1) % items.length].focus(); }
@@ -165,16 +166,32 @@ window.Answers = (function () {
   function openMenu(anchor, thread, question, reply) {
     closeMenu();
     if (TC.streaming) { window.Attachments.error('Wait for the current reply to finish, or stop it.'); return; }
-    const models = readyModels();
-    // With one ready model there is nothing to choose.
-    if (models.length === 1) { askEach(thread, question, reply, models); return; }
-    menu = document.createElement('div');
+    const opened = menu = document.createElement('div');
     menu.className = 'answer-menu';
     menu.dataset.testid = 'answer-menu';
     menu.setAttribute('role', 'menu');
+    document.body.appendChild(menu);
+    const choose = function (models) { closeMenu(); askEach(thread, question, reply, models); };
+    const known = JSON.stringify(readyModels());
+    fillMenu(anchor, reply, 'Looking for a ready model…', choose);
+    document.addEventListener('mousedown', outside, true);
+    document.addEventListener('keydown', menuKeys, true);
+    el('chat-container').addEventListener('scroll', closeMenu);
+    window.addEventListener('resize', closeMenu);
+    // Models start and stop in Vortex: show what is known, then check.
+    window.Catalog.refreshModels().then(function () {
+      const now = JSON.stringify(readyModels());
+      if (menu === opened && (now !== known || now === '[]')) fillMenu(anchor, reply, 'No model is ready. Start one in Vortex.', choose);
+    });
+  }
+
+  function fillMenu(anchor, reply, whenNone, choose) {
+    const models = readyModels();
+    const focused = Array.from(menu.querySelectorAll('button')).findIndex(function (b) { return b === document.activeElement; });
+    menu.replaceChildren();
     const head = document.createElement('div');
     head.className = 'answer-menu-head';
-    head.textContent = models.length ? 'Ask again with' : 'No model is ready. Start one in Vortex.';
+    head.textContent = models.length ? 'Ask again with' : whenNone;
     menu.appendChild(head);
     function item(text, note, picked) {
       const b = document.createElement('button');
@@ -187,24 +204,19 @@ window.Answers = (function () {
         n.textContent = note;
         b.appendChild(n);
       }
-      b.addEventListener('click', function () { closeMenu(); askEach(thread, question, reply, picked); });
+      b.addEventListener('click', function () { choose(picked); });
       menu.appendChild(b);
     }
     const tried = reply ? list(reply).map(function (a) { return a.model; }) : [];
     models.forEach(function (m) { item(m.label, tried.indexOf(m.id) !== -1 ? 'already answered' : '', [m]); });
     const untried = models.filter(function (m) { return tried.indexOf(m.id) === -1; });
-    if (untried.length > 1) item('All ' + untried.length + (tried.length ? ' others' : '') + ', one after another', '', untried);
-    document.body.appendChild(menu);
+    if (untried.length > 1) item('All ' + untried.length + (untried.length < models.length ? ' others' : '') + ', one after another', '', untried);
     const at = anchor.getBoundingClientRect();
     const size = menu.getBoundingClientRect();
     menu.style.left = Math.max(8, Math.min(at.right - size.width, window.innerWidth - size.width - 8)) + 'px';
     menu.style.top = (at.bottom + size.height + 12 > window.innerHeight ? Math.max(8, at.top - size.height - 4) : at.bottom + 4) + 'px';
-    const first = menu.querySelector('button');
-    if (first) first.focus();
-    document.addEventListener('mousedown', outside, true);
-    document.addEventListener('keydown', menuKeys, true);
-    el('chat-container').addEventListener('scroll', closeMenu);
-    window.addEventListener('resize', closeMenu);
+    const items = menu.querySelectorAll('button');
+    if (items.length) items[Math.min(Math.max(focused, 0), items.length - 1)].focus();
   }
 
   // One model after another: two large models answering at once would only

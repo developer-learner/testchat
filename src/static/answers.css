@@ -35,5 +35,5 @@
 .compare-use:hover:not(:disabled) { background: var(--accent); color: var(--accent-contrast); }
 .compare-use:disabled { border-color: transparent; color: var(--muted-text); cursor: default; }
 .compare-body { flex: 1; overflow-y: auto; }
-.compare-body .chat-bubble { max-width: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+.compare-body .chat-bubble { max-width: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; animation: none; }
 .compare-body .copy-btn { display: none; }

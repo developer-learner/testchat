@@ -38,14 +38,10 @@
   color: var(--input-text);
 }
 
-/* Date headings between the chats. Sticky, so the date stays in view while
-   its chats scroll by. */
+/* Date headings between the chats. No background: the Matrix rain shows
+   through the list. */
 .thread-group {
-  position: sticky;
-  top: 0;
-  z-index: 1;
   padding: 0.7rem 0.75rem 0.25rem;
-  background: var(--sidebar-bg);
   color: var(--sidebar-text);
   font-size: 0.7rem;
   font-weight: 600;
