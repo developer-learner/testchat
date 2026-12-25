@@ -502,9 +502,37 @@ function addSources(bubble, sources, notice) {
     renderThreadMessages(thread);
   }
 
+  // When each listed chat was last used, in list order (oldest first). A chat
+  // is never older than one listed below it: a chat moved up by being copied,
+  // or left with only older messages after a delete, keeps its place.
+  function lastUsedTimes() {
+    var latest = 0;
+    return TC.threads.map(function (t) {
+      var last = t.messages[t.messages.length - 1];
+      latest = Math.max(latest, last ? (last.ts || 0) * 1000 : Date.now());
+      return latest;
+    });
+  }
+
+  function dateGroup(ms) {
+    if (!ms) return 'Older';
+    var day = new Date();
+    day.setHours(0, 0, 0, 0);
+    if (ms >= day.getTime()) return 'Today';
+    day.setDate(day.getDate() - 1);
+    if (ms >= day.getTime()) return 'Yesterday';
+    day.setDate(day.getDate() - 6);
+    if (ms >= day.getTime()) return 'Last 7 days';
+    var d = new Date(ms);
+    return d.toLocaleDateString(undefined, d.getFullYear() === new Date().getFullYear()
+      ? { month: 'long' } : { month: 'long', year: 'numeric' });
+  }
+
   function renderSidebar() {
     var threadListEl = el('thread-list');
     threadListEl.innerHTML = '';
+    var times = lastUsedTimes();
+    var group = '';
     for (var i = TC.threads.length - 1; i >= 0; i--) {
       (function (thread) {
         if (threadSearchQuery) {
@@ -514,6 +542,15 @@ function addSources(bubble, sources, notice) {
             if (thread.messages[m].content.toLowerCase().includes(threadSearchQuery)) { msgMatch = true; break; }
           }
           if (!titleMatch && !msgMatch) return;
+        }
+        var label = dateGroup(times[i]);
+        if (label !== group) {
+          group = label;
+          var heading = document.createElement('div');
+          heading.className = 'thread-group';
+          heading.setAttribute('data-testid', 'thread-group');
+          heading.textContent = label;
+          threadListEl.appendChild(heading);
         }
         var item = document.createElement('div');
         item.className = 'thread-item' + (thread.id === TC.activeThreadId ? ' active' : '');

@@ -38,6 +38,20 @@
   color: var(--input-text);
 }
 
+/* Date headings between the chats. Sticky, so the date stays in view while
+   its chats scroll by. */
+.thread-group {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.7rem 0.75rem 0.25rem;
+  background: var(--sidebar-bg);
+  color: var(--sidebar-text);
+  font-size: 0.7rem;
+  font-weight: 600;
+  user-select: none;
+}
+
 /* AC-121: the active row already carries a background tint from
    .thread-item.active; the left bar is the non-color signal so the highlight
    survives a monochrome or high-contrast rendering. */
