@@ -162,6 +162,7 @@ tests/test_ui_context_use.py::test_new_chat_starts_at_zero[chromium]
 tests/test_ui_context_use.py::test_uncounted_chat_shows_only_the_limit[chromium]
 tests/test_ui_context_use.py::test_failed_first_reply_is_not_shown_as_empty[chromium]
 tests/test_ui_context_use.py::test_picker_does_not_wait_for_the_sizes[chromium]
+tests/test_ui_context_use.py::test_long_chat_goes_on_with_its_latest_messages[chromium-100-100-m0]
 tests/test_ui_folder.py::test_connect_ask_reload_and_remove[chromium]
 tests/test_ui_folder.py::test_folder_belongs_to_one_chat[chromium]
 tests/test_ui_folder.py::test_refusal_and_cancel_change_nothing[chromium]
@@ -351,7 +352,9 @@ tests/test_threads_api.py::test_delete_clears_snapshot
 tests/test_threads_api.py::test_optional_fields_default
 tests/test_threads_api.py::test_put_invalid_role_rejected
 tests/test_threads_api.py::test_get_reports_quarantine_after_corrupt_snapshot
+tests/test_ui_context_use.py::test_long_chat_goes_on_with_its_latest_messages[chromium-102-100-m2]
 tests/test_ui_folder.py::test_folder_picked_while_the_page_loads_is_connected[no saved chats-chromium-False]
+tests/test_ui_context_use.py::test_long_chat_goes_on_with_its_latest_messages[chromium-101-99-m2]
 tests/test_ui_folder.py::test_folder_picked_while_the_page_loads_is_connected[a saved chat-chromium-True]
 tests/test_ui_folder.py::test_folder_picked_while_the_page_loads_is_connected[a saved chat-chromium-False]
 tests/test_vortex_cutover.py::test_router_status_reflects_configured_and_reachable

@@ -1,12 +1,12 @@
 {
   "files": [
-    "src/services/models.py"
+    "src/static/app.js"
   ],
   "changed_files": [],
   "no_edit_files": [
-    "src/services/models.py"
+    "src/static/app.js"
   ],
-  "erd_version": 155,
+  "erd_version": 156,
   "entry_points": [
     "src.main:app",
     "src.services.llm",
@@ -50,7 +50,7 @@
     "src.services.folder_tools"
   ],
   "test_mapping": {
-    "tests/test_vortex_cutover.py::test_model_list_asks_vortex_once": "src/services/models.py"
+    "tests/test_ui_context_use.py::test_long_chat_goes_on_with_its_latest_messages": "src/static/app.js"
   },
   "smoke_checks": {},
   "host_checks": [],

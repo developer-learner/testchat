@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-26 — Long chats go on (v156, ratify)
+
+- **CEO request:** fix the fault the overnight tester found. From the 52nd question on, every
+  question in a chat failed: the server takes 100 earlier messages (D-166), the page sent all.
+- **Fixed direct (D-132)** in `e73de5d`: the page sends the latest 100, starting with a question,
+  and the status line says "last 100 messages". The server's limit is unchanged.
+- **Frozen as v156** (run `20261225T194450Z-a31f4b`): `AC-329`, 3 new cases, no source change; all fail on `cd2d3cf`.
+- **Checked:** full suite in the VM and `384/384` on the Mac; a 54-question chat with a pretend model.
+
 ## 2026-12-25 — Faster model list (v155, ratify)
 
 - **CEO request:** fix the slow model list. `GET /api/v1/models` asked Vortex twice,
@@ -1390,3 +1399,7 @@ fallback; Vortex is primary when configured. Frozen tests stayed unchanged.
 ## Results
 
   Full frozen TPM suite green against spec v155 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v156 (on-demand regression check, D-112). Feature built and validated.

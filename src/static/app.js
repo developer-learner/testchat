@@ -371,7 +371,11 @@
 
         if (!again) currentThread.model = modelSelect.value;
 
-        var bodyObj = { message: message, history: base.map(function (m) { return { role: m.role, content: MD.stripThink(m.content) }; }) };
+        // The server takes at most TC.HISTORY_LIMIT earlier messages (D-166): send
+        // the latest ones, starting with a question. The status line says so.
+        let recent = base.slice(-TC.HISTORY_LIMIT);
+        if (recent.length < base.length && recent[0].role === 'assistant') recent = recent.slice(1);
+        var bodyObj = { message: message, history: recent.map(function (m) { return { role: m.role, content: MD.stripThink(m.content) }; }) };
         if (attachmentDocs.length > 0) {
           bodyObj.documents = attachmentDocs.map(function (d) { return { name: d.name, text: d.text }; });
         }

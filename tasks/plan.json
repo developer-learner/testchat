@@ -1,16 +1,17 @@
 {
   "version": 1,
-  "erd_version": 155,
+  "erd_version": 156,
   "tasks": [
     {
       "id": "T1",
-      "file": "src/services/models.py",
+      "file": "src/static/app.js",
       "depends_on": [],
-      "brief": "No source edits (no_edit file). This task owns the acceptance signal that one model list costs one request to Vortex.",
+      "brief": "No source edits (no_edit file). This task owns the acceptance signal that a long chat goes on with its latest 100 messages.",
       "contracts": [],
       "tests": [
-        "tests/test_vortex_cutover.py::test_model_list_asks_vortex_once[200]",
-        "tests/test_vortex_cutover.py::test_model_list_asks_vortex_once[503]"
+        "tests/test_ui_context_use.py::test_long_chat_goes_on_with_its_latest_messages[chromium-100-100-m0]",
+        "tests/test_ui_context_use.py::test_long_chat_goes_on_with_its_latest_messages[chromium-101-99-m2]",
+        "tests/test_ui_context_use.py::test_long_chat_goes_on_with_its_latest_messages[chromium-102-100-m2]"
       ]
     }
   ]
