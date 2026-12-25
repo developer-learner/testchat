@@ -598,6 +598,7 @@ function addSources(bubble, sources, notice) {
     if (window.CurrentChat) window.CurrentChat.refresh();
     if (window.Folder) window.Folder.refresh();
     if (window.ContextUse) window.ContextUse.refresh();
+    window.Drafts.sync();
   }
 
   function startRename(thread, titleEl, itemEl) {
@@ -639,6 +640,7 @@ function addSources(bubble, sources, notice) {
         window.Attachments.reset();
       }
       TC.threads = TC.threads.filter(function (t) { return t.id !== id; });
+      window.Drafts.drop(id);
       // Re-render the sidebar immediately so the UI reflects the survivors.
       renderSidebar();
       // Enqueue a revisioned PUT with the survivor snapshot to persist the change.

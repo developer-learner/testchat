@@ -52,6 +52,19 @@
   user-select: none;
 }
 
+/* Unsent text is waiting in this chat (drafts.js). */
+.thread-item.has-draft::after {
+  content: 'draft';
+  flex: none;
+  font-size: 0.7rem;
+  font-style: italic;
+  opacity: 0.7;
+}
+
+.thread-item.has-draft:hover::after {
+  content: none;
+}
+
 /* AC-121: the active row already carries a background tint from
    .thread-item.active; the left bar is the non-color signal so the highlight
    survives a monochrome or high-contrast rendering. */

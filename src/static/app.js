@@ -284,7 +284,10 @@
           if (window.Attachments && typeof window.Attachments.reset === 'function') {
             window.Attachments.reset();
           }
-          if (!isEdit) input.value = '';   // an edit leaves the composer draft alone
+          if (!isEdit) {   // an edit leaves the composer draft alone
+            input.value = '';
+            window.Drafts.sent();
+          }
           autogrow();
         }
         TC.streaming = true;
