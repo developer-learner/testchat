@@ -1,6 +1,7 @@
 /* Several answers to one question: the switcher under a reply, the model
    menu, and the side-by-side view (answers.js). */
 .b-again::before { content: '↻'; }
+.b-branch::before { content: '↳'; }
 
 .answer-bar { display: flex; align-items: center; gap: 0.35rem; margin-top: 0.7rem; padding-top: 0.45rem; border-top: 1px solid var(--border); font-size: 0.75rem; color: var(--muted-text); white-space: nowrap; }
 .answer-step { width: 1.6rem; height: 1.6rem; border: 1px solid var(--border); border-radius: 0.35rem; background: var(--panel); color: var(--text); font: inherit; font-size: 1rem; line-height: 1; cursor: pointer; }

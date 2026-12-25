@@ -96,11 +96,16 @@ window.Answers = (function () {
       bubble.after(row);
       return;
     }
+    const actions = bubble.querySelector('.bubble-actions');
     const question = thread.messages[at - 1];
     if (question && question.role === 'user') {
-      const actions = bubble.querySelector('.bubble-actions');
       const again = askButton(bubble, 'b-act b-again', '', 'Ask again', question, msg, thread);
       if (actions) actions.insertBefore(again, actions.firstChild);
+    }
+    if (actions) {
+      actions.insertBefore(button('b-act b-branch', '', 'Continue from here in a new chat', 'branch-btn', function () {
+        window.Threads.branchThread(thread, msg);
+      }), actions.querySelector('.b-del'));
     }
     const count = (msg.others || []).length + 1;
     if (count < 2) return;

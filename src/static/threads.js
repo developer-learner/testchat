@@ -675,6 +675,27 @@ function addSources(bubble, sources, notice) {
     persistThreads();
   }
 
+  // Copy the chat up to and including this message into a new chat, so a side
+  // question can go its own way. The original is untouched.
+  function branchThread(thread, msg) {
+    var at = thread.messages.indexOf(msg);
+    if (at === -1) return;
+    TC.threadCounter++;
+    var copy = {
+      id: TC.threadCounter,
+      title: capTitle('\u21b3 ' + thread.title.replace(/^\u21b3 /, '')),
+      messages: JSON.parse(JSON.stringify(thread.messages.slice(0, at + 1))),
+      model: thread.model || '',
+      locked: false
+    };
+    if (thread.folder) copy.folder = thread.folder;
+    window.Catalog.copySelection(thread.id, copy.id);
+    TC.threads.push(copy);
+    switchThread(copy.id);
+    persistThreads();
+    el('message-input').focus();
+  }
+
   function switchThread(id) {
     // AC-118: an open header rename belongs to the thread being left, so it
     // has to land before activeThreadId moves.
@@ -726,6 +747,7 @@ function addSources(bubble, sources, notice) {
     updateTitle: updateTitle,
     maybeRetitle: maybeRetitle,
     createThread: createThread,
+    branchThread: branchThread,
     switchThread: switchThread,
     lockThread: function (thread) {
       if (!thread || thread.locked) return;
