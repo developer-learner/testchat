@@ -1,37 +1,22 @@
 {
   "files": [
-    "src/services/storage.py",
+    "src/api/threads.py",
+    "src/static/answers.js",
     "src/static/app.js",
+    "src/static/drafts.js",
+    "src/static/jump.js",
     "src/static/threads.js"
   ],
   "changed_files": [],
   "no_edit_files": [
-    "src/services/storage.py",
+    "src/api/threads.py",
+    "src/static/answers.js",
     "src/static/app.js",
+    "src/static/drafts.js",
+    "src/static/jump.js",
     "src/static/threads.js"
   ],
-  "erd_version": 153,
-  "test_mapping": {
-    "tests/test_storage_service.py::test_save_reaches_the_drive_before_the_swap": "src/services/storage.py",
-    "tests/test_storage_service.py::test_drive_without_full_flush_uses_the_ordinary_one": "src/services/storage.py",
-    "tests/test_storage_service.py::test_failed_flush_fails_the_save_and_keeps_the_history": "src/services/storage.py",
-    "tests/test_storage_service.py::test_failed_folder_flush_is_logged_not_reported": "src/services/storage.py",
-    "tests/test_ui.py::test_threads_survive_reload": "src/static/app.js",
-    "tests/test_ui.py::test_thinking_placeholder_shows_then_clears": "src/static/app.js",
-    "tests/test_ui.py::test_reply_copy_source_strips_think_after_reload": "src/static/app.js",
-    "tests/test_ui.py::test_thread_rename_via_sidebar_control": "src/static/threads.js",
-    "tests/test_ui.py::test_thread_delete_removes_thread": "src/static/threads.js",
-    "tests/test_ui.py::test_enter_commits_header_title_edit": "src/static/threads.js",
-    "tests/test_ui.py::test_escape_reverts_header_title_edit": "src/static/threads.js",
-    "tests/test_ui.py::test_reload_after_current_deleted_opens_newest_remaining": "src/static/threads.js",
-    "tests/test_ui_websearch.py::test_sources_persist_across_reload": "src/static/app.js",
-    "tests/test_ui_attachment_images.py::test_image_kept_for_follow_ups": "src/static/app.js",
-    "tests/test_ui_thread_saves.py::test_two_tabs_editing_different_chats_both_persist": "src/static/threads.js"
-  },
-  "smoke_checks": {},
-  "host_checks": [
-    "browser"
-  ],
+  "erd_version": 154,
   "entry_points": [
     "src.main:app",
     "src.services.llm",
@@ -74,103 +59,41 @@
     "src.services.xlsx",
     "src.services.folder_tools"
   ],
-  "routes": [
-    {
-      "id": "route:GET /",
-      "method": "GET",
-      "path": "/",
-      "file": "src/main.py"
-    },
-    {
-      "id": "route:POST /api/v1/chat",
-      "method": "POST",
-      "path": "/api/v1/chat",
-      "file": "src/api/chat.py"
-    },
-    {
-      "id": "route:GET /api/v1/models",
-      "method": "GET",
-      "path": "/api/v1/models",
-      "file": "src/api/models.py"
-    },
-    {
-      "id": "route:GET /static/{path}",
-      "method": "GET",
-      "path": "/static/{path}",
-      "file": "src/main.py"
-    },
-    {
-      "id": "route:GET /api/v1/threads",
-      "method": "GET",
-      "path": "/api/v1/threads",
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "route:PUT /api/v1/threads",
-      "method": "PUT",
-      "path": "/api/v1/threads",
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "route:DELETE /api/v1/threads",
-      "method": "DELETE",
-      "path": "/api/v1/threads",
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "route:GET /api/v1/settings",
-      "method": "GET",
-      "path": "/api/v1/settings",
-      "file": "src/api/settings.py"
-    },
-    {
-      "id": "route:PUT /api/v1/settings",
-      "method": "PUT",
-      "path": "/api/v1/settings",
-      "file": "src/api/settings.py"
-    },
-    {
-      "id": "route:GET /api/v1/status",
-      "method": "GET",
-      "path": "/api/v1/status",
-      "file": "src/api/status.py"
-    },
-    {
-      "id": "route:PUT /api/v1/threads/{thread_id}",
-      "method": "PUT",
-      "path": "/api/v1/threads/{thread_id}",
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "route:DELETE /api/v1/threads/{thread_id}",
-      "method": "DELETE",
-      "path": "/api/v1/threads/{thread_id}",
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "route:POST /api/v1/attachments",
-      "method": "POST",
-      "path": "/api/v1/attachments",
-      "file": "src/api/chat.py"
-    },
-    {
-      "id": "route:POST /api/v1/folders/check",
-      "method": "POST",
-      "path": "/api/v1/folders/check",
-      "file": "src/api/folders.py"
-    },
-    {
-      "id": "route:POST /api/v1/folders/pick",
-      "method": "POST",
-      "path": "/api/v1/folders/pick",
-      "file": "src/api/folders.py"
-    },
-    {
-      "id": "route:GET /api/v1/context-sizes",
-      "method": "GET",
-      "path": "/api/v1/context-sizes",
-      "file": "src/api/models.py"
-    }
+  "test_mapping": {
+    "tests/test_ui_answers.py::test_ask_again_keeps_both_answers_and_switches": "src/static/answers.js",
+    "tests/test_ui_answers.py::test_same_question_and_history_go_out_and_the_picker_stays": "src/static/app.js",
+    "tests/test_ui_answers.py::test_answers_and_choice_survive_reload": "src/api/threads.py",
+    "tests/test_ui_answers.py::test_next_question_sees_only_the_answer_in_use": "src/static/answers.js",
+    "tests/test_ui_answers.py::test_earlier_question_keeps_what_came_after": "src/static/app.js",
+    "tests/test_ui_answers.py::test_failed_repeat_keeps_the_answer_and_says_why": "src/static/app.js",
+    "tests/test_ui_answers.py::test_unanswered_question_can_get_its_answer": "src/static/answers.js",
+    "tests/test_ui_answers.py::test_all_others_answer_in_turn": "src/static/answers.js",
+    "tests/test_ui_answers.py::test_a_failure_ends_the_round": "src/static/answers.js",
+    "tests/test_ui_answers.py::test_compare_shows_every_answer_and_uses_the_chosen_one": "src/static/answers.js",
+    "tests/test_ui_answers.py::test_web_question_searches_again_and_sources_follow_the_answer": "src/static/app.js",
+    "tests/test_ui_answers.py::test_attached_file_goes_with_the_repeat": "src/static/app.js",
+    "tests/test_ui_answers.py::test_stop_and_switching_chats_during_a_repeat": "src/static/threads.js",
+    "tests/test_ui_answers.py::test_delete_says_how_many_answers_go": "src/static/threads.js",
+    "tests/test_ui_answers.py::test_search_ignores_the_switcher": "src/static/threads.js",
+    "tests/test_ui_answers.py::test_menu_shows_a_model_started_since_the_page_loaded": "src/static/answers.js",
+    "tests/test_ui_chat_list.py::test_chats_sit_under_their_dates": "src/static/threads.js",
+    "tests/test_ui_chat_list.py::test_sending_in_an_old_chat_moves_it_under_today": "src/static/threads.js",
+    "tests/test_ui_chat_list.py::test_continue_in_a_new_chat_copies_up_to_that_reply": "src/static/threads.js",
+    "tests/test_ui_chat_list.py::test_a_copied_chat_says_so_and_leads_back": "src/static/threads.js",
+    "tests/test_ui_chat_list.py::test_unsent_text_stays_with_its_chat": "src/static/drafts.js",
+    "tests/test_ui_chat_list.py::test_sent_text_does_not_come_back": "src/static/drafts.js",
+    "tests/test_ui_chat_list.py::test_deleting_a_chat_drops_its_text": "src/static/drafts.js",
+    "tests/test_ui_chat_list.py::test_text_typed_before_the_chats_load_is_kept": "src/static/drafts.js",
+    "tests/test_ui_jump.py::test_finds_by_title_then_by_what_was_said": "src/static/jump.js",
+    "tests/test_ui_jump.py::test_button_escape_and_no_result": "src/static/jump.js",
+    "tests/test_ui_jump.py::test_picks_a_theme_by_name": "src/static/jump.js",
+    "tests/test_ui_jump.py::test_saves_the_chat_as_a_file": "src/static/jump.js",
+    "tests/test_ui_jump.py::test_does_not_open_over_another_dialog": "src/static/jump.js",
+    "tests/test_ui_jump.py::test_a_finishing_reply_leaves_the_cursor_where_it_is": "src/static/app.js"
+  },
+  "smoke_checks": {},
+  "host_checks": [
+    "browser"
   ],
   "schemas": [
     {
@@ -268,7 +191,7 @@
       "fields": {
         "id": "integer",
         "title": "string",
-        "messages": "array of HistoryEntry (role: \"user\"|\"assistant\", content, ts, model, optional sources: array of SourceLink — absent, never empty-list, when the message had no web sources) User messages may carry attachments: array of Attachment. Assistant messages may carry steps: array of string, the folder lookups made.",
+        "messages": "array of HistoryEntry (role: \"user\"|\"assistant\", content, ts, model, optional sources: array of SourceLink — absent, never empty-list, when the message had no web sources) User messages may carry attachments: array of Attachment. Assistant messages may carry steps: array of string, the folder lookups made. An assistant message may carry seconds (number), others: array of Answer (the answers not on show, oldest first) and pick (integer, place of the shown one among them). A message may carry copied_from: {id, title} of the chat it was copied from.",
         "model": "string, may be empty",
         "locked": "boolean",
         "revision": "integer >= 0, optional — this thread's accepted per-thread revision; absent means 0 (never saved per thread)",
@@ -405,6 +328,19 @@
         "sizes": "object: model id to positive integer context size; models without a known size are absent"
       },
       "file": "src/api/models.py"
+    },
+    {
+      "id": "schema:Answer",
+      "file": "src/api/threads.py",
+      "fields": {
+        "content": "string",
+        "ts": "number",
+        "model": "string",
+        "sources": "optional array of SourceLink",
+        "steps": "optional array of string",
+        "context": "optional ContextUse",
+        "seconds": "optional number >= 0, how long the answer took"
+      }
     }
   ],
   "ui": [
@@ -725,6 +661,132 @@
       "testid": "context-use",
       "file": "src/static/index.html",
       "description": "Status-line figure after RAM: how much of the model's context the open chat uses, and the limit alone before the first count (AC-299..AC-301, AC-306, AC-307)"
+    },
+    {
+      "id": "ui:ask-again-btn",
+      "testid": "ask-again-btn",
+      "file": "src/static/answers.js",
+      "description": "Asks the question again; on a reply, or beside a question without an answer (AC-312, AC-319)"
+    },
+    {
+      "id": "ui:answer-menu",
+      "testid": "answer-menu",
+      "file": "src/static/answers.js",
+      "description": "Menu of ready models for asking again (AC-318)"
+    },
+    {
+      "id": "ui:answer-menu-item",
+      "testid": "answer-menu-item",
+      "file": "src/static/answers.js",
+      "description": "One model, or all others, in the ask-again menu (AC-312, AC-314)"
+    },
+    {
+      "id": "ui:answer-bar",
+      "testid": "answer-bar",
+      "file": "src/static/answers.js",
+      "description": "Switcher under a reply with more than one answer (AC-316)"
+    },
+    {
+      "id": "ui:answer-place",
+      "testid": "answer-place",
+      "file": "src/static/answers.js",
+      "description": "Place of the shown answer, as 'n of m' (AC-316)"
+    },
+    {
+      "id": "ui:answer-prev",
+      "testid": "answer-prev",
+      "file": "src/static/answers.js",
+      "description": "Shows the previous answer (AC-316)"
+    },
+    {
+      "id": "ui:answer-next",
+      "testid": "answer-next",
+      "file": "src/static/answers.js",
+      "description": "Shows the next answer (AC-316)"
+    },
+    {
+      "id": "ui:compare-btn",
+      "testid": "compare-btn",
+      "file": "src/static/answers.js",
+      "description": "Opens the compare view (AC-317)"
+    },
+    {
+      "id": "ui:compare-modal",
+      "testid": "compare-modal",
+      "file": "src/static/index.html",
+      "description": "The compare view (AC-317)"
+    },
+    {
+      "id": "ui:compare-close",
+      "testid": "compare-close",
+      "file": "src/static/index.html",
+      "description": "Closes the compare view (AC-317)"
+    },
+    {
+      "id": "ui:compare-column",
+      "testid": "compare-column",
+      "file": "src/static/answers.js",
+      "description": "One answer in the compare view (AC-317)"
+    },
+    {
+      "id": "ui:compare-use",
+      "testid": "compare-use",
+      "file": "src/static/answers.js",
+      "description": "Puts that answer on show (AC-317)"
+    },
+    {
+      "id": "ui:unanswered",
+      "testid": "unanswered",
+      "file": "src/static/answers.js",
+      "description": "Row under a question that has no answer (AC-319)"
+    },
+    {
+      "id": "ui:branch-btn",
+      "testid": "branch-btn",
+      "file": "src/static/answers.js",
+      "description": "Continues from this reply in a new chat (AC-320)"
+    },
+    {
+      "id": "ui:copy-line",
+      "testid": "copy-line",
+      "file": "src/static/threads.js",
+      "description": "Line after the copied part of a copied chat (AC-320)"
+    },
+    {
+      "id": "ui:copy-back",
+      "testid": "copy-back",
+      "file": "src/static/threads.js",
+      "description": "Opens the original of a copied chat (AC-320)"
+    },
+    {
+      "id": "ui:thread-group",
+      "testid": "thread-group",
+      "file": "src/static/threads.js",
+      "description": "Date heading in the chat list (AC-321)"
+    },
+    {
+      "id": "ui:jump-btn",
+      "testid": "jump-btn",
+      "file": "src/static/index.html",
+      "description": "Opens the quick jump (AC-324)"
+    },
+    {
+      "id": "ui:jump-modal",
+      "testid": "jump-modal",
+      "file": "src/static/index.html",
+      "description": "The quick jump (AC-324)"
+    },
+    {
+      "id": "ui:jump-input",
+      "testid": "jump-input",
+      "file": "src/static/index.html",
+      "description": "Search box of the quick jump (AC-324)"
+    },
+    {
+      "id": "ui:jump-row",
+      "testid": "jump-row",
+      "file": "src/static/jump.js",
+      "description": "One result in the quick jump (AC-324)"
     }
   ],
   "externals": [
@@ -821,6 +883,104 @@
       }
     }
   },
+  "routes": [
+    {
+      "id": "route:GET /",
+      "method": "GET",
+      "path": "/",
+      "file": "src/main.py"
+    },
+    {
+      "id": "route:POST /api/v1/chat",
+      "method": "POST",
+      "path": "/api/v1/chat",
+      "file": "src/api/chat.py"
+    },
+    {
+      "id": "route:GET /api/v1/models",
+      "method": "GET",
+      "path": "/api/v1/models",
+      "file": "src/api/models.py"
+    },
+    {
+      "id": "route:GET /static/{path}",
+      "method": "GET",
+      "path": "/static/{path}",
+      "file": "src/main.py"
+    },
+    {
+      "id": "route:GET /api/v1/threads",
+      "method": "GET",
+      "path": "/api/v1/threads",
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "route:PUT /api/v1/threads",
+      "method": "PUT",
+      "path": "/api/v1/threads",
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "route:DELETE /api/v1/threads",
+      "method": "DELETE",
+      "path": "/api/v1/threads",
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "route:GET /api/v1/settings",
+      "method": "GET",
+      "path": "/api/v1/settings",
+      "file": "src/api/settings.py"
+    },
+    {
+      "id": "route:PUT /api/v1/settings",
+      "method": "PUT",
+      "path": "/api/v1/settings",
+      "file": "src/api/settings.py"
+    },
+    {
+      "id": "route:GET /api/v1/status",
+      "method": "GET",
+      "path": "/api/v1/status",
+      "file": "src/api/status.py"
+    },
+    {
+      "id": "route:PUT /api/v1/threads/{thread_id}",
+      "method": "PUT",
+      "path": "/api/v1/threads/{thread_id}",
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "route:DELETE /api/v1/threads/{thread_id}",
+      "method": "DELETE",
+      "path": "/api/v1/threads/{thread_id}",
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "route:POST /api/v1/attachments",
+      "method": "POST",
+      "path": "/api/v1/attachments",
+      "file": "src/api/chat.py"
+    },
+    {
+      "id": "route:POST /api/v1/folders/check",
+      "method": "POST",
+      "path": "/api/v1/folders/check",
+      "file": "src/api/folders.py"
+    },
+    {
+      "id": "route:POST /api/v1/folders/pick",
+      "method": "POST",
+      "path": "/api/v1/folders/pick",
+      "file": "src/api/folders.py"
+    },
+    {
+      "id": "route:GET /api/v1/context-sizes",
+      "method": "GET",
+      "path": "/api/v1/context-sizes",
+      "file": "src/api/models.py"
+    }
+  ],
   "errors": [
     {
       "id": "error:422-validation",
