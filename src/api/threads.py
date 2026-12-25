@@ -52,6 +52,13 @@ class Answer(BaseModel):
     seconds: float | None = Field(default=None, ge=0)
 
 
+class CopiedFrom(BaseModel):
+    """The chat this one was copied from, on the last message copied."""
+
+    id: int
+    title: str
+
+
 class HistoryEntry(BaseModel):
     role: Literal["user", "assistant"]
     content: str
@@ -66,6 +73,7 @@ class HistoryEntry(BaseModel):
     # among them.
     others: list[Answer] | None = None
     pick: int | None = Field(default=None, ge=0)
+    copied_from: CopiedFrom | None = None
 
     @model_validator(mode="after")
     def _check_attachments(self) -> "HistoryEntry":

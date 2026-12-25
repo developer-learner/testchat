@@ -377,6 +377,7 @@ function addSources(bubble, sources, notice) {
       if (msg.role === 'assistant') window.FolderSteps.show(bubble, msg.steps);
       container.appendChild(bubble);
       window.Answers.show(bubble, thread, msg);
+      if (msg.copied_from) addCopyLine(container, msg.copied_from);
       if (live.length && TC.liveAt && !TC.liveAt.reply && msg === TC.liveAt.question) placeLive();
     }
     if (!livePlaced) placeLive();
@@ -395,7 +396,7 @@ function addSources(bubble, sources, notice) {
     var firstMark = null;
     for (var i = 0; i < textNodes.length; i++) {
       var tn = textNodes[i];
-      if (!tn.parentNode || tn.parentNode.closest('.answer-bar, .unanswered')) continue;
+      if (!tn.parentNode || tn.parentNode.closest('.answer-bar, .unanswered, .copy-line')) continue;
       var p = tn.parentNode;
       var insideMark = false;
       while (p && p !== container) {
@@ -727,12 +728,34 @@ function addSources(bubble, sources, notice) {
       model: thread.model || '',
       locked: false
     };
+    copy.messages.forEach(function (m) { delete m.copied_from; });
+    copy.messages[at].copied_from = { id: thread.id, title: thread.title };
     if (thread.folder) copy.folder = thread.folder;
     window.Catalog.copySelection(thread.id, copy.id);
     TC.threads.push(copy);
     switchThread(copy.id);
     persistThreads();
     el('message-input').focus();
+  }
+
+  // Marks where a copied chat leaves its original, with the way back.
+  function addCopyLine(container, from) {
+    var line = document.createElement('div');
+    line.className = 'copy-line';
+    line.setAttribute('data-testid', 'copy-line');
+    var text = document.createElement('span');
+    text.textContent = 'New chat, copied up to here from \u201c' + from.title + '\u201d';
+    line.appendChild(text);
+    if (TC.threads.some(function (t) { return t.id === from.id; })) {
+      var back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'answer-link';
+      back.textContent = 'Back to original';
+      back.setAttribute('data-testid', 'copy-back');
+      back.addEventListener('click', function () { switchThread(from.id); });
+      line.appendChild(back);
+    }
+    container.appendChild(line);
   }
 
   function switchThread(id) {
