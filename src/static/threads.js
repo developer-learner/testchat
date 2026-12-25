@@ -5,6 +5,8 @@ window.TC = {
   streaming: false,
   streamingThreadId: null,
   liveBubbles: null,
+  // The message a live reply takes the place of, when a question is asked again.
+  liveAt: null,
   currentController: null,
   showThinking: false,
   modelLoading: false,
@@ -327,8 +329,15 @@ function addSources(bubble, sources, notice) {
 
   function renderThreadMessages(thread) {
     var container = el('chat-container');
+    var live = TC.streaming && thread.id === TC.streamingThreadId ? (TC.liveBubbles || []) : [];
+    var livePlaced = false;
+    function placeLive() {
+      for (var b = 0; b < live.length; b++) container.appendChild(live[b]);
+      livePlaced = true;
+    }
     for (var i = 0; i < thread.messages.length; i++) {
       var msg = thread.messages[i];
+      if (live.length && TC.liveAt && msg === TC.liveAt.reply) { placeLive(); continue; }
       var bubble = document.createElement('div');
       bubble.className = 'chat-bubble ' + (msg.role === 'user' ? 'user' : 'reply');
       bubble.setAttribute('data-testid', msg.role === 'user' ? 'msg-user' : 'msg-assistant');
@@ -367,12 +376,10 @@ function addSources(bubble, sources, notice) {
       if (msg.role === 'assistant' && msg.sources && msg.sources.length) addSources(bubble, msg.sources, '');
       if (msg.role === 'assistant') window.FolderSteps.show(bubble, msg.steps);
       container.appendChild(bubble);
+      window.Answers.show(bubble, thread, msg);
+      if (live.length && TC.liveAt && !TC.liveAt.reply && msg === TC.liveAt.question) placeLive();
     }
-    if (TC.streaming && thread.id === TC.streamingThreadId && TC.liveBubbles) {
-      for (var b = 0; b < TC.liveBubbles.length; b++) {
-        container.appendChild(TC.liveBubbles[b]);
-      }
-    }
+    if (!livePlaced) placeLive();
     container.scrollTop = container.scrollHeight;
   }
 
@@ -388,7 +395,7 @@ function addSources(bubble, sources, notice) {
     var firstMark = null;
     for (var i = 0; i < textNodes.length; i++) {
       var tn = textNodes[i];
-      if (!tn.parentNode) continue;
+      if (!tn.parentNode || tn.parentNode.closest('.answer-bar, .unanswered')) continue;
       var p = tn.parentNode;
       var insideMark = false;
       while (p && p !== container) {
@@ -472,8 +479,11 @@ function addSources(bubble, sources, notice) {
     // A delete re-renders the container, which would orphan the live stream
     // bubbles and shift the indices the done-handler is about to use.
     if (TC.streaming && thread.id === TC.streamingThreadId) return;
+    var span = pairSpan(thread, idx);
+    var start = span === 2 && thread.messages[idx].role === 'assistant' ? idx - 1 : idx;
+    var kept = thread.messages.slice(start, start + span).reduce(function (n, m) { return n + (m.others || []).length; }, 0);
     confirmDelete(
-      'Delete this message' + (pairSpan(thread, idx) === 2 ? ' pair' : '') + '?',
+      'Delete this message' + (span === 2 ? ' pair' : '') + (kept ? ' and all ' + (kept + 1) + ' answers' : '') + '?',
       function () { doDeleteMessagePair(idx); }
     );
   }
