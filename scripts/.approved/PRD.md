@@ -934,3 +934,9 @@ Outcome: the same question can be put to several models and the answers compared
 * **AC-325:** WHEN the user saves a chat as a file, Testchat SHALL download it as Markdown named after the chat, such that it holds each message with its author and time and leaves out the model's reasoning.
 * **AC-326:** WHEN a reply ends, Testchat SHALL move the cursor to the message box only if the user is not typing elsewhere, such that a title, search or dialog in use is not interrupted.
 * **AC-327:** WHEN the user deletes a message pair that has several answers, Testchat SHALL say how many answers go with it, such that all of them are removed on confirmation.
+
+## Faster model list (v155)
+
+Outcome: the model list waits for Vortex once, not twice. Chosen by the CEO on 2026-12-25.
+
+* **AC-328:** WHEN the browser asks for `GET /api/v1/models`, Testchat SHALL send Vortex one request and take both the ready models and `router.reachable` from its answer, such that the wait is one Vortex answer long and the list never disagrees with the state shown beside it.
