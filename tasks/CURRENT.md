@@ -5,6 +5,25 @@
 
 ---
 
+## 2026-12-25 — Ask again, copied chats, dates, unsent text, quick jump (v154, ratify)
+
+- **CEO request:** propose improvements to testchat and build them. A third of past
+  questions were repeats across about 21 models, and 17 had no answer.
+- **Built direct (D-132), accepted by the CEO in a live preview:** ask a question again
+  with any ready model and keep, switch and compare the answers; get an answer for a
+  question that has none; continue from a reply in a new chat, with a line that names
+  the original and leads back; date headings; unsent text kept per chat; quick jump
+  (Cmd+K) with theme by name and save as a file.
+- **Old fault fixed:** a finishing reply took the cursor out of a title or search.
+- **Stored data:** new optional fields only (`seconds`, `others`, `pick`,
+  `copied_from`). Older chats load unchanged. A version before v154 ignores the new
+  fields and drops them when it next saves that chat.
+- **Frozen as v154** (run `20261225T150241Z-122d28`): `AC-312`..`AC-327`, 30 new tests, no source change.
+- **Checked:** `379/379` on the Mac and the full suite in the VM, coverage 90%, `ruff` and `mypy`
+  clean. Live: Qwen4 through Vortex and research-agent both answered a repeat.
+- **Open:** the model list is slow. Vortex took 1 to 5 s per request that evening and
+  testchat asks it twice per list (`list_models`, then `router_status`).
+
 ## 2026-12-24 — Saves survive a power cut (v153, ratify; PR #7)
 
 - **Why now:** `main` failed CI at `3350084` on `test_image_kept_for_follow_ups`. The
@@ -1352,3 +1371,7 @@ fallback; Vortex is primary when configured. Frozen tests stayed unchanged.
 ## Results
 
   Full frozen TPM suite green against spec v153 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v154 (on-demand regression check, D-112). Feature built and validated.

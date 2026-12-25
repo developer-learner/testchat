@@ -203,33 +203,38 @@
       // send; for edit-and-resend it is the index of the edited message, which
       // is replaced along with everything after it. The replaced messages stay
       // on disk, and come back if no reply arrives.
-      function sendMessage(message, rewindIdx) {
+      // `again` asks a stored question once more: {thread, question, reply,
+      // model}. The new answer joins `reply` (answers.js), or becomes the
+      // first one when the question never got any; nothing else changes.
+      // Returns a promise when a request was made.
+      function sendMessage(message, rewindIdx, again) {
         if (TC.streaming) return;
         if (!message) return;
 
         // No model chosen (fresh chat, nothing loaded): don't hit /api/v1/chat
         // with an unset model — the server would return a bare 422 the UI has
         // no handler for. Focus the selector so the fix is one keystroke away.
-        if (!modelReady()) {
+        if (!again && !modelReady()) {
           appendBubble('Pick a model from the dropdown before sending.', 'error');
           modelSelect.focus();
           return;
         }
 
         if (attachmentsBusy) return;
-        let pending = readPendingAttachments();
+        let pending = again ? (again.question.attachments || []) : readPendingAttachments();
         if (pending === null) {
           if (window.Attachments && window.Attachments.errorBusy) window.Attachments.errorBusy();
           return;
         }
 
-        const currentThread = getActiveThread();
+        const currentThread = again ? again.thread : getActiveThread();
         const isEdit = rewindIdx !== null;
         const addedAttachments = pending;
         const originalMessages = currentThread.messages.slice();
         const originalTitle = currentThread.title;
         // What the model sees as history: everything before this message.
-        const base = isEdit ? originalMessages.slice(0, rewindIdx) : originalMessages;
+        const base = again ? originalMessages.slice(0, originalMessages.indexOf(again.question))
+          : isEdit ? originalMessages.slice(0, rewindIdx) : originalMessages;
         if (isEdit) {
           // The edited message's attachments ride along with the new one.
           const edited = originalMessages[rewindIdx];
@@ -241,7 +246,7 @@
         }
         const attachmentDocs = collectAttachmentDocs({ messages: base }, pending);
         if (aggregateDocBytes(attachmentDocs) > MAX_DOC_BYTES) {
-          if (isEdit) composerError('Use a smaller file or start a new conversation');
+          if (isEdit || again) composerError('Use a smaller file or start a new conversation');
           else appendBubble('Use a smaller file or start a new conversation', 'error');
           return;
         }
@@ -256,33 +261,41 @@
         const hasAttachments = pending.length > 0;
         const attachmentCopy = hasAttachments ? pending.slice() : [];
 
-        if (currentThread.messages.length === 0) {
+        if (!again && currentThread.messages.length === 0) {
           Threads.updateTitle(currentThread, message);
         }
         const sentTitle = currentThread.title;
         // Sidebar renders threads[] newest-last-first, so sending into a thread
         // moves it to the end: the most recently active chat sits on top.
         var curIdx = TC.threads.indexOf(currentThread);
-        if (curIdx !== -1 && curIdx !== TC.threads.length - 1) {
+        // Asking an earlier question again is not the chat's latest activity.
+        const isLatest = !again || originalMessages.indexOf(again.reply || again.question) === originalMessages.length - 1;
+        if (isLatest && curIdx !== -1 && curIdx !== TC.threads.length - 1) {
           TC.threads.splice(curIdx, 1);
           TC.threads.push(currentThread);
           Threads.renderSidebar();
         }
 
-        var userBubble = appendBubble(message, 'user', true);
-        addAttachmentLabels(userBubble, attachmentCopy);
-        Threads.addBubbleChrome(userBubble, message, Date.now() / 1000, '');
-        if (window.Attachments && typeof window.Attachments.reset === 'function') {
-          window.Attachments.reset();
+        var userBubble = null;
+        if (!again) {
+          userBubble = appendBubble(message, 'user', true);
+          addAttachmentLabels(userBubble, attachmentCopy);
+          Threads.addBubbleChrome(userBubble, message, Date.now() / 1000, '');
+          if (window.Attachments && typeof window.Attachments.reset === 'function') {
+            window.Attachments.reset();
+          }
+          if (!isEdit) {   // an edit leaves the composer draft alone
+            input.value = '';
+            window.Drafts.sent();
+          }
+          autogrow();
         }
-        if (!isEdit) input.value = '';   // an edit leaves the composer draft alone
-        autogrow();
         TC.streaming = true;
         TC.streamingThreadId = currentThread.id;
         TC.currentController = new AbortController();
         // The stream outlives UI state: capture the model now so a mid-stream
         // thread switch (which rewrites the selector) can't mislabel the reply.
-        var streamModel = modelSelect.value;
+        var streamModel = again ? again.model.id : modelSelect.value;
         sendBtn.type = 'button';
         sendBtn.textContent = 'Stop';
         sendBtn.classList.add('stop');
@@ -297,18 +310,35 @@
         var replyBubble = document.createElement('div');
         replyBubble.className = 'chat-bubble reply';
         replyBubble.setAttribute('data-testid', 'msg-assistant');
-        container.appendChild(replyBubble);
         replyBubble.textContent = 'thinking...';
+        if (!again) container.appendChild(replyBubble);
         // Switching away wipes the container; keep a handle so switching back
         // mid-stream can re-attach the live reply instead of orphaning it. The
         // user message is already in the thread and renders from there.
         TC.liveBubbles = [replyBubble];
+        TC.liveAt = again || null;
+        if (again && currentThread.id === TC.activeThreadId) {
+          rerenderInPlace();
+          replyBubble.scrollIntoView({ block: 'nearest' });
+        }
         replyText = '';
         // Set when an edit got no reply and the old messages were put back.
         var editFailure = null;
 
         function keepEdit() {
           if (isEdit) TC.unsavedRewindId = null;
+        }
+
+        // Where an arrived reply is kept; returns its place in the chat.
+        function storeReply(msg) {
+          if (again && again.reply) {
+            window.Answers.add(again.reply, msg);
+            return currentThread.messages.indexOf(again.reply);
+          }
+          const at = again ? currentThread.messages.indexOf(again.question) + 1 : currentThread.messages.length;
+          currentThread.messages.splice(at, 0, msg);
+          if (again) again.reply = msg;
+          return at;
         }
 
         function undoEdit(reason) {
@@ -318,6 +348,8 @@
           editFailure = { reason: reason };
         }
 
+        let answered = false;   // a complete reply arrived
+        let stopped = false;    // the user pressed Stop
         var streamEnded = false;
         var renderQueued = false;
         function queueRender() {
@@ -337,7 +369,7 @@
           }, 30);
         }
 
-        currentThread.model = modelSelect.value;
+        if (!again) currentThread.model = modelSelect.value;
 
         var bodyObj = { message: message, history: base.map(function (m) { return { role: m.role, content: MD.stripThink(m.content) }; }) };
         if (attachmentDocs.length > 0) {
@@ -346,16 +378,22 @@
         var attachmentImages = window.Attachments && window.Attachments.imagesFor
           ? window.Attachments.imagesFor(base, pending) : [];
         if (attachmentImages.length > 0) bodyObj.images = attachmentImages;
-        if (modelSelect.value) {
-          bodyObj.model = modelSelect.value;
+        if (streamModel) {
+          bodyObj.model = streamModel;
         }
         var selectedOpt = modelSelect.options[modelSelect.selectedIndex];
-        if (selectedOpt && selectedOpt.dataset.identity) {
-          bodyObj.model_identity = selectedOpt.dataset.identity;
+        const identity = again ? again.model.identity : selectedOpt && selectedOpt.dataset.identity;
+        if (identity) {
+          bodyObj.model_identity = identity;
         }
-        if (webArmed) bodyObj.web = true;
-        webArmed = false;
-        webToggle.classList.remove('active');
+        if (again) {
+          // The same question on the same terms: search the web if it did then.
+          if (again.reply && again.reply.sources && !webToggle.disabled) bodyObj.web = true;
+        } else {
+          if (webArmed) bodyObj.web = true;
+          webArmed = false;
+          webToggle.classList.remove('active');
+        }
         var pendingSources = [];
         var pendingNotice = '';
         var contextUse;
@@ -364,7 +402,7 @@
 
         // Store the prompt now, not when the reply ends: a slow model can take
         // minutes, and a reload in that time must not lose it.
-        currentThread.messages.push(hasAttachments
+        if (!again) currentThread.messages.push(hasAttachments
           ? { role: 'user', content: message, ts: Date.now() / 1000, attachments: attachmentCopy }
           : { role: 'user', content: message, ts: Date.now() / 1000 });
 
@@ -376,7 +414,7 @@
         });
         Threads.persistThreads();   // after the request, so saving never delays it
 
-        reply.then(function (response) {
+        return reply.then(function (response) {
           if (response.status === 409) {
             streamEnded = true;
             if (isEdit) undoEdit('Model unavailable. Reload it or select another model.');
@@ -442,15 +480,17 @@
               queueRender();
             } else if (eventType === 'done') {
               streamEnded = true;
+              answered = true;
               keepEdit();
               var now = Date.now() / 1000;
-              var am = { role: 'assistant', content: replyText, ts: now, model: streamModel || '', steps, context: contextUse };
+              var am = { role: 'assistant', content: replyText, ts: now, model: streamModel || '', steps, context: contextUse, seconds: (Date.now() - streamStartMs) / 1000 };
               if (pendingSources.length) am.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
-              currentThread.messages.push(am);
+              const doneAt = storeReply(am);
               if (pendingSources.length || pendingNotice) setTimeout(function () { Threads.addSources(replyBubble, pendingSources, pendingNotice); }, 0);
               renderReply(replyBubble, replyText);
-              Threads.addBubbleChrome(replyBubble, MD.stripThink(replyText), now, streamModel || '', currentThread.messages.length - 1);
+              Threads.addBubbleChrome(replyBubble, MD.stripThink(replyText), now, streamModel || '', doneAt);
               window.FolderSteps.show(replyBubble, steps);
+              window.Answers.show(replyBubble, currentThread, currentThread.messages[doneAt]);
               Threads.maybeRetitle(currentThread);
               Threads.persistThreads();
             } else if (eventType === 'error') {
@@ -478,10 +518,11 @@
                 if (pendingSources.length) {
                   errAssistant.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
                 }
-                currentThread.messages.push(errAssistant);
+                const errAt = storeReply(errAssistant);
                 renderReply(replyBubble, replyText);
-                Threads.addBubbleChrome(replyBubble, errPartial, errNow, streamModel || '', currentThread.messages.length - 1);
+                Threads.addBubbleChrome(replyBubble, errPartial, errNow, streamModel || '', errAt);
                 window.FolderSteps.show(replyBubble, steps);
+                window.Answers.show(replyBubble, currentThread, currentThread.messages[errAt]);
                 if (pendingSources.length || pendingNotice) {
                   setTimeout(function () { Threads.addSources(replyBubble, pendingSources, pendingNotice); }, 0);
                 }
@@ -533,6 +574,7 @@
           streamEnded = true;
           var caughtPartial = MD.stripThink(replyText).replace(/^\s+|\s+$/g, '');
           var isAbort = err && err.name === 'AbortError';
+          stopped = isAbort;
           if (caughtPartial) keepEdit();
           else if (isEdit) undoEdit(isAbort ? '' : FALLBACK_REPLY);
           if (caughtPartial) {
@@ -544,10 +586,11 @@
             if (pendingSources.length) {
               caughtMsg.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
             }
-            currentThread.messages.push(caughtMsg);
+            const caughtAt = storeReply(caughtMsg);
             renderReply(replyBubble, replyText);
-            Threads.addBubbleChrome(replyBubble, caughtPartial, caughtNow, streamModel || '', currentThread.messages.length - 1);
+            Threads.addBubbleChrome(replyBubble, caughtPartial, caughtNow, streamModel || '', caughtAt);
             window.FolderSteps.show(replyBubble, steps);
+            window.Answers.show(replyBubble, currentThread, currentThread.messages[caughtAt]);
             if (pendingSources.length || pendingNotice) {
               setTimeout(function () { Threads.addSources(replyBubble, pendingSources, pendingNotice); }, 0);
             }
@@ -564,18 +607,25 @@
           TC.streaming = false;
           TC.streamingThreadId = null;
           TC.liveBubbles = null;
+          TC.liveAt = null;
           TC.currentController = null;
           // If the stream's thread was deleted mid-stream, its bubbles are
           // stale DOM in whatever thread is now active — drop them.
           if (!TC.threads.some(function (t) { return t.id === currentThread.id; })) {
-            if (userBubble.parentNode) userBubble.parentNode.removeChild(userBubble);
+            if (userBubble && userBubble.parentNode) userBubble.parentNode.removeChild(userBubble);
             if (replyBubble.parentNode) replyBubble.parentNode.removeChild(replyBubble);
           } else if (currentThread.id !== TC.activeThreadId) {
             // Finished while another thread is on screen: re-render that
             // thread if the finished bubbles leaked into its container.
-            if (userBubble.parentNode || replyBubble.parentNode) {
+            if ((userBubble && userBubble.parentNode) || replyBubble.parentNode) {
               Threads.switchThread(TC.activeThreadId);
             }
+          } else if (again) {
+            endAskAgain();
+          } else if (!isEdit) {
+            // A question left without any answer offers to ask for one.
+            const last = currentThread.messages[currentThread.messages.length - 1];
+            if (last && last.role === 'user' && userBubble) window.Answers.show(userBubble, currentThread, last);
           }
           sendBtn.type = 'submit';
           sendBtn.textContent = 'Send';
@@ -587,11 +637,27 @@
             statusTps.textContent = 'avg ' + (chunkCount / dur).toFixed(1) + ' tok/s';
           }
           window.ContextUse.refresh();   // also after a failed or stopped reply, which has no count
-          input.focus();
+          // Ready for the next message, unless the user is typing somewhere
+          // else (a chat title, a search, a dialog) by now.
+          const at = document.activeElement;
+          const elsewhere = document.querySelector('.modal-overlay:not([hidden])') ||
+            (at && at !== input && at.matches('input, textarea'));
+          if (!elsewhere) input.focus();
           // Safety net: a stream that ended with no final event.
           if (isEdit && TC.unsavedRewindId === currentThread.id) undoEdit(FALLBACK_REPLY);
           if (editFailure) showFailedEdit();
+        }).then(function () {
+          return again && answered && !stopped ? again.reply : null;
         });
+
+        // Draw the chat as stored: the earlier answer returns if no new one
+        // came, and the reason stays visible.
+        function endAskAgain() {
+          const failed = container.querySelector('.chat-bubble.error');
+          const reason = failed ? failed.textContent : '';
+          rerenderInPlace();
+          if (reason) appendBubble(reason, 'error', true);
+        }
 
         // The old messages are back; reopen the editor with the new wording so
         // it can be sent again.
@@ -618,6 +684,14 @@
           startEdit(btn.closest('.chat-bubble'));
         }
       });
+
+      function rerenderInPlace() {
+        const top = container.scrollTop;
+        rerenderActive();
+        // Not new messages, so no entrance animation.
+        container.querySelectorAll('.chat-bubble').forEach(function (b) { b.style.animation = 'none'; });
+        container.scrollTop = top;
+      }
 
       function rerenderActive() {
         var t = getActiveThread();
@@ -757,7 +831,13 @@
       // Exposed for chrome.js errors and catalog.js model refreshes.
       window.App = {
         appendBubble: appendBubble,
-        pollStatus: pollStatus
+        pollStatus: pollStatus,
+        rerenderInPlace: rerenderInPlace,
+        copyText: function (text) { copyToClipboard(text, document.createElement('span')); },
+        askAgain: function (thread, question, reply, model) {
+          if (TC.streaming || thread.messages.indexOf(question) === -1) return Promise.resolve(null);
+          return Promise.resolve(sendMessage(question.content, null, { thread, question, reply, model }));
+        }
       };
 
       // Initial load — retry loop until GET /api/v1/threads succeeds

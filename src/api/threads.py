@@ -40,6 +40,25 @@ class ContextUse(BaseModel):
     max: int | None = Field(default=None, gt=0)
 
 
+class Answer(BaseModel):
+    """Another answer to the same question, kept beside the one on show."""
+
+    content: str
+    ts: float = 0
+    model: str = ""
+    sources: list[SourceLink] | None = None
+    steps: list[str] | None = None
+    context: ContextUse | None = None
+    seconds: float | None = Field(default=None, ge=0)
+
+
+class CopiedFrom(BaseModel):
+    """The chat this one was copied from, on the last message copied."""
+
+    id: int
+    title: str
+
+
 class HistoryEntry(BaseModel):
     role: Literal["user", "assistant"]
     content: str
@@ -49,6 +68,12 @@ class HistoryEntry(BaseModel):
     attachments: list[Attachment] | None = None
     steps: list[str] | None = None
     context: ContextUse | None = None
+    seconds: float | None = Field(default=None, ge=0)
+    # The answers not on show, oldest first, and where the shown one sits
+    # among them.
+    others: list[Answer] | None = None
+    pick: int | None = Field(default=None, ge=0)
+    copied_from: CopiedFrom | None = None
 
     @model_validator(mode="after")
     def _check_attachments(self) -> "HistoryEntry":

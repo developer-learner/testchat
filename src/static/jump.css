@@ -1,0 +1,16 @@
+/* Quick jump (jump.js) and its button beside the chat search box. */
+.search-row { position: relative; }
+.search-row .thread-search { padding-right: 3.6rem; }
+.jump-btn { position: absolute; top: 50%; right: 1.05rem; transform: translateY(-50%); padding: 0.1rem 0.4rem; border: 1px solid var(--input-border); border-radius: 0.3rem; background: var(--input-bg); color: var(--muted-text); font: inherit; font-size: 0.7rem; cursor: pointer; }
+.jump-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+#jump-modal { align-items: flex-start; padding-top: 14vh; }
+.modal.jump { width: min(40rem, calc(100vw - 3rem)); padding: 0; overflow: hidden; }
+#jump-input { display: block; width: 100%; padding: 0.95rem 1.1rem; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; font-size: 1rem; outline: none; }
+#jump-results { max-height: min(26rem, 60vh); overflow-y: auto; padding: 0.4rem; }
+.jump-group { padding: 0.5rem 0.7rem 0.25rem; font-size: 0.72rem; font-weight: 600; color: var(--muted-text); }
+.jump-row { display: flex; align-items: baseline; gap: 0.9rem; padding: 0.5rem 0.7rem; border-radius: 0.4rem; font-size: 0.9rem; cursor: pointer; }
+.jump-row[aria-selected="true"] { background: var(--toggle-on-bg); }
+.jump-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jump-detail { flex: 1 1 50%; min-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.78rem; color: var(--muted-text); }
+.jump-note { margin-left: auto; flex: none; font-size: 0.78rem; color: var(--muted-text); }

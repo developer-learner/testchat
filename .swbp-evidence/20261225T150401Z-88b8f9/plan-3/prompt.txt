@@ -1,0 +1,330 @@
+Decompose the frozen ERD into atomic ONE-FILE tasks and reply with ONLY the plan as JSON matching the schema you were given — no prose, no markdown fence. SCHEMA — name these keys verbatim; the validator rejects any others. Top-level object: {"erd_version": N, "version": N, "tasks": [ ... ]} — the tasks array is under the key "tasks" (never "plan"). Each task object has EXACTLY these six keys: {"id": "...", "file": "...", "depends_on": [], "brief": "...", "contracts": [], "tests": ["<node-id>", ...]}. The names test_nodes, acceptance, regression, and status are NOT valid task keys and are rejected. CONTRACT IDS — the task "contracts" array holds ONLY exact strings from the valid-id list the shell prints after this rule (or is empty). Copy ids VERBATIM: a registered id is its exact string — never convert a file path to dotted form (src/api/models.py is a path; "src.api.models" is not a registered id), never add or drop a file extension, never invent a prefix. The validator rejects any contracts entry not on the list. Valid contract ids (copy verbatim): src/api/threads.py, src/static/answers.js, src/static/app.js, src/static/drafts.js, src/static/jump.js, src/static/threads.js, src.api.threads, route:GET /api/v1/threads, route:PUT /api/v1/threads, route:DELETE /api/v1/threads, route:PUT /api/v1/threads/{thread_id}, route:DELETE /api/v1/threads/{thread_id}, schema:SourceLink, schema:ThreadSnapshot, schema:ThreadsPayload, schema:ThreadsRevisionPrecondition, schema:ThreadsListResponse, schema:ThreadsMutationResponse, schema:RevisionConflictResponse, schema:ThreadSavePayload, schema:ThreadSaveResponse, schema:ThreadDeleteResponse, schema:ContextUse, schema:Answer, error:409-revision-conflict, error:503-snapshot-unavailable, external:vortex-tool-calls, ui:new-thread-btn, ui:thread-item, ui:message-input, ui:send-btn, ui:think-toggle, ui:msg-user, ui:msg-assistant, ui:delete-confirm-modal, ui:delete-confirm, ui:delete-cancel, ui:status-strip, ui:thread-rename-btn, ui:thread-delete-btn, ui:thread-rename-input, ui:thread-search-input, ui:search-hit, ui:search-hit-count, ui:search-prev-btn, ui:search-next-btn, ui:save-status, ui:history-status, ui:msg-meta, ui:web-toggle, ui:msg-sources, ui:source-link, ui:web-notice, ui:msg-error, ui:active-model-source, ui:ask-again-btn, ui:answer-menu, ui:answer-menu-item, ui:answer-bar, ui:answer-place, ui:answer-prev, ui:answer-next, ui:compare-btn, ui:compare-column, ui:compare-use, ui:unanswered, ui:branch-btn, ui:copy-line, ui:copy-back, ui:thread-group, ui:jump-row ERD-DELTA active packet is the authoritative current-change slice; it includes every skipped freeze since the last successful milestone. The test-nodeids block is the required frozen milestone scope. Map every listed node-id. Requirements: exactly one task per file in this exact active inventory and no others: src/api/threads.py, src/static/answers.js, src/static/app.js, src/static/drafts.js, src/static/jump.js, src/static/threads.js. Every test node-id in test-nodeids that exercises an active-inventory file maps to exactly one task (the task after which it should pass, given its depends_on) — node-ids testing only carried-forward files are handled by the shell: do NOT map them and do NOT emit a 'regression' key (the validator rejects it); the full-suite fallback may contain carried tests; the frozen milestone scope requires every listed test. Placement is gate-owned, never yours: a node-id pinned by contracts.json's test_mapping is auto-placed by the gate at the task owning its pinned file; a node-id from a Playwright-importing test file with no mapping entry is auto-placed at the DAG's final task (D-64) — map every node-id where natural and add NO depends_on edges for this. Every task's contracts list uses ids that exist in contracts.json; when no registered id covers a file, use an empty contracts array and never invent one. Every brief self-contained per BLUEPRINT.md Rule 8 (exact path, signatures, inputs/outputs, acceptance) — the coder sees only the brief. For an EXISTING file (D-59 edit mode: the coder gets the file content and emits anchored SEARCH/REPLACE blocks; carried behavior is structurally untouched) the brief describes ONLY the change from current behavior — do NOT restate what the file already does (the plan gate rejects an existing-file brief that backticks a symbol the file already defines but the active ERD-delta packet never names as changed — restated carried behavior, D-133); for a NEW file the brief describes the whole file (target under 150 lines). Do NOT include a smoke_check field — smoke checks are TPM-authored and live in contracts.json. Set erd_version to 154. Set the top-level version key to an integer >= 1 (1 for a fresh plan; bump it on every re-emit). NO status fields. The previous plan failed validation with these errors — fix all of them: PLAN GATE FAIL: task T3 claims contract(s) ['ui:message-input', 'ui:send-btn'] that are unchanged in the active milestone delta range and pinned to its own file 'src/static/app.js' — a task claims only contracts this milestone changed and interfaces it directly depends on; unchanged self-owned contracts must not ride (v99: GET-only milestone claiming PUT/DELETE). Trim these claims or the milestone's acceptance and invalidation both over-reach.
+PLAN GATE FAIL: task T6 claims contract(s) ['ui:delete-cancel', 'ui:delete-confirm', 'ui:delete-confirm-modal', 'ui:search-hit', 'ui:search-hit-count', 'ui:search-next-btn', 'ui:search-prev-btn', 'ui:thread-search-input'] that are unchanged in the active milestone delta range and pinned to its own file 'src/static/threads.js' — a task claims only contracts this milestone changed and interfaces it directly depends on; unchanged self-owned contracts must not ride (v99: GET-only milestone claiming PUT/DELETE). Trim these claims or the milestone's acceptance and invalidation both over-reach.
+
+### standing (.pipeline-state/standing-summary.md)
+```
+ERD — testchat (standing architecture)
+
+## Model-selector invariant
+
+**The `#model-select` element MUST NEVER be programmatically disabled by
+JavaScript based on a thread's `.locked` field or any per-thread state.** The
+only transient disable permitted is the load-in-progress pattern
+(`modelSelect.disabled = true` at load start, `modelSelect.disabled = false` at
+load completion, unconditionally re-enabled in the `.finally` handler) — a
+lifecycle-of-the-load state, not a lifecycle-of-the-thread state. The `.locked`
+boolean remains in the persistence schema for backward compatibility but is
+never read to disable the selector. Frozen tests assert this
+(`test_selector_stays_enabled_across_all_ui_states`,
+`test_mid_chat_switch_updates_thread_model_and_routes_next_send`).
+
+## File map
+
+- `src/static/chrome.js` — themes (10 including matrix and phosphor with their side effects: matrix-rain canvas start/stop, phosphor titlebar `display: flex`)...
+
+- `src/static/catalog.js` — model dropdown lifecycle: `fetchModels` (parallel `/api/v1/models` + `/api/v1/models/catalog` with LM-Studio-first merging)...
+
+- `src/static/current-chat.js` — owns the header title for the active thread: display + tooltip refresh, inline rename (click → input focused and pre-selected...
+
+- `src/static/current-chat.css` — header-title truncation (`max-width: 38%`, ellipsis, native tooltip carries the full string), edit-input styling, the `data-active`...
+
+- `src/static/sidebar-resize.js` — drag handle logic on `#sidebar-resizer`: drives a `--sidebar-w` CSS custom property, clamps to [250px, 50vw], persists the width to...
+
+- `src/static/sidebar-resize.css` — re-points `.sidebar`'s fixed width at `var(--sidebar-w, 250px)` with `max-width: 50vw`, and styles the 5px grab strip (hover/active...
+
+- `src/static/index.html` — links both new stylesheets after `style.css`, hosts the header title span + rename input (between the model field and the settings...
+
+- `src/static/threads.js` — sidebar rows carry `data-active="true|false"` and `data-thread-id`; `renderSidebar()` re-syncs the header via `CurrentChat.refresh()`...
+
+- `src/static/app.js` — the chat surface: initial-load hydration opens the **newest** thread (`threads[]` is oldest-first, so the last element — AC-123) and...
+
+- `src/services/storage.py` — public surface: `load_snapshot()` (list-only compatibility view for frozen imports), `save_snapshot()`, `quarantine_files()`...
+
+- `src/api/threads.py` — `ThreadsPayload` carries required `revision: int >= 0`; DELETE carries a body model with required `revision: int >= 0`. GET performs...
+
+- `src/services/models.py` — LM Studio discovery plus the script-model registry. `SCRIPT_MODELS` maps a model id to a launch/probe descriptor (`id`, `base_url`...
+
+- `src/api/models.py` — projects the registry to the UI. `ModelInfo` (`GET /api/v1/models`) and `CatalogEntry` (`GET /api/v1/models/catalog`) each pin a closed...
+
+```
+
+### ERD-delta (.pipeline-state/active-erd-delta.md)
+```
+## Active freeze instructions — v154
+# ERD-DELTA v154 — Ask again, copied chats, dates, unsent text and quick jump (ratify, D-63)
+
+Records a direct change (D-132) the CEO asked for and accepted on 2026-12-25. No coder work.
+
+The answer on show is the message itself, so history, search, copy and saving need no special case. The other answers wait in the message's optional `others`, oldest first, and `pick` is the place of the shown one among them. `answers.js` owns them, the menu and the compare view; `app.js` sends a repeat through the same `sendMessage` as a normal question. `copied_from` on the last copied message marks where a copied chat leaves its original. All new stored fields are optional: chats saved before v154 load unchanged. `drafts.js` keeps unsent text in the browser. `jump.js` is the quick jump.
+
+Host check `browser`: run the frozen UI suite on the Mac.
+
+## Changed acceptance criteria
+
+- AC-312: WHEN the user asks a stored question again with a ready model, Testchat SHALL send the same question with the history that came before it to that model and keep the new answer beside the earlier ones, such that the new answer is on show, no earlier answer or later message is lost, and the model picked for the chat stays as it was.
+- AC-313: WHEN a question is asked again, Testchat SHALL send the files it was asked with and search the web only if the answer on show had web sources, such that the text, files and web button waiting for the next message stay as they are.
+- AC-314: WHEN the user chooses all other models, Testchat SHALL ask them one after another, such that no two answer at once, and IF one fails or the user presses Stop Testchat SHALL ask no further ones.
+- AC-315: IF a repeat gets no answer, Testchat SHALL show the reason and the earlier answer, such that nothing stored has changed, and IF it is stopped or cut off part way Testchat SHALL keep the part received as one more answer.
+- AC-316: WHILE a reply has more than one answer, Testchat SHALL show which one is on show and let the user move between them, such that the choice and every answer are still there after a reload and only the answer on show is sent as history or found by search.
+- AC-317: WHEN the user presses Compare, Testchat SHALL show every answer side by side with its model, and WHEN the user picks one there Testchat SHALL put it on show, such that the view is closed and the chat continues from that answer.
+- AC-318: WHEN the ask-again menu opens, Testchat SHALL check which models are ready, such that the menu lists a model started since the page loaded, and IF none is ready it says so.
+- AC-319: WHILE a question has no answer and none is on its way, Testchat SHALL offer to get one, such that the answer is stored directly after that question.
+- AC-320: WHEN the user continues from a reply in a new chat, Testchat SHALL open a copy of the chat up to that reply with the same model, such that the original is unchanged, a line after the copied part names the original, and the line leads back to it while it exists.
+- AC-321: Testchat SHALL list the chats under headings for when each was last used (Today, Yesterday, Last 7 days, the month, or Older where no time is known), such that each heading appears once and a chat moves under Today when a message is sent in it.
+- AC-322: WHILE a chat has unsent text, Testchat SHALL keep that text with the chat in this browser, such that switching chats or reloading shows each chat its own text, and WHEN the text is sent or the chat is deleted the text is gone.
+- AC-323: WHEN the user types before the chats have loaded, Testchat SHALL keep the text for the chat that opens, such that it is still in the message box.
+- AC-324: WHEN the user presses Cmd+K (Ctrl+K where there is no Cmd key) or the button beside the chat search, Testchat SHALL open a quick jump that finds chats by title and then by what was said, themes by name and actions, such that Enter opens or runs the marked one, Escape closes it, and it never opens over another dialog.
+- AC-325: WHEN the user saves a chat as a file, Testchat SHALL download it as Markdown named after the chat, such that it holds each message with its author and time and leaves out the model's reasoning.
+- AC-326: WHEN a reply ends, Testchat SHALL move the cursor to the message box only if the user is not typing elsewhere, such that a title, search or dialog in use is not interrupted.
+- AC-327: WHEN the user deletes a message pair that has several answers, Testchat SHALL say how many answers go with it, such that all of them are removed on confirmation.
+
+## Superseded acceptance criteria
+
+None.
+
+## Changed files
+
+None. `src/api/threads.py`, `src/static/answers.js`, `src/static/app.js`, `src/static/drafts.js`, `src/static/jump.js`, `src/static/threads.js` are carried acceptance-only (no_edit) to own the tests' pins.
+
+## Task DAG
+
+No tasks: no source file changes.
+
+## Test-to-file mapping
+
+* `tests/test_ui_answers.py::test_ask_again_keeps_both_answers_and_switches` -> `src/static/answers.js`
+* `tests/test_ui_answers.py::test_same_question_and_history_go_out_and_the_picker_stays` -> `src/static/app.js`
+* `tests/test_ui_answers.py::test_answers_and_choice_survive_reload` -> `src/api/threads.py`
+* `tests/test_ui_answers.py::test_next_question_sees_only_the_answer_in_use` -> `src/static/answers.js`
+* `tests/test_ui_answers.py::test_earlier_question_keeps_what_came_after` -> `src/static/app.js`
+* `tests/test_ui_answers.py::test_failed_repeat_keeps_the_answer_and_says_why` -> `src/static/app.js`
+* `tests/test_ui_answers.py::test_unanswered_question_can_get_its_answer` -> `src/static/answers.js`
+* `tests/test_ui_answers.py::test_all_others_answer_in_turn` -> `src/static/answers.js`
+* `tests/test_ui_answers.py::test_a_failure_ends_the_round` -> `src/static/answers.js`
+* `tests/test_ui_answers.py::test_compare_shows_every_answer_and_uses_the_chosen_one` -> `src/static/answers.js`
+* `tests/test_ui_answers.py::test_web_question_searches_again_and_sources_follow_the_answer` -> `src/static/app.js`
+* `tests/test_ui_answers.py::test_attached_file_goes_with_the_repeat` -> `src/static/app.js`
+* `tests/test_ui_answers.py::test_stop_and_switching_chats_during_a_repeat` -> `src/static/threads.js`
+* `tests/test_ui_answers.py::test_delete_says_how_many_answers_go` -> `src/static/threads.js`
+* `tests/test_ui_answers.py::test_search_ignores_the_switcher` -> `src/static/threads.js`
+* `tests/test_ui_answers.py::test_menu_shows_a_model_started_since_the_page_loaded` -> `src/static/answers.js`
+* `tests/test_ui_chat_list.py::test_chats_sit_under_their_dates` -> `src/static/threads.js`
+* `tests/test_ui_chat_list.py::test_sending_in_an_old_chat_moves_it_under_today` -> `src/static/threads.js`
+* `tests/test_ui_chat_list.py::test_continue_in_a_new_chat_copies_up_to_that_reply` -> `src/static/threads.js`
+* `tests/test_ui_chat_list.py::test_a_copied_chat_says_so_and_leads_back` -> `src/static/threads.js`
+* `tests/test_ui_chat_list.py::test_unsent_text_stays_with_its_chat` -> `src/static/drafts.js`
+* `tests/test_ui_chat_list.py::test_sent_text_does_not_come_back` -> `src/static/drafts.js`
+* `tests/test_ui_chat_list.py::test_deleting_a_chat_drops_its_text` -> `src/static/drafts.js`
+* `tests/test_ui_chat_list.py::test_text_typed_before_the_chats_load_is_kept` -> `src/static/drafts.js`
+* `tests/test_ui_jump.py::test_finds_by_title_then_by_what_was_said` -> `src/static/jump.js`
+* `tests/test_ui_jump.py::test_button_escape_and_no_result` -> `src/static/jump.js`
+* `tests/test_ui_jump.py::test_picks_a_theme_by_name` -> `src/static/jump.js`
+* `tests/test_ui_jump.py::test_saves_the_chat_as_a_file` -> `src/static/jump.js`
+* `tests/test_ui_jump.py::test_does_not_open_over_another_dialog` -> `src/static/jump.js`
+* `tests/test_ui_jump.py::test_a_finishing_reply_leaves_the_cursor_where_it_is` -> `src/static/app.js`
+
+## Changed contracts (machine-computed from the active DELTA range)
+
+The milestone's DELTA snapshots declare these contracts changed:
+- `schema:Answer`
+- `schema:ThreadSnapshot`
+- `ui:answer-bar`
+- `ui:answer-menu`
+- `ui:answer-menu-item`
+- `ui:answer-next`
+- `ui:answer-place`
+- `ui:answer-prev`
+- `ui:ask-again-btn`
+- `ui:branch-btn`
+- `ui:compare-btn`
+- `ui:compare-close`
+- `ui:compare-column`
+- `ui:compare-modal`
+- `ui:compare-use`
+- `ui:copy-back`
+- `ui:copy-line`
+- `ui:jump-btn`
+- `ui:jump-input`
+- `ui:jump-modal`
+- `ui:jump-row`
+- `ui:thread-group`
+- `ui:unanswered`
+
+Claim rule: a task claims only ids listed here, plus cross-file interfaces its work directly depends on (pinned to another file, or unpinned). A contract pinned to the task's OWN file that is not listed here must not be claimed — the plan gate rejects ride-along claims (v99: a GET-only milestone claiming PUT/DELETE dragged unchanged behavior into acceptance and invalidation).
+
+```
+
+### contracts (.pipeline-state/contracts-delta.json)
+```
+{"files":["src/api/threads.py","src/static/answers.js","src/static/app.js","src/static/drafts.js","src/static/jump.js","src/static/threads.js"],"changed_files":[],"no_edit_files":["src/api/threads.py","src/static/answers.js","src/static/app.js","src/static/drafts.js","src/static/jump.js","src/static/threads.js"],"erd_version":154,"entry_points":["src.api.threads"],"test_mapping":{"tests/test_ui_answers.py::test_ask_again_keeps_both_answers_and_switches":"src/static/answers.js","tests/test_ui_answers.py::test_same_question_and_history_go_out_and_the_picker_stays":"src/static/app.js","tests/test_ui_answers.py::test_answers_and_choice_survive_reload":"src/api/threads.py","tests/test_ui_answers.py::test_next_question_sees_only_the_answer_in_use":"src/static/answers.js","tests/test_ui_answers.py::test_earlier_question_keeps_what_came_after":"src/static/app.js","tests/test_ui_answers.py::test_failed_repeat_keeps_the_answer_and_says_why":"src/static/app.js","tests/test_ui_answers.py::test_unanswered_question_can_get_its_answer":"src/static/answers.js","tests/test_ui_answers.py::test_all_others_answer_in_turn":"src/static/answers.js","tests/test_ui_answers.py::test_a_failure_ends_the_round":"src/static/answers.js","tests/test_ui_answers.py::test_compare_shows_every_answer_and_uses_the_chosen_one":"src/static/answers.js","tests/test_ui_answers.py::test_web_question_searches_again_and_sources_follow_the_answer":"src/static/app.js","tests/test_ui_answers.py::test_attached_file_goes_with_the_repeat":"src/static/app.js","tests/test_ui_answers.py::test_stop_and_switching_chats_during_a_repeat":"src/static/threads.js","tests/test_ui_answers.py::test_delete_says_how_many_answers_go":"src/static/threads.js","tests/test_ui_answers.py::test_search_ignores_the_switcher":"src/static/threads.js","tests/test_ui_answers.py::test_menu_shows_a_model_started_since_the_page_loaded":"src/static/answers.js","tests/test_ui_chat_list.py::test_chats_sit_under_their_dates":"src/static/threads.js","tests/test_ui_chat_list.py::test_sending_in_an_old_chat_moves_it_under_today":"src/static/threads.js","tests/test_ui_chat_list.py::test_continue_in_a_new_chat_copies_up_to_that_reply":"src/static/threads.js","tests/test_ui_chat_list.py::test_a_copied_chat_says_so_and_leads_back":"src/static/threads.js","tests/test_ui_chat_list.py::test_unsent_text_stays_with_its_chat":"src/static/drafts.js","tests/test_ui_chat_list.py::test_sent_text_does_not_come_back":"src/static/drafts.js","tests/test_ui_chat_list.py::test_deleting_a_chat_drops_its_text":"src/static/drafts.js","tests/test_ui_chat_list.py::test_text_typed_before_the_chats_load_is_kept":"src/static/drafts.js","tests/test_ui_jump.py::test_finds_by_title_then_by_what_was_said":"src/static/jump.js","tests/test_ui_jump.py::test_button_escape_and_no_result":"src/static/jump.js","tests/test_ui_jump.py::test_picks_a_theme_by_name":"src/static/jump.js","tests/test_ui_jump.py::test_saves_the_chat_as_a_file":"src/static/jump.js","tests/test_ui_jump.py::test_does_not_open_over_another_dialog":"src/static/jump.js","tests/test_ui_jump.py::test_a_finishing_reply_leaves_the_cursor_where_it_is":"src/static/app.js"},"smoke_checks":{},"host_checks":["browser"],"schemas":[{"id":"schema:SourceLink","fields":{"title":"string","url":"string"},"file":"src/api/threads.py"},{"id":"schema:ThreadSnapshot","fields":{"id":"integer","title":"string","messages":"array of HistoryEntry (role: \"user\"|\"assistant\", content, ts, model, optional sources: array of SourceLink — absent, never empty-list, when the message had no web sources) User messages may carry attachments: array of Attachment. Assistant messages may carry steps: array of string, the folder lookups made. An assistant message may carry seconds (number), others: array of Answer (the answers not on show, oldest first) and pick (integer, place of the shown one among them). A message may carry copied_from: {id, title} of the chat it was copied from.","model":"string, may be empty","locked":"boolean","revision":"integer >= 0, optional — this thread's accepted per-thread revision; absent means 0 (never saved per thread)","folder":"optional string, absolute path of the connected folder"},"file":"src/api/threads.py"},{"id":"schema:ThreadsPayload","fields":{"revision":"integer >= 0, required expected current persisted generation","threads":"array of ThreadSnapshot"},"file":"src/api/threads.py"},{"id":"schema:ThreadsRevisionPrecondition","fields":{"revision":"integer >= 0, required expected current persisted generation"},"file":"src/api/threads.py"},{"id":"schema:ThreadsListResponse","fields":{"threads":"array of ThreadSnapshot","revision":"integer >= 0, current persisted generation","quarantined":"boolean — true while a quarantined (unreadable) snapshot file sits beside the data file"},"file":"src/api/threads.py"},{"id":"schema:ThreadsMutationResponse","fields":{"status":"string, literal 'ok'","revision":"integer >= 1, newly accepted persisted generation"},"file":"src/api/threads.py"},{"id":"schema:RevisionConflictResponse","fields":{"error":"string, literal 'revision_conflict'","current_revision":"integer >= 0, authoritative persisted generation"},"file":"src/api/threads.py"},{"id":"schema:ThreadSavePayload","fields":{"revision":"integer >= 0, required — the thread's expected current per-thread revision (0 when not yet stored)","thread":"ThreadSnapshot whose id equals the path thread_id"},"file":"src/api/threads.py"},{"id":"schema:ThreadSaveResponse","fields":{"status":"string, literal 'ok'","revision":"integer >= 1, the thread's newly accepted per-thread revision"},"file":"src/api/threads.py"},{"id":"schema:ThreadDeleteResponse","fields":{"status":"string, literal 'ok'"},"file":"src/api/threads.py"},{"id":"schema:ContextUse","fields":{"used":"integer, at least 0","max":"positive integer or null when the context size is not known"},"file":"src/api/threads.py"},{"id":"schema:Answer","file":"src/api/threads.py","fields":{"content":"string","ts":"number","model":"string","sources":"optional array of SourceLink","steps":"optional array of string","context":"optional ContextUse","seconds":"optional number >= 0, how long the answer took"}}],"ui":[{"id":"ui:new-thread-btn","testid":"new-thread-btn","description":"sidebar 'New Chat' button","file":"src/static/app.js"},{"id":"ui:thread-item","testid":"thread-item","description":"each thread entry in the sidebar list (one per thread, newest thread first — reverse creation order)","file":"src/static/threads.js"},{"id":"ui:message-input","testid":"message-input","description":"chat text input","file":"src/static/app.js"},{"id":"ui:send-btn","testid":"send-btn","description":"send button","file":"src/static/app.js"},{"id":"ui:think-toggle","testid":"think-toggle","description":"global thinking-visibility toggle button","file":"src/static/app.js"},{"id":"ui:msg-user","testid":"msg-user","description":"each user message bubble in the chat container","file":"src/static/app.js"},{"id":"ui:msg-assistant","testid":"msg-assistant","description":"each assistant reply bubble in the chat container","file":"src/static/app.js"},{"id":"ui:delete-confirm-modal","testid":"delete-confirm-modal","description":"confirmation dialog for destructive actions (message-pair delete, thread delete); reuses the settings-modal overlay pattern (M28d)","file":"src/static/threads.js"},{"id":"ui:delete-confirm","testid":"delete-confirm","description":"confirm button inside delete-confirm-modal; closes the modal and executes the pending delete (M28d)","file":"src/static/threads.js"},{"id":"ui:delete-cancel","testid":"delete-cancel","description":"cancel button inside delete-confirm-modal; closes the modal, nothing is deleted (M28d)","file":"src/static/threads.js"},{"id":"ui:status-strip","testid":"status-strip","description":"footer status strip (model / RAM / tok-s)","file":"src/static/app.js"},{"id":"ui:thread-rename-btn","testid":"thread-rename-btn","description":"per-thread rename button in the sidebar (one per thread)","file":"src/static/threads.js"},{"id":"ui:thread-delete-btn","testid":"thread-delete-btn","description":"per-thread delete button in the sidebar (one per thread)","file":"src/static/threads.js"},{"id":"ui:thread-rename-input","testid":"thread-rename-input","description":"inline rename input that replaces a thread title during rename","file":"src/static/threads.js"},{"id":"ui:thread-search-input","testid":"thread-search-input","description":"sidebar search box; typing filters the thread list to threads whose title or message content contains the text (case-insensitive); empty restores the full list","file":"src/static/threads.js"},{"id":"ui:search-hit","testid":"search-hit","description":"highlight wrapper around each occurrence of the active sidebar search text inside an opened thread's messages; present ONLY while a search is active","file":"src/static/threads.js"},{"id":"ui:search-hit-count","testid":"search-hit-count","description":"current-position/total counter for search hits in the open thread (e.g. '2/7'); visible only while a search is active","file":"src/static/threads.js"},{"id":"ui:search-prev-btn","testid":"search-prev-btn","description":"moves the current-search-hit selection to the previous hit, wrapping from the first to the last","file":"src/static/threads.js"},{"id":"ui:search-next-btn","testid":"search-next-btn","description":"moves the current-search-hit selection to the next hit, wrapping from the last back to the first","file":"src/static/threads.js"},{"id":"ui:save-status","testid":"save-status","description":"status-strip save indicator: empty while persists succeed; 'not saved' after ordinary failure (AC-75/76); exact 'history changed elsewhere — reload required' after a 409 until reload (AC-147/148)","file":"src/static/threads.js"},{"id":"ui:history-status","testid":"history-status","description":"status-strip history indicator: empty after healthy hydration; 'history unreadable (backup kept)' after quarantine (AC-80/81); exact 'history unavailable — retrying' while initial hydration is failing and retrying (AC-158/159)","file":"src/static/threads.js"},{"id":"ui:msg-meta","testid":"msg-meta","description":"per-bubble meta span; its data-meta attribute carries the hover text: time for today's messages, date + time for past-day messages (AC-83), plus the model name when stored","file":"src/static/threads.js"},{"id":"ui:web-toggle","testid":"web-toggle","description":"composer globe button arming web search for the NEXT message only; default OFF, carries class 'active' while armed, resets to OFF on send (AC-84); disabled while the backend reports web_configured false (AC-90)","file":"src/static/app.js"},{"id":"ui:msg-sources","testid":"msg-sources","description":"container under an assistant reply bubble holding that reply's source links (and the failure notice); present ONLY on web-informed replies (AC-88)","file":"src/static/threads.js"},{"id":"ui:source-link","testid":"source-link","description":"each numbered source anchor inside msg-sources; href = the source URL, opens in a new tab (AC-88)","file":"src/static/threads.js"},{"id":"ui:web-notice","testid":"web-notice","description":"'web search unavailable' span inside msg-sources when the search failed (AC-89); live-render only, never persisted","file":"src/static/threads.js"},{"id":"ui:msg-error","testid":"msg-error","description":"guidance/error bubble in the chat container (AC-131); distinct from msg-assistant","file":"src/static/app.js"},{"id":"ui:active-model-source","testid":"active-model-source","description":"Status-strip indicator reading 'via Vortex' for the selected option in an enabled Vortex group, else 'via local'; updates after models load, refresh, thread selection and picker change (AC-187).","file":"src/static/app.js"},{"id":"ui:ask-again-btn","testid":"ask-again-btn","file":"src/static/answers.js","description":"Asks the question again; on a reply, or beside a question without an answer (AC-312, AC-319)"},{"id":"ui:answer-menu","testid":"answer-menu","file":"src/static/answers.js","description":"Menu of ready models for asking again (AC-318)"},{"id":"ui:answer-menu-item","testid":"answer-menu-item","file":"src/static/answers.js","description":"One model, or all others, in the ask-again menu (AC-312, AC-314)"},{"id":"ui:answer-bar","testid":"answer-bar","file":"src/static/answers.js","description":"Switcher under a reply with more than one answer (AC-316)"},{"id":"ui:answer-place","testid":"answer-place","file":"src/static/answers.js","description":"Place of the shown answer, as 'n of m' (AC-316)"},{"id":"ui:answer-prev","testid":"answer-prev","file":"src/static/answers.js","description":"Shows the previous answer (AC-316)"},{"id":"ui:answer-next","testid":"answer-next","file":"src/static/answers.js","description":"Shows the next answer (AC-316)"},{"id":"ui:compare-btn","testid":"compare-btn","file":"src/static/answers.js","description":"Opens the compare view (AC-317)"},{"id":"ui:compare-column","testid":"compare-column","file":"src/static/answers.js","description":"One answer in the compare view (AC-317)"},{"id":"ui:compare-use","testid":"compare-use","file":"src/static/answers.js","description":"Puts that answer on show (AC-317)"},{"id":"ui:unanswered","testid":"unanswered","file":"src/static/answers.js","description":"Row under a question that has no answer (AC-319)"},{"id":"ui:branch-btn","testid":"branch-btn","file":"src/static/answers.js","description":"Continues from this reply in a new chat (AC-320)"},{"id":"ui:copy-line","testid":"copy-line","file":"src/static/threads.js","description":"Line after the copied part of a copied chat (AC-320)"},{"id":"ui:copy-back","testid":"copy-back","file":"src/static/threads.js","description":"Opens the original of a copied chat (AC-320)"},{"id":"ui:thread-group","testid":"thread-group","file":"src/static/threads.js","description":"Date heading in the chat list (AC-321)"},{"id":"ui:jump-row","testid":"jump-row","file":"src/static/jump.js","description":"One result in the quick jump (AC-324)"}],"externals":[{"id":"external:vortex-tool-calls","probe":"curl -sN http://127.0.0.1:9000/v1/chat/completions -H 'Content-Type: application/json' -d '{\"model\":\"qwen4-35b-a3b-splash\",\"stream\":true,\"tools\":[read_file(path,start)],\"messages\":[{\"role\":\"user\",\"content\":\"Read both a.txt and b.txt with the tool, then compare them.\"}]}'","capture":"captures/vortex-tool-calls.txt","notes":"Captured 2026-12-22. Each call opens with index, id and name; its arguments follow in fragments by index. Reasoning deltas come first."}],"modules":{},"module_boundaries":{"src/services/attachments.py":{"responsibility":"Validate and extract one local document","owns":"Filename, bytes, decoded body","compatibility":"extract_file(name, raw) returns name,size,data (standard base64),text. Shared Attachment model checks saved records.","failure":"Reject invalid input with ValueError and a safe explanation.","producer_tests":["tests/test_attachment_files.py::test_plain_documents","tests/test_attachment_files.py::test_pdf_text","tests/test_attachment_files.py::test_docx_body_and_cells","tests/test_attachment_files.py::test_unreadable_files"],"consumers":{"src/api/chat.py":["tests/test_attachment_files.py::test_upload_bytes","tests/test_attachment_files.py::test_rejected_upload"],"src/api/threads.py":["tests/test_attachment_turns.py::test_store_original_and_text","tests/test_attachment_turns.py::test_bad_record_preserves_history"]}},"src/api/threads.py":{"responsibility":"Save message attachments","owns":"User message attachments in revisioned snapshots","compatibility":"Both save routes preserve optional Attachment arrays. Old rows omit the field.","failure":"Invalid writes return 422 and stale writes retain conflict handling.","producer_tests":["tests/test_attachment_turns.py::test_store_original_and_text","tests/test_attachment_turns.py::test_bad_record_preserves_history"],"consumers":{"src/static/threads.js":["tests/test_ui_attachments.py::test_display_saved_record"],"src/static/app.js":["tests/test_ui_attachments.py::test_restore_after_reload"]}},"src/api/chat.py":{"responsibility":"Extract raw uploads and deliver selected text to inference","owns":"POST attachments uses a name query and bytes. ChatRequest accepts optional documents.","compatibility":"Extraction produces an Attachment. Chat accepts name/text pairs. Missing documents retain legacy behavior.","failure":"413 or 422 before model dispatch. Keep model identity checks.","producer_tests":["tests/test_attachment_files.py::test_upload_bytes","tests/test_attachment_files.py::test_rejected_upload","tests/test_attachment_turns.py::test_document_in_user_turn_only","tests/test_attachment_turns.py::test_budget_rejects_before_inference"],"consumers":{"src/static/attachments.js":["tests/test_ui_attachments.py::test_drop_and_invalid_file"],"src/static/app.js":["tests/test_ui_attachments.py::test_restore_after_reload","tests/test_ui_attachments.py::test_isolate_conversations"]}},"src/static/attachments.js":{"responsibility":"Own the current file selection and document projection","owns":"Per-composer pending records and upload status","compatibility":"documentsFor(messages,pending) returns ordered name/text pairs. Window facade exposes read, reset, label, documentsFor and error.","failure":"Invalid data stays out of the selection. Reset invalidates pending responses.","producer_tests":["tests/test_ui_attachments.py::test_collect_in_order"],"consumers":{"src/static/index.html":["tests/test_ui_attachments.py::test_preview_and_remove","tests/test_ui_attachments.py::test_drop_and_invalid_file"],"src/static/threads.js":["tests/test_ui_attachments.py::test_display_saved_record"],"src/static/app.js":["tests/test_ui_attachments.py::test_restore_after_reload","tests/test_ui_attachments.py::test_isolate_conversations"]}}},"routes":[{"id":"route:GET /api/v1/threads","method":"GET","path":"/api/v1/threads","file":"src/api/threads.py"},{"id":"route:PUT /api/v1/threads","method":"PUT","path":"/api/v1/threads","file":"src/api/threads.py"},{"id":"route:DELETE /api/v1/threads","method":"DELETE","path":"/api/v1/threads","file":"src/api/threads.py"},{"id":"route:PUT /api/v1/threads/{thread_id}","method":"PUT","path":"/api/v1/threads/{thread_id}","file":"src/api/threads.py"},{"id":"route:DELETE /api/v1/threads/{thread_id}","method":"DELETE","path":"/api/v1/threads/{thread_id}","file":"src/api/threads.py"}],"errors":[{"id":"error:409-revision-conflict","status":409,"file":"src/api/threads.py"},{"id":"error:503-snapshot-unavailable","status":503,"file":"src/api/threads.py"}]}
+
+```
+
+### test-nodeids (.pipeline-state/nodeids-scope.txt)
+```
+tests/test_ui_answers.py::test_a_failure_ends_the_round[chromium]
+tests/test_ui_answers.py::test_all_others_answer_in_turn[chromium]
+tests/test_ui_answers.py::test_answers_and_choice_survive_reload[chromium]
+tests/test_ui_answers.py::test_ask_again_keeps_both_answers_and_switches[chromium]
+tests/test_ui_answers.py::test_attached_file_goes_with_the_repeat[chromium]
+tests/test_ui_answers.py::test_compare_shows_every_answer_and_uses_the_chosen_one[chromium]
+tests/test_ui_answers.py::test_delete_says_how_many_answers_go[chromium]
+tests/test_ui_answers.py::test_earlier_question_keeps_what_came_after[chromium]
+tests/test_ui_answers.py::test_failed_repeat_keeps_the_answer_and_says_why[chromium]
+tests/test_ui_answers.py::test_menu_shows_a_model_started_since_the_page_loaded[chromium]
+tests/test_ui_answers.py::test_next_question_sees_only_the_answer_in_use[chromium]
+tests/test_ui_answers.py::test_same_question_and_history_go_out_and_the_picker_stays[chromium]
+tests/test_ui_answers.py::test_search_ignores_the_switcher[chromium]
+tests/test_ui_answers.py::test_stop_and_switching_chats_during_a_repeat[chromium]
+tests/test_ui_answers.py::test_unanswered_question_can_get_its_answer[chromium]
+tests/test_ui_answers.py::test_web_question_searches_again_and_sources_follow_the_answer[chromium]
+tests/test_ui_chat_list.py::test_a_copied_chat_says_so_and_leads_back[chromium]
+tests/test_ui_chat_list.py::test_chats_sit_under_their_dates[chromium]
+tests/test_ui_chat_list.py::test_continue_in_a_new_chat_copies_up_to_that_reply[chromium]
+tests/test_ui_chat_list.py::test_deleting_a_chat_drops_its_text[chromium]
+tests/test_ui_chat_list.py::test_sending_in_an_old_chat_moves_it_under_today[chromium]
+tests/test_ui_chat_list.py::test_sent_text_does_not_come_back[chromium]
+tests/test_ui_chat_list.py::test_text_typed_before_the_chats_load_is_kept[chromium]
+tests/test_ui_chat_list.py::test_unsent_text_stays_with_its_chat[chromium]
+tests/test_ui_jump.py::test_a_finishing_reply_leaves_the_cursor_where_it_is[chromium]
+tests/test_ui_jump.py::test_button_escape_and_no_result[chromium]
+tests/test_ui_jump.py::test_does_not_open_over_another_dialog[chromium]
+tests/test_ui_jump.py::test_finds_by_title_then_by_what_was_said[chromium]
+tests/test_ui_jump.py::test_picks_a_theme_by_name[chromium]
+tests/test_ui_jump.py::test_saves_the_chat_as_a_file[chromium]
+
+```
+
+### plan-being-revised (tasks/plan.json)
+```
+{
+  "version": 11,
+  "erd_version": 154,
+  "tasks": [
+    {
+      "id": "T1",
+      "file": "src/api/threads.py",
+      "depends_on": [],
+      "brief": "No source edits (no_edit file). This task owns the acceptance signal for persistence of answer-switcher state: assistant messages carry optional `others` (array of Answer, oldest first) and `pick` (integer index of the shown answer among them), plus optional `seconds` on the message. The save and load paths must round-trip these fields unchanged so that after a reload the chosen answer and all other answers are still present. Old threads without these fields load normally with no errors.",
+      "contracts": [
+        "schema:Answer",
+        "schema:ThreadSnapshot"
+      ],
+      "tests": [
+        "tests/test_ui_answers.py::test_answers_and_choice_survive_reload[chromium]"
+      ]
+    },
+    {
+      "id": "T2",
+      "file": "src/static/answers.js",
+      "depends_on": [],
+      "brief": "No source edits (no_edit file). This task owns the acceptance signal for the ask-again flow, the answer switcher, the compare view, unanswered questions, and model-readiness refresh in the menu. Tests verify: asking again keeps both answers and lets the user switch between them; the next question sees only the answer currently on show; unanswered questions can get an answer via the ask-again button; all other models answer one after another in turn; a failure ends the round; compare shows every answer side by side and using the chosen one updates the display; the ask-again menu reflects models started since page load.",
+      "contracts": [
+        "ui:ask-again-btn",
+        "ui:answer-menu",
+        "ui:answer-menu-item",
+        "ui:answer-bar",
+        "ui:answer-place",
+        "ui:answer-prev",
+        "ui:answer-next",
+        "ui:compare-btn",
+        "ui:compare-column",
+        "ui:compare-use",
+        "ui:unanswered",
+        "ui:branch-btn"
+      ],
+      "tests": [
+        "tests/test_ui_answers.py::test_ask_again_keeps_both_answers_and_switches[chromium]",
+        "tests/test_ui_answers.py::test_next_question_sees_only_the_answer_in_use[chromium]",
+        "tests/test_ui_answers.py::test_unanswered_question_can_get_its_answer[chromium]",
+        "tests/test_ui_answers.py::test_all_others_answer_in_turn[chromium]",
+        "tests/test_ui_answers.py::test_a_failure_ends_the_round[chromium]",
+        "tests/test_ui_answers.py::test_compare_shows_every_answer_and_uses_the_chosen_one[chromium]",
+        "tests/test_ui_answers.py::test_menu_shows_a_model_started_since_the_page_loaded[chromium]"
+      ]
+    },
+    {
+      "id": "T3",
+      "file": "src/static/app.js",
+      "depends_on": [],
+      "brief": "No source edits (no_edit file). This task owns the acceptance signal for the send path during ask-again repeats: the same question text and preceding history go out with the model picker unchanged; earlier questions keep what came after them; a failed repeat keeps the existing answer and shows the error reason; web-search sources follow the answer on show when searching again; attached files go with the repeat; and a finishing reply moves the cursor to the message input only when the user is not typing elsewhere.",
+      "contracts": [
+        "ui:message-input",
+        "ui:send-btn"
+      ],
+      "tests": [
+        "tests/test_ui_answers.py::test_same_question_and_history_go_out_and_the_picker_stays[chromium]",
+        "tests/test_ui_answers.py::test_earlier_question_keeps_what_came_after[chromium]",
+        "tests/test_ui_answers.py::test_failed_repeat_keeps_the_answer_and_says_why[chromium]",
+        "tests/test_ui_answers.py::test_web_question_searches_again_and_sources_follow_the_answer[chromium]",
+        "tests/test_ui_answers.py::test_attached_file_goes_with_the_repeat[chromium]",
+        "tests/test_ui_jump.py::test_a_finishing_reply_leaves_the_cursor_where_it_is[chromium]"
+      ]
+    },
+    {
+      "id": "T4",
+      "file": "src/static/drafts.js",
+      "depends_on": [],
+      "brief": "No source edits (no_edit file). This task owns the acceptance signal for per-chat unsent-text persistence in the browser: switching chats or reloading restores each chat's own draft text; sending a message clears the stored draft for that chat; deleting a chat drops its stored draft; text typed before the thread list finishes loading is kept and appears in the message box once the chat opens.",
+      "contracts": [],
+      "tests": [
+        "tests/test_ui_chat_list.py::test_unsent_text_stays_with_its_chat[chromium]",
+        "tests/test_ui_chat_list.py::test_sent_text_does_not_come_back[chromium]",
+        "tests/test_ui_chat_list.py::test_deleting_a_chat_drops_its_text[chromium]",
+        "tests/test_ui_chat_list.py::test_text_typed_before_the_chats_load_is_kept[chromium]"
+      ]
+    },
+    {
+      "id": "T5",
+      "file": "src/static/jump.js",
+      "depends_on": [],
+      "brief": "No source edits (no_edit file). This task owns the acceptance signal for the quick-jump palette (Cmd+K / Ctrl+K): it finds chats by title then by message content, themes by name, and actions; Enter opens or runs the marked result; Escape closes; it never opens over another dialog; the button beside the chat search also opens it; and saving a chat as Markdown downloads it named after the chat with author, time, and reasoning excluded.",
+      "contracts": [
+        "ui:jump-row"
+      ],
+      "tests": [
+        "tests/test_ui_jump.py::test_finds_by_title_then_by_what_was_said[chromium]",
+        "tests/test_ui_jump.py::test_button_escape_and_no_result[chromium]",
+        "tests/test_ui_jump.py::test_picks_a_theme_by_name[chromium]",
+        "tests/test_ui_jump.py::test_saves_the_chat_as_a_file[chromium]",
+        "tests/test_ui_jump.py::test_does_not_open_over_another_dialog[chromium]"
+      ]
+    },
+    {
+      "id": "T6",
+      "file": "src/static/threads.js",
+      "depends_on": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5"
+      ],
+      "brief": "No source edits (no_edit file). This task owns the acceptance signal for sidebar date-grouped headings (Today, Yesterday, Last 7 days, month name, Older), moving a chat under Today when a message is sent, continuing from a reply into a new copied chat with a provenance line linking back, stop-and-switching-chats-during-a-repeat, delete confirming how many answers go with a multi-answer pair, and search ignoring the answer switcher.",
+      "contracts": [
+        "ui:thread-group",
+        "ui:copy-line",
+        "ui:copy-back",
+        "ui:delete-confirm-modal",
+        "ui:delete-confirm",
+        "ui:delete-cancel",
+        "ui:thread-search-input",
+        "ui:search-hit",
+        "ui:search-hit-count",
+        "ui:search-prev-btn",
+        "ui:search-next-btn"
+      ],
+      "tests": [
+        "tests/test_ui_answers.py::test_stop_and_switching_chats_during_a_repeat[chromium]",
+        "tests/test_ui_answers.py::test_delete_says_how_many_answers_go[chromium]",
+        "tests/test_ui_answers.py::test_search_ignores_the_switcher[chromium]",
+        "tests/test_ui_chat_list.py::test_chats_sit_under_their_dates[chromium]",
+        "tests/test_ui_chat_list.py::test_sending_in_an_old_chat_moves_it_under_today[chromium]",
+        "tests/test_ui_chat_list.py::test_continue_in_a_new_chat_copies_up_to_that_reply[chromium]",
+        "tests/test_ui_chat_list.py::test_a_copied_chat_says_so_and_leads_back[chromium]"
+      ]
+    }
+  ]
+}
+
+```

@@ -913,3 +913,24 @@ Outcome: saves were swapped in whole but never forced onto the drive, so a power
 * **AC-309:** WHEN a save replaces the chat history, Testchat SHALL first force the new history and the backup onto the drive, such that a power cut at any moment leaves either the earlier or the new history whole, never an empty or cut-short file.
 * **AC-310:** IF the new history cannot be forced onto the drive, Testchat SHALL report the save as failed, such that the earlier history stays in place and no temporary file is left behind.
 * **AC-311:** IF the drive does not support the full flush, Testchat SHALL use the ordinary one, and IF the folder cannot be flushed after the swap Testchat SHALL log it, such that the save still counts as done.
+
+## Ask again, copied chats, dates, unsent text and quick jump (v154)
+
+Outcome: the same question can be put to several models and the answers compared, and chats are easier to find, continue and keep. Proposed and built at the CEO's request, and accepted by the CEO in a live preview on 2026-12-25.
+
+* **AC-312:** WHEN the user asks a stored question again with a ready model, Testchat SHALL send the same question with the history that came before it to that model and keep the new answer beside the earlier ones, such that the new answer is on show, no earlier answer or later message is lost, and the model picked for the chat stays as it was.
+* **AC-313:** WHEN a question is asked again, Testchat SHALL send the files it was asked with and search the web only if the answer on show had web sources, such that the text, files and web button waiting for the next message stay as they are.
+* **AC-314:** WHEN the user chooses all other models, Testchat SHALL ask them one after another, such that no two answer at once, and IF one fails or the user presses Stop Testchat SHALL ask no further ones.
+* **AC-315:** IF a repeat gets no answer, Testchat SHALL show the reason and the earlier answer, such that nothing stored has changed, and IF it is stopped or cut off part way Testchat SHALL keep the part received as one more answer.
+* **AC-316:** WHILE a reply has more than one answer, Testchat SHALL show which one is on show and let the user move between them, such that the choice and every answer are still there after a reload and only the answer on show is sent as history or found by search.
+* **AC-317:** WHEN the user presses Compare, Testchat SHALL show every answer side by side with its model, and WHEN the user picks one there Testchat SHALL put it on show, such that the view is closed and the chat continues from that answer.
+* **AC-318:** WHEN the ask-again menu opens, Testchat SHALL check which models are ready, such that the menu lists a model started since the page loaded, and IF none is ready it says so.
+* **AC-319:** WHILE a question has no answer and none is on its way, Testchat SHALL offer to get one, such that the answer is stored directly after that question.
+* **AC-320:** WHEN the user continues from a reply in a new chat, Testchat SHALL open a copy of the chat up to that reply with the same model, such that the original is unchanged, a line after the copied part names the original, and the line leads back to it while it exists.
+* **AC-321:** Testchat SHALL list the chats under headings for when each was last used (Today, Yesterday, Last 7 days, the month, or Older where no time is known), such that each heading appears once and a chat moves under Today when a message is sent in it.
+* **AC-322:** WHILE a chat has unsent text, Testchat SHALL keep that text with the chat in this browser, such that switching chats or reloading shows each chat its own text, and WHEN the text is sent or the chat is deleted the text is gone.
+* **AC-323:** WHEN the user types before the chats have loaded, Testchat SHALL keep the text for the chat that opens, such that it is still in the message box.
+* **AC-324:** WHEN the user presses Cmd+K (Ctrl+K where there is no Cmd key) or the button beside the chat search, Testchat SHALL open a quick jump that finds chats by title and then by what was said, themes by name and actions, such that Enter opens or runs the marked one, Escape closes it, and it never opens over another dialog.
+* **AC-325:** WHEN the user saves a chat as a file, Testchat SHALL download it as Markdown named after the chat, such that it holds each message with its author and time and leaves out the model's reasoning.
+* **AC-326:** WHEN a reply ends, Testchat SHALL move the cursor to the message box only if the user is not typing elsewhere, such that a title, search or dialog in use is not interrupted.
+* **AC-327:** WHEN the user deletes a message pair that has several answers, Testchat SHALL say how many answers go with it, such that all of them are removed on confirmation.

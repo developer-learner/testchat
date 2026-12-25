@@ -5,6 +5,8 @@ window.TC = {
   streaming: false,
   streamingThreadId: null,
   liveBubbles: null,
+  // The message a live reply takes the place of, when a question is asked again.
+  liveAt: null,
   currentController: null,
   showThinking: false,
   modelLoading: false,
@@ -327,8 +329,15 @@ function addSources(bubble, sources, notice) {
 
   function renderThreadMessages(thread) {
     var container = el('chat-container');
+    var live = TC.streaming && thread.id === TC.streamingThreadId ? (TC.liveBubbles || []) : [];
+    var livePlaced = false;
+    function placeLive() {
+      for (var b = 0; b < live.length; b++) container.appendChild(live[b]);
+      livePlaced = true;
+    }
     for (var i = 0; i < thread.messages.length; i++) {
       var msg = thread.messages[i];
+      if (live.length && TC.liveAt && msg === TC.liveAt.reply) { placeLive(); continue; }
       var bubble = document.createElement('div');
       bubble.className = 'chat-bubble ' + (msg.role === 'user' ? 'user' : 'reply');
       bubble.setAttribute('data-testid', msg.role === 'user' ? 'msg-user' : 'msg-assistant');
@@ -367,12 +376,11 @@ function addSources(bubble, sources, notice) {
       if (msg.role === 'assistant' && msg.sources && msg.sources.length) addSources(bubble, msg.sources, '');
       if (msg.role === 'assistant') window.FolderSteps.show(bubble, msg.steps);
       container.appendChild(bubble);
+      window.Answers.show(bubble, thread, msg);
+      if (msg.copied_from) addCopyLine(container, msg.copied_from);
+      if (live.length && TC.liveAt && !TC.liveAt.reply && msg === TC.liveAt.question) placeLive();
     }
-    if (TC.streaming && thread.id === TC.streamingThreadId && TC.liveBubbles) {
-      for (var b = 0; b < TC.liveBubbles.length; b++) {
-        container.appendChild(TC.liveBubbles[b]);
-      }
-    }
+    if (!livePlaced) placeLive();
     container.scrollTop = container.scrollHeight;
   }
 
@@ -388,7 +396,7 @@ function addSources(bubble, sources, notice) {
     var firstMark = null;
     for (var i = 0; i < textNodes.length; i++) {
       var tn = textNodes[i];
-      if (!tn.parentNode) continue;
+      if (!tn.parentNode || tn.parentNode.closest('.answer-bar, .unanswered, .copy-line')) continue;
       var p = tn.parentNode;
       var insideMark = false;
       while (p && p !== container) {
@@ -472,8 +480,11 @@ function addSources(bubble, sources, notice) {
     // A delete re-renders the container, which would orphan the live stream
     // bubbles and shift the indices the done-handler is about to use.
     if (TC.streaming && thread.id === TC.streamingThreadId) return;
+    var span = pairSpan(thread, idx);
+    var start = span === 2 && thread.messages[idx].role === 'assistant' ? idx - 1 : idx;
+    var kept = thread.messages.slice(start, start + span).reduce(function (n, m) { return n + (m.others || []).length; }, 0);
     confirmDelete(
-      'Delete this message' + (pairSpan(thread, idx) === 2 ? ' pair' : '') + '?',
+      'Delete this message' + (span === 2 ? ' pair' : '') + (kept ? ' and all ' + (kept + 1) + ' answers' : '') + '?',
       function () { doDeleteMessagePair(idx); }
     );
   }
@@ -492,9 +503,37 @@ function addSources(bubble, sources, notice) {
     renderThreadMessages(thread);
   }
 
+  // When each listed chat was last used, in list order (oldest first). A chat
+  // is never older than one listed below it: a chat moved up by being copied,
+  // or left with only older messages after a delete, keeps its place.
+  function lastUsedTimes() {
+    var latest = 0;
+    return TC.threads.map(function (t) {
+      var last = t.messages[t.messages.length - 1];
+      latest = Math.max(latest, last ? (last.ts || 0) * 1000 : Date.now());
+      return latest;
+    });
+  }
+
+  function dateGroup(ms) {
+    if (!ms) return 'Older';
+    var day = new Date();
+    day.setHours(0, 0, 0, 0);
+    if (ms >= day.getTime()) return 'Today';
+    day.setDate(day.getDate() - 1);
+    if (ms >= day.getTime()) return 'Yesterday';
+    day.setDate(day.getDate() - 6);
+    if (ms >= day.getTime()) return 'Last 7 days';
+    var d = new Date(ms);
+    return d.toLocaleDateString(undefined, d.getFullYear() === new Date().getFullYear()
+      ? { month: 'long' } : { month: 'long', year: 'numeric' });
+  }
+
   function renderSidebar() {
     var threadListEl = el('thread-list');
     threadListEl.innerHTML = '';
+    var times = lastUsedTimes();
+    var group = '';
     for (var i = TC.threads.length - 1; i >= 0; i--) {
       (function (thread) {
         if (threadSearchQuery) {
@@ -504,6 +543,15 @@ function addSources(bubble, sources, notice) {
             if (thread.messages[m].content.toLowerCase().includes(threadSearchQuery)) { msgMatch = true; break; }
           }
           if (!titleMatch && !msgMatch) return;
+        }
+        var label = dateGroup(times[i]);
+        if (label !== group) {
+          group = label;
+          var heading = document.createElement('div');
+          heading.className = 'thread-group';
+          heading.setAttribute('data-testid', 'thread-group');
+          heading.textContent = label;
+          threadListEl.appendChild(heading);
         }
         var item = document.createElement('div');
         item.className = 'thread-item' + (thread.id === TC.activeThreadId ? ' active' : '');
@@ -551,6 +599,7 @@ function addSources(bubble, sources, notice) {
     if (window.CurrentChat) window.CurrentChat.refresh();
     if (window.Folder) window.Folder.refresh();
     if (window.ContextUse) window.ContextUse.refresh();
+    window.Drafts.sync();
   }
 
   function startRename(thread, titleEl, itemEl) {
@@ -592,6 +641,7 @@ function addSources(bubble, sources, notice) {
         window.Attachments.reset();
       }
       TC.threads = TC.threads.filter(function (t) { return t.id !== id; });
+      window.Drafts.drop(id);
       // Re-render the sidebar immediately so the UI reflects the survivors.
       renderSidebar();
       // Enqueue a revisioned PUT with the survivor snapshot to persist the change.
@@ -665,6 +715,49 @@ function addSources(bubble, sources, notice) {
     persistThreads();
   }
 
+  // Copy the chat up to and including this message into a new chat, so a side
+  // question can go its own way. The original is untouched.
+  function branchThread(thread, msg) {
+    var at = thread.messages.indexOf(msg);
+    if (at === -1) return;
+    TC.threadCounter++;
+    var copy = {
+      id: TC.threadCounter,
+      title: capTitle('\u21b3 ' + thread.title.replace(/^\u21b3 /, '')),
+      messages: JSON.parse(JSON.stringify(thread.messages.slice(0, at + 1))),
+      model: thread.model || '',
+      locked: false
+    };
+    copy.messages.forEach(function (m) { delete m.copied_from; });
+    copy.messages[at].copied_from = { id: thread.id, title: thread.title };
+    if (thread.folder) copy.folder = thread.folder;
+    window.Catalog.copySelection(thread.id, copy.id);
+    TC.threads.push(copy);
+    switchThread(copy.id);
+    persistThreads();
+    el('message-input').focus();
+  }
+
+  // Marks where a copied chat leaves its original, with the way back.
+  function addCopyLine(container, from) {
+    var line = document.createElement('div');
+    line.className = 'copy-line';
+    line.setAttribute('data-testid', 'copy-line');
+    var text = document.createElement('span');
+    text.textContent = 'New chat, copied up to here from \u201c' + from.title + '\u201d';
+    line.appendChild(text);
+    if (TC.threads.some(function (t) { return t.id === from.id; })) {
+      var back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'answer-link';
+      back.textContent = 'Back to original';
+      back.setAttribute('data-testid', 'copy-back');
+      back.addEventListener('click', function () { switchThread(from.id); });
+      line.appendChild(back);
+    }
+    container.appendChild(line);
+  }
+
   function switchThread(id) {
     // AC-118: an open header rename belongs to the thread being left, so it
     // has to land before activeThreadId moves.
@@ -716,6 +809,7 @@ function addSources(bubble, sources, notice) {
     updateTitle: updateTitle,
     maybeRetitle: maybeRetitle,
     createThread: createThread,
+    branchThread: branchThread,
     switchThread: switchThread,
     lockThread: function (thread) {
       if (!thread || thread.locked) return;

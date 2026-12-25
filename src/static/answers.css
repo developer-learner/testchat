@@ -1,0 +1,45 @@
+/* Several answers to one question: the switcher under a reply, the model
+   menu, and the side-by-side view (answers.js). */
+.b-again::before { content: '↻'; }
+.b-branch::before { content: '↳'; }
+
+.answer-bar { display: flex; align-items: center; gap: 0.35rem; margin-top: 0.7rem; padding-top: 0.45rem; border-top: 1px solid var(--border); font-size: 0.75rem; color: var(--muted-text); white-space: nowrap; }
+.answer-step { width: 1.6rem; height: 1.6rem; border: 1px solid var(--border); border-radius: 0.35rem; background: var(--panel); color: var(--text); font: inherit; font-size: 1rem; line-height: 1; cursor: pointer; }
+.answer-step:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.answer-step:disabled { opacity: 0.35; cursor: default; }
+.answer-place { min-width: 3.2em; text-align: center; font-variant-numeric: tabular-nums; }
+.answer-about { flex: 1; min-width: 0; margin-left: 0.4rem; overflow: hidden; text-overflow: ellipsis; }
+.answer-link { padding: 0.25rem 0.6rem; border: 1px solid var(--border); border-radius: 0.35rem; background: var(--panel); color: var(--accent); font: inherit; cursor: pointer; }
+.answer-link:hover { border-color: var(--accent); }
+
+.unanswered { align-self: flex-end; display: flex; align-items: center; gap: 0.6rem; font-size: 0.75rem; color: var(--muted-text); }
+
+/* Where a copied chat leaves its original. */
+.copy-line { display: flex; align-items: center; gap: 0.7rem; margin: 0.6rem 0; font-size: 0.8rem; color: var(--muted-text); }
+.copy-line::before, .copy-line::after { content: ''; flex: 1; min-width: 1rem; border-top: 1px solid var(--accent); }
+.copy-line span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.copy-line button { flex: none; }
+
+.answer-menu { position: fixed; z-index: 90; min-width: 14rem; max-width: min(26rem, calc(100vw - 1rem)); max-height: 60vh; overflow-y: auto; padding: 0.35rem; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 0.6rem; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3); font-size: 0.85rem; }
+.answer-menu-head { padding: 0.3rem 0.6rem 0.4rem; font-size: 0.75rem; color: var(--muted-text); }
+.answer-menu button { display: flex; justify-content: space-between; gap: 1rem; width: 100%; padding: 0.45rem 0.6rem; border: 0; border-radius: 0.4rem; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.answer-menu button:is(:hover, :focus) { background: var(--toggle-on-bg); outline: none; }
+.answer-menu button span { flex: none; font-size: 0.75rem; color: var(--muted-text); }
+
+.modal.compare { display: flex; flex-direction: column; width: calc(100vw - 4rem); height: calc(100vh - 4rem); }
+.compare-head { display: flex; justify-content: space-between; align-items: flex-start; }
+.compare-head button { width: 2rem; height: 2rem; border: 0; border-radius: 0.4rem; background: none; color: var(--muted-text); font-size: 1.3rem; line-height: 1; cursor: pointer; }
+.compare-head button:hover { background: var(--muted-bg); color: var(--text); }
+#compare-question { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none; font-size: 0.9rem; }
+.compare-columns { flex: 1; min-height: 0; display: flex; gap: 0.8rem; overflow-x: auto; }
+.compare-column { flex: 1 0 20rem; min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 0.6rem; overflow: hidden; }
+.compare-column.shown { border-color: var(--accent); }
+.compare-column header { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.1rem 0.6rem; align-items: center; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--border); background: var(--bg); }
+.compare-column header strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.88rem; }
+.compare-column header span { grid-row: 2; font-size: 0.75rem; color: var(--muted-text); }
+.compare-use { grid-column: 2; grid-row: 1 / 3; padding: 0.35rem 0.7rem; border: 1px solid var(--accent); border-radius: 0.4rem; background: none; color: var(--accent); font: inherit; font-size: 0.8rem; cursor: pointer; }
+.compare-use:hover:not(:disabled) { background: var(--accent); color: var(--accent-contrast); }
+.compare-use:disabled { border-color: transparent; color: var(--muted-text); cursor: default; }
+.compare-body { flex: 1; overflow-y: auto; }
+#compare-columns .chat-bubble { max-width: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; animation: none; }
+.compare-body .copy-btn { display: none; }

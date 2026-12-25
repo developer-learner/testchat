@@ -216,5 +216,5 @@ window.Chrome = (function () {
     }
   });
 
-  return {};
+  return { themes: THEMES, applyTheme: applyTheme };
 })();

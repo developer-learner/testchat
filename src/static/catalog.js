@@ -224,6 +224,13 @@ window.Catalog = (function () {
     pollStatus();
   }
 
+  // A copied chat keeps talking to the model its original was using.
+  function copySelection(fromId, toId) {
+    const pinned = storedIdentityModel(fromId);
+    storeThreadModel(toId, storedThreadModel(fromId));
+    storeIdentityModel(toId, pinned && pinned.id, pinned && pinned.identity);
+  }
+
   function restoreSelection() {
     const pinned = storedIdentityModel(TC.activeThreadId);
     const legacyStored = storedThreadModel(TC.activeThreadId);
@@ -344,6 +351,7 @@ window.Catalog = (function () {
     refreshModels: refreshModels,
     storedThreadModel: storedThreadModel,
     storeThreadModel: storeThreadModel,
-    restoreSelection: restoreSelection
+    restoreSelection: restoreSelection,
+    copySelection: copySelection
   };
 })();

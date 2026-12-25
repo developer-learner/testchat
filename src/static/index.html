@@ -8,12 +8,17 @@
   <link rel="stylesheet" href="/static/current-chat.css">
   <link rel="stylesheet" href="/static/sidebar-resize.css">
   <link rel="stylesheet" href="/static/folder.css">
+  <link rel="stylesheet" href="/static/answers.css">
+  <link rel="stylesheet" href="/static/jump.css">
 </head>
 <body>
   <div class="app-wrapper">
     <aside class="sidebar">
       <button type="button" class="new-thread-btn" id="new-thread-btn" data-testid="new-thread-btn">+ New Chat</button>
-      <input type="text" id="thread-search" class="thread-search" data-testid="thread-search-input" placeholder="Search threads...">
+      <div class="search-row">
+        <input type="text" id="thread-search" class="thread-search" data-testid="thread-search-input" placeholder="Search threads...">
+        <button type="button" class="jump-btn" id="jump-btn" data-testid="jump-btn" title="Quick jump: chats, themes and actions" aria-label="Quick jump"></button>
+      </div>
       <div class="search-hit-nav" hidden>
         <button type="button" class="hit-nav-btn" data-testid="search-prev-btn">▲</button>
         <span data-testid="search-hit-count"></span>
@@ -92,6 +97,24 @@
     </div>
   </div>
 
+  <div class="modal-overlay" id="jump-modal" data-testid="jump-modal" hidden>
+    <div class="modal jump" role="dialog" aria-modal="true" aria-label="Quick jump">
+      <input type="text" id="jump-input" data-testid="jump-input" placeholder="Find a chat, a theme or an action" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="jump-results">
+      <div id="jump-results" role="listbox"></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="compare-modal" data-testid="compare-modal" hidden>
+    <div class="modal compare" role="dialog" aria-modal="true" aria-labelledby="compare-title">
+      <div class="compare-head">
+        <div class="modal-title" id="compare-title">Compare answers</div>
+        <button type="button" id="compare-close" data-testid="compare-close" title="Close (Esc)" aria-label="Close">×</button>
+      </div>
+      <p class="modal-hint" id="compare-question"></p>
+      <div class="compare-columns" id="compare-columns"></div>
+    </div>
+  </div>
+
   <script src="/static/rain.js"></script>
   <script src="/static/rain3d.js"></script>
   <script src="/static/markdown.js"></script>
@@ -100,10 +123,13 @@
   <script src="/static/sidebar-resize.js"></script>
   <script src="/static/folder-steps.js"></script>
   <script src="/static/folder.js"></script>
+  <script src="/static/answers.js"></script>
+  <script src="/static/drafts.js"></script>
   <script src="/static/context-use.js"></script>
   <script src="/static/chrome.js"></script>
   <script src="/static/catalog.js"></script>
   <script src="/static/app.js"></script>
+  <script src="/static/jump.js"></script>
   <script src="/static/decode.js"></script>
   <script type="module" src="/static/attachments.js"></script>
 </body>
