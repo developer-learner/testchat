@@ -13,6 +13,20 @@ logger = logging.getLogger(__name__)
 
 
 def list_models() -> list[dict]:
+    return _lmstudio_models() + router_models()
+
+
+def models_and_router() -> tuple[list[dict], dict[str, bool]]:
+    """Every model plus the router's state, from one request to Vortex.
+
+    Vortex takes up to seconds to say what is ready, so ask it only once.
+    """
+    probe = _router_probe()
+    status = {"configured": is_router_configured(), "reachable": probe is not None}
+    return _lmstudio_models() + _router_rows(probe), status
+
+
+def _lmstudio_models() -> list[dict]:
     models: list[dict] = []
 
     llm_endpoint = os.environ.get(
@@ -28,8 +42,6 @@ def list_models() -> list[dict]:
                         models.append({"id": model["key"], "source": "lmstudio"})
         except Exception:
             logger.exception("Failed to fetch LM Studio models")
-
-    models.extend(router_models())
 
     return models
 
@@ -79,7 +91,10 @@ def _router_probe() -> list[dict] | None:
 
 
 def router_models() -> list[dict]:
-    probe = _router_probe()
+    return _router_rows(_router_probe())
+
+
+def _router_rows(probe: list[dict] | None) -> list[dict]:
     if probe is None:
         return []
     seen: set[str] = set()

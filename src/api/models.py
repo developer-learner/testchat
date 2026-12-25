@@ -4,7 +4,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from src.services.models import context_limits, list_models, router_status
+from src.services.models import context_limits, models_and_router
 
 logger = logging.getLogger(__name__)
 
@@ -31,14 +31,15 @@ class ModelsListResponse(BaseModel):
     router: RouterStatus
 
 
-# This list endpoint runs blocking probes (list_models hits LM Studio and the
-# Vortex ready set with httpx timeouts). As plain `def` FastAPI runs it in the
+# This list endpoint runs blocking probes (LM Studio and the Vortex ready
+# set, with httpx timeouts). As plain `def` FastAPI runs it in the
 # threadpool, off the event loop, so a slow probe never stalls other requests.
 @router.get("/models")
 def get_models() -> ModelsListResponse:
+    models, router_state = models_and_router()
     return ModelsListResponse(
-        models=[ModelInfo(**m) for m in list_models()],
-        router=RouterStatus(**router_status()),
+        models=[ModelInfo(**m) for m in models],
+        router=RouterStatus(**router_state),
     )
 
 
