@@ -1,0 +1,23 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_vortex_cutover.py::test_model_list_asks_vortex_once[200]",
+    "tests/test_vortex_cutover.py::test_model_list_asks_vortex_once[503]"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [],
+  "inventory_files": [
+    "src/services/models.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": [
+      "src/services/models.py"
+    ],
+    "prototype_refs": {},
+    "modules": {}
+  }
+}

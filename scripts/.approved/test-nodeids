@@ -356,6 +356,8 @@ tests/test_ui_folder.py::test_folder_picked_while_the_page_loads_is_connected[a 
 tests/test_ui_folder.py::test_folder_picked_while_the_page_loads_is_connected[a saved chat-chromium-False]
 tests/test_vortex_cutover.py::test_router_status_reflects_configured_and_reachable
 tests/test_vortex_cutover.py::test_get_models_includes_router_object
+tests/test_vortex_cutover.py::test_model_list_asks_vortex_once[200]
+tests/test_vortex_cutover.py::test_model_list_asks_vortex_once[503]
 tests/test_vortex_identity.py::test_discover_descriptor
 tests/test_vortex_identity.py::test_public_model_response
 tests/test_vortex_identity.py::test_stream_sends_identity_header

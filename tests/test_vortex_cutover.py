@@ -16,6 +16,7 @@ AC-184: ready-only grouped picker (Vortex primary / Local fallback optgroups).
 AC-185: a manage-in-vortex link targets the Vortex dashboard, new tab.
 AC-186: router unreachable -> Vortex group + manage link disabled, local stays.
 AC-187: active-model-source reads "via Vortex" / "via local".
+AC-328: one model list costs one request to Vortex.
 AC-188 (supersedes AC-31/AC-132/AC-167): no local lifecycle controls; a ready
         pick opens no load confirmation.
 """
@@ -74,6 +75,21 @@ def test_get_models_includes_router_object(client, monkeypatch):
     assert set(body["router"].keys()) == {"configured", "reachable"}
     assert body["router"]["configured"] is False
     assert isinstance(body["router"]["reachable"], bool)
+
+
+@pytest.mark.parametrize("answer", [200, 503])
+def test_model_list_asks_vortex_once(client, monkeypatch, httpserver, answer):
+    """AC-328."""
+    body = {"object": "list", "data": [{"id": "m1", "object": "model"}]}
+    httpserver.expect_request("/v1/models").respond_with_json(body, status=answer)
+    monkeypatch.setenv("VORTEX_URL", _router_base(httpserver))
+    monkeypatch.setenv("LLM_ENDPOINT", "http://127.0.0.1:1/v1/chat/completions")
+    seen = len(httpserver.log)
+    listed = client.get("/api/v1/models").json()
+    ready = answer == 200
+    assert [m["id"] for m in listed["models"]] == (["m1"] if ready else [])
+    assert listed["router"] == {"configured": True, "reachable": ready}
+    assert [r.path for r, _ in httpserver.log[seen:]] == ["/v1/models"]
 
 
 # --- UI: grouped picker, manage link, fallback, source indicator --------------
