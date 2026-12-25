@@ -637,7 +637,12 @@
             statusTps.textContent = 'avg ' + (chunkCount / dur).toFixed(1) + ' tok/s';
           }
           window.ContextUse.refresh();   // also after a failed or stopped reply, which has no count
-          input.focus();
+          // Ready for the next message, unless the user is typing somewhere
+          // else (a chat title, a search, a dialog) by now.
+          const at = document.activeElement;
+          const elsewhere = document.querySelector('.modal-overlay:not([hidden])') ||
+            (at && at !== input && at.matches('input, textarea'));
+          if (!elsewhere) input.focus();
           // Safety net: a stream that ended with no final event.
           if (isEdit && TC.unsavedRewindId === currentThread.id) undoEdit(FALLBACK_REPLY);
           if (editFailure) showFailedEdit();
