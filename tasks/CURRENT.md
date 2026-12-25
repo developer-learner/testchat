@@ -5,6 +5,18 @@
 
 ---
 
+## 2026-12-25 — Faster model list (v155, ratify)
+
+- **CEO request:** fix the slow model list. `GET /api/v1/models` asked Vortex twice,
+  once for the models and once for whether it is up. Now one answer serves both.
+- **Fixed direct (D-132)** in `22d333e`. Old against new, alternating, 10 rounds: 0.91 s
+  to 0.54 s on average. The new time is one Vortex answer; the rest is Vortex, which
+  looks through all running programs again for its catalog entries.
+- **Frozen as v155** (run `20261225T151520Z-36b8d6`): `AC-328`, 2 new cases, no source change; both fail
+  on `89f047b`. The plan was made without a model (brief in the ERD delta).
+- **Checked:** full suite in the VM and `379/379` plus the new cases on the Mac,
+  coverage 90%, `ruff` and `mypy` clean.
+
 ## 2026-12-25 — Ask again, copied chats, dates, unsent text, quick jump (v154, ratify)
 
 - **CEO request:** propose improvements to testchat and build them. A third of past
@@ -21,8 +33,7 @@
 - **Frozen as v154** (run `20261225T150241Z-122d28`): `AC-312`..`AC-327`, 30 new tests, no source change.
 - **Checked:** `379/379` on the Mac and the full suite in the VM, coverage 90%, `ruff` and `mypy`
   clean. Live: Qwen4 through Vortex and research-agent both answered a repeat.
-- **Open:** the model list is slow. Vortex took 1 to 5 s per request that evening and
-  testchat asks it twice per list (`list_models`, then `router_status`).
+- **Slow model list:** testchat's part fixed in v155, above.
 
 ## 2026-12-24 — Saves survive a power cut (v153, ratify; PR #7)
 
