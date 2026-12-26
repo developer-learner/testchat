@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Annotated, Literal
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, model_validator
@@ -40,6 +40,10 @@ class ContextUse(BaseModel):
     max: int | None = Field(default=None, gt=0)
 
 
+# The name of a picture in the pictures folder.
+PictureId = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
+
+
 class Answer(BaseModel):
     """Another answer to the same question, kept beside the one on show."""
 
@@ -50,6 +54,7 @@ class Answer(BaseModel):
     steps: list[str] | None = None
     context: ContextUse | None = None
     seconds: float | None = Field(default=None, ge=0)
+    picture: PictureId | None = None
 
 
 class CopiedFrom(BaseModel):
@@ -69,6 +74,7 @@ class HistoryEntry(BaseModel):
     steps: list[str] | None = None
     context: ContextUse | None = None
     seconds: float | None = Field(default=None, ge=0)
+    picture: PictureId | None = None
     # The answers not on show, oldest first, and where the shown one sits
     # among them.
     others: list[Answer] | None = None
