@@ -514,6 +514,7 @@ function addSources(bubble, sources, notice) {
         var content = copySource.replace(/【(\d+)[†‡]?[^】]*】/g, '[$1]');
         bubble.innerHTML = MD.renderThink(content);
         copySource = MD.stripThink(content);
+        if (msg.picture) window.Pictures.show(bubble, msg);
       } else {
         bubble.textContent = msg.content;
       }
