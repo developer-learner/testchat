@@ -262,6 +262,11 @@
             return;
           }
         }
+        const drawing = window.Pictures.isModel(again ? again.model.id : modelSelect.value);
+        if (drawing && pending.length) {
+          composerError('A picture model cannot use files. Remove them, or pick a chat model.');
+          return;
+        }
         const attachmentDocs = collectAttachmentDocs({ messages: base }, pending);
         if (aggregateDocBytes(attachmentDocs) > MAX_DOC_BYTES) {
           if (isEdit || again) composerError('Use a smaller file or start a new conversation');
@@ -321,6 +326,10 @@
         streamStartMs = Date.now();
         var lastTpsCount = 0;
         tpsTimer = setInterval(function () {
+          if (drawing) {
+            if (!streamEnded) replyBubble.textContent = 'Drawing… ' + Math.round((Date.now() - streamStartMs) / 1000) + ' s';
+            return;
+          }
           statusTps.textContent = (chunkCount - lastTpsCount) + ' tok/s';
           lastTpsCount = chunkCount;
         }, 1000);
@@ -328,7 +337,8 @@
         var replyBubble = document.createElement('div');
         replyBubble.className = 'chat-bubble reply';
         replyBubble.setAttribute('data-testid', 'msg-assistant');
-        replyBubble.textContent = 'thinking...';
+        replyBubble.textContent = drawing ? 'Drawing…' : 'thinking...';
+        if (drawing) statusTps.textContent = '';
         if (!again) container.appendChild(replyBubble);
         // Switching away wipes the container; keep a handle so switching back
         // mid-stream can re-attach the live reply instead of orphaning it. The
@@ -419,7 +429,8 @@
         var pendingSources = [];
         var pendingNotice = '';
         var contextUse;
-        const steps = currentThread.folder ? [] : undefined;
+        let picture;
+        const steps = currentThread.folder && !drawing ? [] : undefined;
         if (steps) bodyObj.folder = currentThread.folder;
 
         // Store the prompt now, not when the reply ends: a slow model can take
@@ -482,6 +493,9 @@
             } else if (eventType === 'step') {
               steps.push(JSON.parse(dataStr).label);
               queueRender();
+            } else if (eventType === 'picture') {
+              picture = JSON.parse(dataStr).id;
+              replyText = window.Pictures.textFor(message);
             } else if (eventType === 'token') {
               try {
                 var parsed = JSON.parse(dataStr);
@@ -505,11 +519,12 @@
               answered = true;
               keepEdit();
               var now = Date.now() / 1000;
-              var am = { role: 'assistant', content: replyText, ts: now, model: streamModel || '', steps, context: contextUse, seconds: (Date.now() - streamStartMs) / 1000 };
+              var am = { role: 'assistant', content: replyText, ts: now, model: streamModel || '', steps, context: contextUse, seconds: (Date.now() - streamStartMs) / 1000, picture };
               if (pendingSources.length) am.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
               const doneAt = storeReply(am);
               if (pendingSources.length || pendingNotice) setTimeout(function () { Threads.addSources(replyBubble, pendingSources, pendingNotice); }, 0);
               renderReply(replyBubble, replyText);
+              if (picture) window.Pictures.show(replyBubble, am);
               Threads.addBubbleChrome(replyBubble, MD.stripThink(replyText), now, streamModel || '', doneAt);
               window.FolderSteps.show(replyBubble, steps);
               window.Answers.show(replyBubble, currentThread, currentThread.messages[doneAt]);
