@@ -174,6 +174,9 @@ def early(page: Page, app_url):
     page.goto(app_url)
     with page.expect_request("**/api/v1/folders/pick"):
         page.get_by_test_id("attach-btn").click()
+    # The request is announced a moment before the handler above holds it.
+    while not (held["window"] and held["history"]):
+        page.evaluate("0")
 
     def load_history() -> None:
         for route in held["history"]:
