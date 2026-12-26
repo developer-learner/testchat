@@ -1,33 +1,64 @@
 {
-  "version": 2,
-  "erd_version": 157,
+  "version": 1,
+  "erd_version": 158,
   "tasks": [
     {
       "id": "T1",
       "file": "src/static/app.js",
       "depends_on": [],
-      "brief": "No source edits (no_edit file). This task owns the acceptance signal that a message that is too long says so and is kept.",
-      "contracts": [
-        "ui:msg-edit-input",
-        "ui:msg-edit-send"
-      ],
+      "brief": "No source edits (no_edit file). This task owns the acceptance signal that a reply is followed and a double-click on Send sends once.",
+      "contracts": [],
       "tests": [
-        "tests/test_ui_answers.py::test_too_long_message_says_so_and_is_kept[chromium]"
+        "tests/test_ui_seven_users.py::test_a_long_reply_is_followed_until_the_user_scrolls_up[chromium]",
+        "tests/test_ui_seven_users.py::test_double_clicking_send_sends_once_and_gets_its_answer[chromium]"
       ]
     },
     {
       "id": "T2",
-      "file": "src/services/llm.py",
+      "file": "src/static/threads.js",
       "depends_on": [
         "T1"
       ],
-      "brief": "No source edits (no_edit file). This task owns the acceptance signal that an empty reply is reported as no answer.",
+      "brief": "No source edits (no_edit file). This task owns the acceptance signal that unsaved and conflicting chats are kept.",
+      "contracts": [
+        "ui:no-hits"
+      ],
+      "tests": [
+        "tests/test_ui_seven_users.py::test_a_search_without_hits_says_so_and_new_chat_ends_it[chromium]",
+        "tests/test_ui_seven_users.py::test_an_unsaved_message_is_saved_once_the_server_is_back[chromium]",
+        "tests/test_ui_seven_users.py::test_an_unsaved_message_survives_a_reload[chromium]",
+        "tests/test_ui_seven_users.py::test_new_chat_does_not_pile_up_empty_chats[chromium]",
+        "tests/test_ui_seven_users.py::test_new_chats_in_two_windows_are_both_kept[chromium]",
+        "tests/test_ui_seven_users.py::test_one_chat_written_in_two_windows_keeps_both_sides[chromium]"
+      ]
+    },
+    {
+      "id": "T3",
+      "file": "src/static/attachments.js",
+      "depends_on": [
+        "T2"
+      ],
+      "brief": "No source edits (no_edit file). This task owns the acceptance signal that waiting files stay with their chat and are readable.",
       "contracts": [],
       "tests": [
-        "tests/test_llm_service.py::TestM3StreamReplyCarried::test_empty_stream_yields_error_not_done",
-        "tests/test_ui_context_use.py::test_long_chat_goes_on_with_its_latest_messages[chromium-100-100-m0]",
-        "tests/test_ui_context_use.py::test_long_chat_goes_on_with_its_latest_messages[chromium-101-99-m2]",
-        "tests/test_ui_context_use.py::test_long_chat_goes_on_with_its_latest_messages[chromium-102-100-m2]"
+        "tests/test_ui_seven_users.py::test_an_attached_file_is_readable_in_every_theme[chromium]",
+        "tests/test_ui_seven_users.py::test_an_old_file_refusal_goes_when_a_good_file_is_attached[chromium]",
+        "tests/test_ui_seven_users.py::test_an_upload_lands_in_the_chat_it_was_started_in[chromium]",
+        "tests/test_ui_seven_users.py::test_files_wait_with_their_chat[chromium]"
+      ]
+    },
+    {
+      "id": "T4",
+      "file": "src/static/markdown.js",
+      "depends_on": [
+        "T3"
+      ],
+      "brief": "No source edits (no_edit file). This task owns the acceptance signal that a table is shown as a table.",
+      "contracts": [
+        "ui:reply-table"
+      ],
+      "tests": [
+        "tests/test_ui_seven_users.py::test_a_table_is_shown_as_a_table[chromium]"
       ]
     }
   ]
