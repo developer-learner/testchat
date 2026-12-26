@@ -1,14 +1,30 @@
 {
-  "version": 1,
-  "erd_version": 156,
+  "version": 2,
+  "erd_version": 157,
   "tasks": [
     {
       "id": "T1",
       "file": "src/static/app.js",
       "depends_on": [],
-      "brief": "No source edits (no_edit file). This task owns the acceptance signal that a long chat goes on with its latest 100 messages.",
+      "brief": "No source edits (no_edit file). This task owns the acceptance signal that a message that is too long says so and is kept.",
+      "contracts": [
+        "ui:msg-edit-input",
+        "ui:msg-edit-send"
+      ],
+      "tests": [
+        "tests/test_ui_answers.py::test_too_long_message_says_so_and_is_kept[chromium]"
+      ]
+    },
+    {
+      "id": "T2",
+      "file": "src/services/llm.py",
+      "depends_on": [
+        "T1"
+      ],
+      "brief": "No source edits (no_edit file). This task owns the acceptance signal that an empty reply is reported as no answer.",
       "contracts": [],
       "tests": [
+        "tests/test_llm_service.py::TestM3StreamReplyCarried::test_empty_stream_yields_error_not_done",
         "tests/test_ui_context_use.py::test_long_chat_goes_on_with_its_latest_messages[chromium-100-100-m0]",
         "tests/test_ui_context_use.py::test_long_chat_goes_on_with_its_latest_messages[chromium-101-99-m2]",
         "tests/test_ui_context_use.py::test_long_chat_goes_on_with_its_latest_messages[chromium-102-100-m2]"

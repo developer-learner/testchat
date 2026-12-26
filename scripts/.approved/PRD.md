@@ -946,3 +946,10 @@ Outcome: the model list waits for Vortex once, not twice. Chosen by the CEO on 2
 Outcome: a chat no longer stops at its 52nd question. Chosen by the CEO on 2026-12-26.
 
 * **AC-329:** WHILE a chat has more than 100 earlier messages, Testchat SHALL send its 100 most recent ones with each question, starting with a question, such that the chat goes on however long it is, no stored message is removed, and the status line says that the model sees only the last 100 messages.
+
+## Clear reasons for two failures (v157)
+
+Outcome: a message that is too long and an empty answer each say what went wrong. Chosen by the CEO on 2026-12-26.
+
+* **AC-330:** IF a message is longer than 32,000 characters, Testchat SHALL not send it and SHALL say how long it is and what the most is, such that the text stays where it was typed, the chat is unchanged, and the note goes when a message is sent.
+* **AC-331:** IF a model ends its reply without having sent any text, Testchat SHALL say that the model gave no answer, such that it is not reported as an unavailable model.

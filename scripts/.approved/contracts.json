@@ -1,12 +1,14 @@
 {
   "files": [
-    "src/static/app.js"
+    "src/static/app.js",
+    "src/services/llm.py"
   ],
   "changed_files": [],
   "no_edit_files": [
-    "src/static/app.js"
+    "src/static/app.js",
+    "src/services/llm.py"
   ],
-  "erd_version": 156,
+  "erd_version": 157,
   "entry_points": [
     "src.main:app",
     "src.services.llm",
@@ -50,10 +52,475 @@
     "src.services.folder_tools"
   ],
   "test_mapping": {
-    "tests/test_ui_context_use.py::test_long_chat_goes_on_with_its_latest_messages": "src/static/app.js"
+    "tests/test_ui_answers.py::test_too_long_message_says_so_and_is_kept": "src/static/app.js",
+    "tests/test_llm_service.py::TestM3StreamReplyCarried::test_empty_stream_yields_error_not_done": "src/services/llm.py"
   },
   "smoke_checks": {},
   "host_checks": [],
+  "ui": [
+    {
+      "id": "ui:new-thread-btn",
+      "testid": "new-thread-btn",
+      "description": "sidebar 'New Chat' button",
+      "file": "src/static/app.js"
+    },
+    {
+      "id": "ui:thread-item",
+      "testid": "thread-item",
+      "description": "each thread entry in the sidebar list (one per thread, newest thread first — reverse creation order)",
+      "file": "src/static/threads.js"
+    },
+    {
+      "id": "ui:message-input",
+      "testid": "message-input",
+      "description": "chat text input",
+      "file": "src/static/app.js"
+    },
+    {
+      "id": "ui:send-btn",
+      "testid": "send-btn",
+      "description": "send button",
+      "file": "src/static/app.js"
+    },
+    {
+      "id": "ui:think-toggle",
+      "testid": "think-toggle",
+      "description": "global thinking-visibility toggle button",
+      "file": "src/static/app.js"
+    },
+    {
+      "id": "ui:think-content",
+      "testid": "think-content",
+      "description": "each span wrapping thinking text inside an assistant reply bubble (hidden unless toggle is on)",
+      "file": "src/static/markdown.js"
+    },
+    {
+      "id": "ui:model-select",
+      "testid": "model-select",
+      "description": "Ready model selector grouped by source. Show variant and engine. Restore the same id and identity per conversation or pause on an unavailable placeholder. Require user choice among multiple identified options. Preserve local-only legacy defaults.",
+      "file": "src/static/catalog.js"
+    },
+    {
+      "id": "ui:msg-user",
+      "testid": "msg-user",
+      "description": "each user message bubble in the chat container",
+      "file": "src/static/app.js"
+    },
+    {
+      "id": "ui:msg-assistant",
+      "testid": "msg-assistant",
+      "description": "each assistant reply bubble in the chat container",
+      "file": "src/static/app.js"
+    },
+    {
+      "id": "ui:delete-confirm-modal",
+      "testid": "delete-confirm-modal",
+      "description": "confirmation dialog for destructive actions (message-pair delete, thread delete); reuses the settings-modal overlay pattern (M28d)",
+      "file": "src/static/threads.js"
+    },
+    {
+      "id": "ui:delete-confirm",
+      "testid": "delete-confirm",
+      "description": "confirm button inside delete-confirm-modal; closes the modal and executes the pending delete (M28d)",
+      "file": "src/static/threads.js"
+    },
+    {
+      "id": "ui:delete-cancel",
+      "testid": "delete-cancel",
+      "description": "cancel button inside delete-confirm-modal; closes the modal, nothing is deleted (M28d)",
+      "file": "src/static/threads.js"
+    },
+    {
+      "id": "ui:settings-toggle",
+      "testid": "settings-toggle",
+      "description": "gear button opening the system-prompt modal (already carries this testid)",
+      "file": "src/static/chrome.js"
+    },
+    {
+      "id": "ui:theme-toggle",
+      "testid": "theme-toggle",
+      "description": "theme cycle button (already carries this testid)",
+      "file": "src/static/chrome.js"
+    },
+    {
+      "id": "ui:system-prompt-input",
+      "testid": "system-prompt-input",
+      "description": "textarea inside the settings modal",
+      "file": "src/static/chrome.js"
+    },
+    {
+      "id": "ui:settings-save",
+      "testid": "settings-save",
+      "description": "settings modal Save button",
+      "file": "src/static/chrome.js"
+    },
+    {
+      "id": "ui:settings-cancel",
+      "testid": "settings-cancel",
+      "description": "settings modal Cancel button",
+      "file": "src/static/chrome.js"
+    },
+    {
+      "id": "ui:status-strip",
+      "testid": "status-strip",
+      "description": "footer status strip (model / RAM / tok-s)",
+      "file": "src/static/app.js"
+    },
+    {
+      "id": "ui:thread-rename-btn",
+      "testid": "thread-rename-btn",
+      "description": "per-thread rename button in the sidebar (one per thread)",
+      "file": "src/static/threads.js"
+    },
+    {
+      "id": "ui:thread-delete-btn",
+      "testid": "thread-delete-btn",
+      "description": "per-thread delete button in the sidebar (one per thread)",
+      "file": "src/static/threads.js"
+    },
+    {
+      "id": "ui:thread-rename-input",
+      "testid": "thread-rename-input",
+      "description": "inline rename input that replaces a thread title during rename",
+      "file": "src/static/threads.js"
+    },
+    {
+      "id": "ui:matrix-rain",
+      "testid": "matrix-rain",
+      "description": "full-screen digital-rain canvas backdrop; present and visible ONLY while the matrix theme is active",
+      "file": "src/static/rain.js"
+    },
+    {
+      "id": "ui:terminal-titlebar",
+      "testid": "terminal-titlebar",
+      "description": "terminal window title bar (three window-control dots + session title) at the top of the chat panel; visible ONLY while the phosphor theme is active",
+      "file": "src/static/chrome.js"
+    },
+    {
+      "id": "ui:thread-search-input",
+      "testid": "thread-search-input",
+      "description": "sidebar search box; typing filters the thread list to threads whose title or message content contains the text (case-insensitive); empty restores the full list",
+      "file": "src/static/threads.js"
+    },
+    {
+      "id": "ui:search-hit",
+      "testid": "search-hit",
+      "description": "highlight wrapper around each occurrence of the active sidebar search text inside an opened thread's messages; present ONLY while a search is active",
+      "file": "src/static/threads.js"
+    },
+    {
+      "id": "ui:search-hit-count",
+      "testid": "search-hit-count",
+      "description": "current-position/total counter for search hits in the open thread (e.g. '2/7'); visible only while a search is active",
+      "file": "src/static/threads.js"
+    },
+    {
+      "id": "ui:search-prev-btn",
+      "testid": "search-prev-btn",
+      "description": "moves the current-search-hit selection to the previous hit, wrapping from the first to the last",
+      "file": "src/static/threads.js"
+    },
+    {
+      "id": "ui:search-next-btn",
+      "testid": "search-next-btn",
+      "description": "moves the current-search-hit selection to the next hit, wrapping from the last back to the first",
+      "file": "src/static/threads.js"
+    },
+    {
+      "id": "ui:save-status",
+      "testid": "save-status",
+      "description": "status-strip save indicator: empty while persists succeed; 'not saved' after ordinary failure (AC-75/76); exact 'history changed elsewhere — reload required' after a 409 until reload (AC-147/148)",
+      "file": "src/static/threads.js"
+    },
+    {
+      "id": "ui:history-status",
+      "testid": "history-status",
+      "description": "status-strip history indicator: empty after healthy hydration; 'history unreadable (backup kept)' after quarantine (AC-80/81); exact 'history unavailable — retrying' while initial hydration is failing and retrying (AC-158/159)",
+      "file": "src/static/threads.js"
+    },
+    {
+      "id": "ui:msg-meta",
+      "testid": "msg-meta",
+      "description": "per-bubble meta span; its data-meta attribute carries the hover text: time for today's messages, date + time for past-day messages (AC-83), plus the model name when stored",
+      "file": "src/static/threads.js"
+    },
+    {
+      "id": "ui:web-toggle",
+      "testid": "web-toggle",
+      "description": "composer globe button arming web search for the NEXT message only; default OFF, carries class 'active' while armed, resets to OFF on send (AC-84); disabled while the backend reports web_configured false (AC-90)",
+      "file": "src/static/app.js"
+    },
+    {
+      "id": "ui:msg-sources",
+      "testid": "msg-sources",
+      "description": "container under an assistant reply bubble holding that reply's source links (and the failure notice); present ONLY on web-informed replies (AC-88)",
+      "file": "src/static/threads.js"
+    },
+    {
+      "id": "ui:source-link",
+      "testid": "source-link",
+      "description": "each numbered source anchor inside msg-sources; href = the source URL, opens in a new tab (AC-88)",
+      "file": "src/static/threads.js"
+    },
+    {
+      "id": "ui:web-notice",
+      "testid": "web-notice",
+      "description": "'web search unavailable' span inside msg-sources when the search failed (AC-89); live-render only, never persisted",
+      "file": "src/static/threads.js"
+    },
+    {
+      "id": "ui:current-thread-title",
+      "testid": "current-thread-title",
+      "description": "header display of the current thread's title, between the model selector and the header's right-side controls; click enters inline edit mode (AC-111, AC-113); truncated single-line with native tooltip when long (AC-112)",
+      "file": "src/static/current-chat.js"
+    },
+    {
+      "id": "ui:current-thread-title-input",
+      "testid": "current-thread-title-input",
+      "description": "inline editable input that replaces current-thread-title during header rename; present only in edit mode; Enter commits, Escape reverts, blur commits if non-empty (AC-113..AC-118)",
+      "file": "src/static/current-chat.js"
+    },
+    {
+      "id": "ui:sidebar-resizer",
+      "testid": "sidebar-resizer",
+      "description": "draggable divider between the sidebar and the chat panel (AC-129)",
+      "file": "src/static/sidebar-resize.js"
+    },
+    {
+      "id": "ui:msg-error",
+      "testid": "msg-error",
+      "description": "guidance/error bubble in the chat container (AC-131); distinct from msg-assistant",
+      "file": "src/static/app.js"
+    },
+    {
+      "id": "ui:settings-status",
+      "testid": "settings-status",
+      "description": "settings modal save-failure notice: visible with the exact text `Save failed` while the modal stays open when the settings save fails, so the user is never left believing the system prompt was saved (AC-166)",
+      "file": "src/static/chrome.js"
+    },
+    {
+      "id": "ui:manage-in-vortex",
+      "testid": "manage-in-vortex",
+      "description": "Square button showing 'V', with 'Manage models in Vortex ↗' as tooltip and accessible name; targets http://127.0.0.1:9000/ in a new tab; aria-disabled when the router is unreachable (AC-185/AC-186/AC-302)",
+      "file": "src/static/index.html"
+    },
+    {
+      "id": "ui:active-model-source",
+      "testid": "active-model-source",
+      "description": "Status-strip indicator reading 'via Vortex' for the selected option in an enabled Vortex group, else 'via local'; updates after models load, refresh, thread selection and picker change (AC-187).",
+      "file": "src/static/app.js"
+    },
+    {
+      "id": "ui:attach-btn",
+      "testid": "attach-btn",
+      "file": "src/static/index.html",
+      "description": "Add files or a folder"
+    },
+    {
+      "id": "ui:attachment-input",
+      "testid": "attachment-input",
+      "file": "src/static/index.html",
+      "description": "Multiple file input"
+    },
+    {
+      "id": "ui:attachment-preview",
+      "testid": "attachment-preview",
+      "file": "src/static/attachments.js",
+      "description": "One pending file"
+    },
+    {
+      "id": "ui:attachment-remove",
+      "testid": "attachment-remove",
+      "file": "src/static/attachments.js",
+      "description": "Remove pending file"
+    },
+    {
+      "id": "ui:attachment-error",
+      "testid": "attachment-error",
+      "file": "src/static/attachments.js",
+      "description": "Accessible reason for rejection"
+    },
+    {
+      "id": "ui:attachment-saved",
+      "testid": "attachment-saved",
+      "file": "src/static/attachments.js",
+      "description": "One file label on a sent message"
+    },
+    {
+      "id": "ui:attachment-thumb",
+      "testid": "attachment-thumb",
+      "file": "src/static/attachments.js",
+      "description": "Thumbnail of one pending image"
+    },
+    {
+      "id": "ui:folder-remove",
+      "testid": "folder-remove",
+      "file": "src/static/index.html",
+      "description": "Stop reading the folder, inside its tag"
+    },
+    {
+      "id": "ui:msg-steps",
+      "testid": "msg-steps",
+      "file": "src/static/folder-steps.js",
+      "description": "Lookups made for one reply"
+    },
+    {
+      "id": "ui:folder-chip",
+      "testid": "folder-chip",
+      "file": "src/static/index.html",
+      "description": "Tag naming the connected folder"
+    },
+    {
+      "id": "ui:context-use",
+      "testid": "context-use",
+      "file": "src/static/index.html",
+      "description": "Status-line figure after RAM: how much of the model's context the open chat uses, and the limit alone before the first count (AC-299..AC-301, AC-306, AC-307)"
+    },
+    {
+      "id": "ui:ask-again-btn",
+      "testid": "ask-again-btn",
+      "file": "src/static/answers.js",
+      "description": "Asks the question again; on a reply, or beside a question without an answer (AC-312, AC-319)"
+    },
+    {
+      "id": "ui:answer-menu",
+      "testid": "answer-menu",
+      "file": "src/static/answers.js",
+      "description": "Menu of ready models for asking again (AC-318)"
+    },
+    {
+      "id": "ui:answer-menu-item",
+      "testid": "answer-menu-item",
+      "file": "src/static/answers.js",
+      "description": "One model, or all others, in the ask-again menu (AC-312, AC-314)"
+    },
+    {
+      "id": "ui:answer-bar",
+      "testid": "answer-bar",
+      "file": "src/static/answers.js",
+      "description": "Switcher under a reply with more than one answer (AC-316)"
+    },
+    {
+      "id": "ui:answer-place",
+      "testid": "answer-place",
+      "file": "src/static/answers.js",
+      "description": "Place of the shown answer, as 'n of m' (AC-316)"
+    },
+    {
+      "id": "ui:answer-prev",
+      "testid": "answer-prev",
+      "file": "src/static/answers.js",
+      "description": "Shows the previous answer (AC-316)"
+    },
+    {
+      "id": "ui:answer-next",
+      "testid": "answer-next",
+      "file": "src/static/answers.js",
+      "description": "Shows the next answer (AC-316)"
+    },
+    {
+      "id": "ui:compare-btn",
+      "testid": "compare-btn",
+      "file": "src/static/answers.js",
+      "description": "Opens the compare view (AC-317)"
+    },
+    {
+      "id": "ui:compare-modal",
+      "testid": "compare-modal",
+      "file": "src/static/index.html",
+      "description": "The compare view (AC-317)"
+    },
+    {
+      "id": "ui:compare-close",
+      "testid": "compare-close",
+      "file": "src/static/index.html",
+      "description": "Closes the compare view (AC-317)"
+    },
+    {
+      "id": "ui:compare-column",
+      "testid": "compare-column",
+      "file": "src/static/answers.js",
+      "description": "One answer in the compare view (AC-317)"
+    },
+    {
+      "id": "ui:compare-use",
+      "testid": "compare-use",
+      "file": "src/static/answers.js",
+      "description": "Puts that answer on show (AC-317)"
+    },
+    {
+      "id": "ui:unanswered",
+      "testid": "unanswered",
+      "file": "src/static/answers.js",
+      "description": "Row under a question that has no answer (AC-319)"
+    },
+    {
+      "id": "ui:branch-btn",
+      "testid": "branch-btn",
+      "file": "src/static/answers.js",
+      "description": "Continues from this reply in a new chat (AC-320)"
+    },
+    {
+      "id": "ui:copy-line",
+      "testid": "copy-line",
+      "file": "src/static/threads.js",
+      "description": "Line after the copied part of a copied chat (AC-320)"
+    },
+    {
+      "id": "ui:copy-back",
+      "testid": "copy-back",
+      "file": "src/static/threads.js",
+      "description": "Opens the original of a copied chat (AC-320)"
+    },
+    {
+      "id": "ui:thread-group",
+      "testid": "thread-group",
+      "file": "src/static/threads.js",
+      "description": "Date heading in the chat list (AC-321)"
+    },
+    {
+      "id": "ui:jump-btn",
+      "testid": "jump-btn",
+      "file": "src/static/index.html",
+      "description": "Opens the quick jump (AC-324)"
+    },
+    {
+      "id": "ui:jump-modal",
+      "testid": "jump-modal",
+      "file": "src/static/index.html",
+      "description": "The quick jump (AC-324)"
+    },
+    {
+      "id": "ui:jump-input",
+      "testid": "jump-input",
+      "file": "src/static/index.html",
+      "description": "Search box of the quick jump (AC-324)"
+    },
+    {
+      "id": "ui:jump-row",
+      "testid": "jump-row",
+      "file": "src/static/jump.js",
+      "description": "One result in the quick jump (AC-324)"
+    },
+    {
+      "id": "ui:msg-edit-btn",
+      "testid": "msg-edit-btn",
+      "file": "src/static/threads.js",
+      "description": "Opens the edit box on a question (AC-330)"
+    },
+    {
+      "id": "ui:msg-edit-input",
+      "testid": "msg-edit-input",
+      "file": "src/static/app.js",
+      "description": "Text of a question being edited (AC-330)"
+    },
+    {
+      "id": "ui:msg-edit-send",
+      "testid": "msg-edit-send",
+      "file": "src/static/app.js",
+      "description": "Sends the edited question (AC-330)"
+    }
+  ],
   "externals": [
     {
       "id": "external:vortex-tool-calls",
@@ -509,452 +976,6 @@
       "id": "error:503-snapshot-unavailable",
       "status": 503,
       "file": "src/api/threads.py"
-    }
-  ],
-  "ui": [
-    {
-      "id": "ui:new-thread-btn",
-      "testid": "new-thread-btn",
-      "description": "sidebar 'New Chat' button",
-      "file": "src/static/app.js"
-    },
-    {
-      "id": "ui:thread-item",
-      "testid": "thread-item",
-      "description": "each thread entry in the sidebar list (one per thread, newest thread first — reverse creation order)",
-      "file": "src/static/threads.js"
-    },
-    {
-      "id": "ui:message-input",
-      "testid": "message-input",
-      "description": "chat text input",
-      "file": "src/static/app.js"
-    },
-    {
-      "id": "ui:send-btn",
-      "testid": "send-btn",
-      "description": "send button",
-      "file": "src/static/app.js"
-    },
-    {
-      "id": "ui:think-toggle",
-      "testid": "think-toggle",
-      "description": "global thinking-visibility toggle button",
-      "file": "src/static/app.js"
-    },
-    {
-      "id": "ui:think-content",
-      "testid": "think-content",
-      "description": "each span wrapping thinking text inside an assistant reply bubble (hidden unless toggle is on)",
-      "file": "src/static/markdown.js"
-    },
-    {
-      "id": "ui:model-select",
-      "testid": "model-select",
-      "description": "Ready model selector grouped by source. Show variant and engine. Restore the same id and identity per conversation or pause on an unavailable placeholder. Require user choice among multiple identified options. Preserve local-only legacy defaults.",
-      "file": "src/static/catalog.js"
-    },
-    {
-      "id": "ui:msg-user",
-      "testid": "msg-user",
-      "description": "each user message bubble in the chat container",
-      "file": "src/static/app.js"
-    },
-    {
-      "id": "ui:msg-assistant",
-      "testid": "msg-assistant",
-      "description": "each assistant reply bubble in the chat container",
-      "file": "src/static/app.js"
-    },
-    {
-      "id": "ui:delete-confirm-modal",
-      "testid": "delete-confirm-modal",
-      "description": "confirmation dialog for destructive actions (message-pair delete, thread delete); reuses the settings-modal overlay pattern (M28d)",
-      "file": "src/static/threads.js"
-    },
-    {
-      "id": "ui:delete-confirm",
-      "testid": "delete-confirm",
-      "description": "confirm button inside delete-confirm-modal; closes the modal and executes the pending delete (M28d)",
-      "file": "src/static/threads.js"
-    },
-    {
-      "id": "ui:delete-cancel",
-      "testid": "delete-cancel",
-      "description": "cancel button inside delete-confirm-modal; closes the modal, nothing is deleted (M28d)",
-      "file": "src/static/threads.js"
-    },
-    {
-      "id": "ui:settings-toggle",
-      "testid": "settings-toggle",
-      "description": "gear button opening the system-prompt modal (already carries this testid)",
-      "file": "src/static/chrome.js"
-    },
-    {
-      "id": "ui:theme-toggle",
-      "testid": "theme-toggle",
-      "description": "theme cycle button (already carries this testid)",
-      "file": "src/static/chrome.js"
-    },
-    {
-      "id": "ui:system-prompt-input",
-      "testid": "system-prompt-input",
-      "description": "textarea inside the settings modal",
-      "file": "src/static/chrome.js"
-    },
-    {
-      "id": "ui:settings-save",
-      "testid": "settings-save",
-      "description": "settings modal Save button",
-      "file": "src/static/chrome.js"
-    },
-    {
-      "id": "ui:settings-cancel",
-      "testid": "settings-cancel",
-      "description": "settings modal Cancel button",
-      "file": "src/static/chrome.js"
-    },
-    {
-      "id": "ui:status-strip",
-      "testid": "status-strip",
-      "description": "footer status strip (model / RAM / tok-s)",
-      "file": "src/static/app.js"
-    },
-    {
-      "id": "ui:thread-rename-btn",
-      "testid": "thread-rename-btn",
-      "description": "per-thread rename button in the sidebar (one per thread)",
-      "file": "src/static/threads.js"
-    },
-    {
-      "id": "ui:thread-delete-btn",
-      "testid": "thread-delete-btn",
-      "description": "per-thread delete button in the sidebar (one per thread)",
-      "file": "src/static/threads.js"
-    },
-    {
-      "id": "ui:thread-rename-input",
-      "testid": "thread-rename-input",
-      "description": "inline rename input that replaces a thread title during rename",
-      "file": "src/static/threads.js"
-    },
-    {
-      "id": "ui:matrix-rain",
-      "testid": "matrix-rain",
-      "description": "full-screen digital-rain canvas backdrop; present and visible ONLY while the matrix theme is active",
-      "file": "src/static/rain.js"
-    },
-    {
-      "id": "ui:terminal-titlebar",
-      "testid": "terminal-titlebar",
-      "description": "terminal window title bar (three window-control dots + session title) at the top of the chat panel; visible ONLY while the phosphor theme is active",
-      "file": "src/static/chrome.js"
-    },
-    {
-      "id": "ui:thread-search-input",
-      "testid": "thread-search-input",
-      "description": "sidebar search box; typing filters the thread list to threads whose title or message content contains the text (case-insensitive); empty restores the full list",
-      "file": "src/static/threads.js"
-    },
-    {
-      "id": "ui:search-hit",
-      "testid": "search-hit",
-      "description": "highlight wrapper around each occurrence of the active sidebar search text inside an opened thread's messages; present ONLY while a search is active",
-      "file": "src/static/threads.js"
-    },
-    {
-      "id": "ui:search-hit-count",
-      "testid": "search-hit-count",
-      "description": "current-position/total counter for search hits in the open thread (e.g. '2/7'); visible only while a search is active",
-      "file": "src/static/threads.js"
-    },
-    {
-      "id": "ui:search-prev-btn",
-      "testid": "search-prev-btn",
-      "description": "moves the current-search-hit selection to the previous hit, wrapping from the first to the last",
-      "file": "src/static/threads.js"
-    },
-    {
-      "id": "ui:search-next-btn",
-      "testid": "search-next-btn",
-      "description": "moves the current-search-hit selection to the next hit, wrapping from the last back to the first",
-      "file": "src/static/threads.js"
-    },
-    {
-      "id": "ui:save-status",
-      "testid": "save-status",
-      "description": "status-strip save indicator: empty while persists succeed; 'not saved' after ordinary failure (AC-75/76); exact 'history changed elsewhere — reload required' after a 409 until reload (AC-147/148)",
-      "file": "src/static/threads.js"
-    },
-    {
-      "id": "ui:history-status",
-      "testid": "history-status",
-      "description": "status-strip history indicator: empty after healthy hydration; 'history unreadable (backup kept)' after quarantine (AC-80/81); exact 'history unavailable — retrying' while initial hydration is failing and retrying (AC-158/159)",
-      "file": "src/static/threads.js"
-    },
-    {
-      "id": "ui:msg-meta",
-      "testid": "msg-meta",
-      "description": "per-bubble meta span; its data-meta attribute carries the hover text: time for today's messages, date + time for past-day messages (AC-83), plus the model name when stored",
-      "file": "src/static/threads.js"
-    },
-    {
-      "id": "ui:web-toggle",
-      "testid": "web-toggle",
-      "description": "composer globe button arming web search for the NEXT message only; default OFF, carries class 'active' while armed, resets to OFF on send (AC-84); disabled while the backend reports web_configured false (AC-90)",
-      "file": "src/static/app.js"
-    },
-    {
-      "id": "ui:msg-sources",
-      "testid": "msg-sources",
-      "description": "container under an assistant reply bubble holding that reply's source links (and the failure notice); present ONLY on web-informed replies (AC-88)",
-      "file": "src/static/threads.js"
-    },
-    {
-      "id": "ui:source-link",
-      "testid": "source-link",
-      "description": "each numbered source anchor inside msg-sources; href = the source URL, opens in a new tab (AC-88)",
-      "file": "src/static/threads.js"
-    },
-    {
-      "id": "ui:web-notice",
-      "testid": "web-notice",
-      "description": "'web search unavailable' span inside msg-sources when the search failed (AC-89); live-render only, never persisted",
-      "file": "src/static/threads.js"
-    },
-    {
-      "id": "ui:current-thread-title",
-      "testid": "current-thread-title",
-      "description": "header display of the current thread's title, between the model selector and the header's right-side controls; click enters inline edit mode (AC-111, AC-113); truncated single-line with native tooltip when long (AC-112)",
-      "file": "src/static/current-chat.js"
-    },
-    {
-      "id": "ui:current-thread-title-input",
-      "testid": "current-thread-title-input",
-      "description": "inline editable input that replaces current-thread-title during header rename; present only in edit mode; Enter commits, Escape reverts, blur commits if non-empty (AC-113..AC-118)",
-      "file": "src/static/current-chat.js"
-    },
-    {
-      "id": "ui:sidebar-resizer",
-      "testid": "sidebar-resizer",
-      "description": "draggable divider between the sidebar and the chat panel (AC-129)",
-      "file": "src/static/sidebar-resize.js"
-    },
-    {
-      "id": "ui:msg-error",
-      "testid": "msg-error",
-      "description": "guidance/error bubble in the chat container (AC-131); distinct from msg-assistant",
-      "file": "src/static/app.js"
-    },
-    {
-      "id": "ui:settings-status",
-      "testid": "settings-status",
-      "description": "settings modal save-failure notice: visible with the exact text `Save failed` while the modal stays open when the settings save fails, so the user is never left believing the system prompt was saved (AC-166)",
-      "file": "src/static/chrome.js"
-    },
-    {
-      "id": "ui:manage-in-vortex",
-      "testid": "manage-in-vortex",
-      "description": "Square button showing 'V', with 'Manage models in Vortex ↗' as tooltip and accessible name; targets http://127.0.0.1:9000/ in a new tab; aria-disabled when the router is unreachable (AC-185/AC-186/AC-302)",
-      "file": "src/static/index.html"
-    },
-    {
-      "id": "ui:active-model-source",
-      "testid": "active-model-source",
-      "description": "Status-strip indicator reading 'via Vortex' for the selected option in an enabled Vortex group, else 'via local'; updates after models load, refresh, thread selection and picker change (AC-187).",
-      "file": "src/static/app.js"
-    },
-    {
-      "id": "ui:attach-btn",
-      "testid": "attach-btn",
-      "file": "src/static/index.html",
-      "description": "Add files or a folder"
-    },
-    {
-      "id": "ui:attachment-input",
-      "testid": "attachment-input",
-      "file": "src/static/index.html",
-      "description": "Multiple file input"
-    },
-    {
-      "id": "ui:attachment-preview",
-      "testid": "attachment-preview",
-      "file": "src/static/attachments.js",
-      "description": "One pending file"
-    },
-    {
-      "id": "ui:attachment-remove",
-      "testid": "attachment-remove",
-      "file": "src/static/attachments.js",
-      "description": "Remove pending file"
-    },
-    {
-      "id": "ui:attachment-error",
-      "testid": "attachment-error",
-      "file": "src/static/attachments.js",
-      "description": "Accessible reason for rejection"
-    },
-    {
-      "id": "ui:attachment-saved",
-      "testid": "attachment-saved",
-      "file": "src/static/attachments.js",
-      "description": "One file label on a sent message"
-    },
-    {
-      "id": "ui:attachment-thumb",
-      "testid": "attachment-thumb",
-      "file": "src/static/attachments.js",
-      "description": "Thumbnail of one pending image"
-    },
-    {
-      "id": "ui:folder-remove",
-      "testid": "folder-remove",
-      "file": "src/static/index.html",
-      "description": "Stop reading the folder, inside its tag"
-    },
-    {
-      "id": "ui:msg-steps",
-      "testid": "msg-steps",
-      "file": "src/static/folder-steps.js",
-      "description": "Lookups made for one reply"
-    },
-    {
-      "id": "ui:folder-chip",
-      "testid": "folder-chip",
-      "file": "src/static/index.html",
-      "description": "Tag naming the connected folder"
-    },
-    {
-      "id": "ui:context-use",
-      "testid": "context-use",
-      "file": "src/static/index.html",
-      "description": "Status-line figure after RAM: how much of the model's context the open chat uses, and the limit alone before the first count (AC-299..AC-301, AC-306, AC-307)"
-    },
-    {
-      "id": "ui:ask-again-btn",
-      "testid": "ask-again-btn",
-      "file": "src/static/answers.js",
-      "description": "Asks the question again; on a reply, or beside a question without an answer (AC-312, AC-319)"
-    },
-    {
-      "id": "ui:answer-menu",
-      "testid": "answer-menu",
-      "file": "src/static/answers.js",
-      "description": "Menu of ready models for asking again (AC-318)"
-    },
-    {
-      "id": "ui:answer-menu-item",
-      "testid": "answer-menu-item",
-      "file": "src/static/answers.js",
-      "description": "One model, or all others, in the ask-again menu (AC-312, AC-314)"
-    },
-    {
-      "id": "ui:answer-bar",
-      "testid": "answer-bar",
-      "file": "src/static/answers.js",
-      "description": "Switcher under a reply with more than one answer (AC-316)"
-    },
-    {
-      "id": "ui:answer-place",
-      "testid": "answer-place",
-      "file": "src/static/answers.js",
-      "description": "Place of the shown answer, as 'n of m' (AC-316)"
-    },
-    {
-      "id": "ui:answer-prev",
-      "testid": "answer-prev",
-      "file": "src/static/answers.js",
-      "description": "Shows the previous answer (AC-316)"
-    },
-    {
-      "id": "ui:answer-next",
-      "testid": "answer-next",
-      "file": "src/static/answers.js",
-      "description": "Shows the next answer (AC-316)"
-    },
-    {
-      "id": "ui:compare-btn",
-      "testid": "compare-btn",
-      "file": "src/static/answers.js",
-      "description": "Opens the compare view (AC-317)"
-    },
-    {
-      "id": "ui:compare-modal",
-      "testid": "compare-modal",
-      "file": "src/static/index.html",
-      "description": "The compare view (AC-317)"
-    },
-    {
-      "id": "ui:compare-close",
-      "testid": "compare-close",
-      "file": "src/static/index.html",
-      "description": "Closes the compare view (AC-317)"
-    },
-    {
-      "id": "ui:compare-column",
-      "testid": "compare-column",
-      "file": "src/static/answers.js",
-      "description": "One answer in the compare view (AC-317)"
-    },
-    {
-      "id": "ui:compare-use",
-      "testid": "compare-use",
-      "file": "src/static/answers.js",
-      "description": "Puts that answer on show (AC-317)"
-    },
-    {
-      "id": "ui:unanswered",
-      "testid": "unanswered",
-      "file": "src/static/answers.js",
-      "description": "Row under a question that has no answer (AC-319)"
-    },
-    {
-      "id": "ui:branch-btn",
-      "testid": "branch-btn",
-      "file": "src/static/answers.js",
-      "description": "Continues from this reply in a new chat (AC-320)"
-    },
-    {
-      "id": "ui:copy-line",
-      "testid": "copy-line",
-      "file": "src/static/threads.js",
-      "description": "Line after the copied part of a copied chat (AC-320)"
-    },
-    {
-      "id": "ui:copy-back",
-      "testid": "copy-back",
-      "file": "src/static/threads.js",
-      "description": "Opens the original of a copied chat (AC-320)"
-    },
-    {
-      "id": "ui:thread-group",
-      "testid": "thread-group",
-      "file": "src/static/threads.js",
-      "description": "Date heading in the chat list (AC-321)"
-    },
-    {
-      "id": "ui:jump-btn",
-      "testid": "jump-btn",
-      "file": "src/static/index.html",
-      "description": "Opens the quick jump (AC-324)"
-    },
-    {
-      "id": "ui:jump-modal",
-      "testid": "jump-modal",
-      "file": "src/static/index.html",
-      "description": "The quick jump (AC-324)"
-    },
-    {
-      "id": "ui:jump-input",
-      "testid": "jump-input",
-      "file": "src/static/index.html",
-      "description": "Search box of the quick jump (AC-324)"
-    },
-    {
-      "id": "ui:jump-row",
-      "testid": "jump-row",
-      "file": "src/static/jump.js",
-      "description": "One result in the quick jump (AC-324)"
     }
   ]
 }
