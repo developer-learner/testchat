@@ -15,6 +15,7 @@ StreamChunk = tuple[str, ...]
 FALLBACK_REPLY = (
     "The language model is currently unavailable. Please try again in a moment."
 )
+EMPTY_REPLY = "The model gave no answer. Please try again."
 
 
 class UpstreamCall:
@@ -177,7 +178,7 @@ def stream_reply(
                         elif tokens_yielded:
                             yield ("done",)
                         else:
-                            yield ("error",)
+                            yield ("error", EMPTY_REPLY)
                         return
 
                     try:
@@ -230,4 +231,4 @@ def stream_reply(
         yield ("error",)
 
 
-__all__ = ["stream_reply", "FALLBACK_REPLY", "UpstreamCall", "current_call"]
+__all__ = ["stream_reply", "FALLBACK_REPLY", "EMPTY_REPLY", "UpstreamCall", "current_call"]

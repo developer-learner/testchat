@@ -20,6 +20,7 @@
       var activeModelSource = document.getElementById('active-model-source');
 
       const MAX_DOC_BYTES = 24000;
+      const MAX_MESSAGE_CHARS = 32000;   // the most the server takes (D-166)
       const MAX_ATTACHMENTS = 4;
       let attachmentsBusy = false;
 
@@ -217,6 +218,13 @@
         if (!again && !modelReady()) {
           appendBubble('Pick a model from the dropdown before sending.', 'error');
           modelSelect.focus();
+          return;
+        }
+
+        const length = Array.from(message).length;   // counted as the server does: an emoji is one
+        if (length > MAX_MESSAGE_CHARS) {
+          composerError('This message is too long: ' + length.toLocaleString('en-US') + ' characters. The most is '
+            + MAX_MESSAGE_CHARS.toLocaleString('en-US') + '. Shorten it, or send it in parts.');
           return;
         }
 
