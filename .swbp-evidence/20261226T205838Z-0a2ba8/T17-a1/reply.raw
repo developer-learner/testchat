@@ -1,0 +1,44 @@
+<<<<<<< SEARCH
+  const FIELDS = ['content', 'ts', 'model', 'sources', 'steps', 'context', 'seconds'];
+=======
+  const FIELDS = ['content', 'ts', 'model', 'sources', 'steps', 'context', 'seconds', 'picture'];
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    const words = window.MD.stripThink(answer.content).split(/\s+/).filter(Boolean).length;
+=======
+    if (answer.picture) return parts.join('');
+    const words = window.MD.stripThink(answer.content).split(/\s+/).filter(Boolean).length;
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+  function readyModels() {
+=======
+  // A picture is asked again of picture models, words of the others.
+  function readyModels(reply) {
+    const pictures = reply ? !!reply.picture : window.Pictures.isModel(el('model-select').value);
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+      return o.value && o.dataset.loaded === 'true' && !o.parentElement.disabled;
+=======
+      return o.value && o.dataset.loaded === 'true' && !o.parentElement.disabled && !!o.dataset.picture === pictures;
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    const known = JSON.stringify(readyModels());
+=======
+    const known = JSON.stringify(readyModels(reply));
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+      const now = JSON.stringify(readyModels());
+=======
+      const now = JSON.stringify(readyModels(reply));
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    const models = readyModels();
+=======
+    const models = readyModels(reply);
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+      column.append(head, body);
+=======
+      if (answer.picture) window.Pictures.show(text, answer);
+      column.append(head, body);
+>>>>>>> REPLACE
