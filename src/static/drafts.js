@@ -1,6 +1,7 @@
 // Text typed but not sent stays with its chat: switching chats, a reload or a
 // closed window no longer moves it to another chat or loses it. Kept in this
-// browser only; files waiting to be sent are not part of it.
+// browser only. Files waiting to be sent stay too, until a reload
+// (attachments.js).
 window.Drafts = (function () {
   const TC = window.TC;
   const STORE_KEY = 'testchat-drafts';
@@ -44,8 +45,17 @@ window.Drafts = (function () {
 
   input.addEventListener('input', function () { save(openId, input.value); });
 
+  // The chat got another id (threads.js, when two windows used the same one).
+  function move(from, to) {
+    const text = read()[from] || '';
+    if (openId === from) openId = to;
+    save(from, '');
+    save(to, text);
+  }
+
   return {
     sync: sync,
+    move: move,
     sent: function () { save(openId, ''); },
     drop: function (id) { save(id, ''); }
   };

@@ -122,15 +122,24 @@
         return bubble;
       }
 
+      // Follow the reply until the user scrolls up to read, and again once they
+      // are back at the bottom. Not judged by the distance from the bottom: a
+      // new paragraph or list item adds more than a line at once.
+      let following = true;
+      let lastTop = 0;
+      function noteScroll() {
+        if (container.scrollHeight - container.scrollTop - container.clientHeight <= 24) following = true;
+        else if (container.scrollTop < lastTop) following = false;
+        lastTop = container.scrollTop;
+      }
+      container.addEventListener('scroll', noteScroll);
+
       function scrollToBottom(force) {
-        if (!force) {
-          // Stick-to-bottom: only repin while the user is already at/near the
-          // bottom. Scrolling up to read must not be fought by the next 30ms
-          // stream tick.
-          var offBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
-          if (offBottom > 24) return;
-        }
+        noteScroll();
+        if (force) following = true;
+        if (!following) return;
         container.scrollTop = container.scrollHeight;
+        lastTop = container.scrollTop;
       }
 
       function renderReply(bubble, text, live) {
@@ -186,7 +195,8 @@
       });
 
       // Stop button
-      sendBtn.addEventListener('click', function () {
+      sendBtn.addEventListener('click', function (e) {
+        if (e.detail > 1) { e.preventDefault(); return; }   // the second half of a double-click on Send
         if (TC.streaming && TC.currentController) TC.currentController.abort();
       });
 
@@ -639,6 +649,8 @@
             const last = currentThread.messages[currentThread.messages.length - 1];
             if (last && last.role === 'user' && userBubble) window.Answers.show(userBubble, currentThread, last);
           }
+          // After the last pieces (sources, buttons) are in place too.
+          if (!again && currentThread.id === TC.activeThreadId) setTimeout(scrollToBottom, 0);
           sendBtn.type = 'submit';
           sendBtn.textContent = 'Send';
           sendBtn.classList.remove('stop');
@@ -879,7 +891,7 @@
             // revision BEFORE any mutation can enqueue (createThread calls
             // persistThreads, which enqueues a PUT that reads _hydratedRevision).
             Threads.setHydratedRevision(data.revision != null ? data.revision : 0);
-            if (data.threads && data.threads.length > 0) {
+            if ((data.threads && data.threads.length > 0) || Threads.hasUnsaved()) {
               // Order by last activity (the server keeps threads in creation
               // order); empty threads count as newest. Stable, so ties keep
               // their stored order.
@@ -896,6 +908,7 @@
                 if (TC.threads[i].id > TC.threadCounter) TC.threadCounter = TC.threads[i].id;
               }
               if (Threads.markHydrated) Threads.markHydrated(TC.threads);
+              Threads.recoverUnsaved();
               // AC-123: open the NEWEST thread — the one the sidebar renders at
               // the top. threads[] is oldest-first, so that is the last element,
               // not the first. No last-opened pin is restored.
@@ -906,7 +919,7 @@
               modelSelect.disabled = false;
               Threads.renderSidebar();
             } else {
-              Threads.createThread(true);
+              Threads.createThread();
             }
             pollStatus();
           })

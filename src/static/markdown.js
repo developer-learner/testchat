@@ -32,6 +32,29 @@ window.MD = (function () {
     return out;
   }
 
+  function tableCells(line) {
+    return line.trim().replace(/^\|/, '').replace(/(^|[^\\])\|$/, '$1').split(/(?<!\\)\|/)
+      .map(function (c) { return c.trim().replace(/\\\|/g, '|'); });
+  }
+
+  // The line under a table's headings, like |---|:---:|. Returns each column's
+  // alignment, or null when these two lines do not start a table.
+  function tableColumns(head, rule) {
+    if (!rule || head.indexOf('|') === -1 || !/^[\s|:-]+$/.test(rule) || rule.indexOf('|') === -1) return null;
+    var marks = tableCells(rule);
+    if (marks.length !== tableCells(head).length || !marks.every(function (c) { return /^:?-+:?$/.test(c); })) return null;
+    return marks.map(function (c) {
+      return c.slice(-1) !== ':' ? '' : c.charAt(0) === ':' ? ' class="mid"' : ' class="end"';
+    });
+  }
+
+  function renderRow(tag, line, columns) {
+    var cells = tableCells(line);
+    return '<tr>' + columns.map(function (at, c) {
+      return '<' + tag + at + '>' + renderInline(cells[c] || '') + '</' + tag + '>';
+    }).join('') + '</tr>';
+  }
+
   function renderBlocks(escaped) {
     var lines = escaped.split('\n');
     var out = '';
@@ -54,6 +77,16 @@ window.MD = (function () {
         i++;
         while (i < lines.length && !/^```/.test(lines[i])) { code.push(lines[i]); i++; }
         out += '<div class="code-block"><button type="button" class="copy-btn">copy</button><pre><code>' + code.join('\n') + '</code></pre></div>';
+        continue;
+      }
+
+      m = tableColumns(line, lines[i + 1]);
+      if (m) {
+        flushPara();
+        out += '<div class="md-table"><table data-testid="reply-table"><thead>' + renderRow('th', line, m) + '</thead><tbody>';
+        for (i += 2; i < lines.length && lines[i].indexOf('|') !== -1; i++) out += renderRow('td', lines[i], m);
+        i--;
+        out += '</tbody></table></div>';
         continue;
       }
 

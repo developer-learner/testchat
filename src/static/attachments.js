@@ -1,22 +1,61 @@
 const MAX_SIZE = 5 * 1024 * 1024;
 const MAX_PER_MESSAGE = 4;
 
-let records = [];
-let busy = false;
-let generation = 0;
+// Files waiting to be sent stay with their chat until they are sent, removed
+// or the page is reloaded. `tray` is the open chat's; an upload keeps the tray
+// it started with, so it lands in its own chat also after a switch.
+const trays = new Map();   // chat id -> tray, for the chats not on screen
+let openId = null;
+let tray = newTray();
 
-function read() {
-    return busy ? null : [...records];
+function newTray() {
+    return { records: [], busy: false };
 }
 
-function reset() {
-    generation++;
-    records = [];
+function read() {
+    return tray.busy ? null : [...tray.records];
+}
+
+function show() {
     error('');
-    busy = false;
     const input = document.querySelector('[data-testid="attachment-input"]');
     if (input) input.value = '';
     render();
+}
+
+function reset() {
+    tray = newTray();
+    show();
+}
+
+// Called whenever the chat list is drawn, which includes every switch.
+function sync() {
+    const id = window.TC.activeThreadId;
+    if (id === openId) return;
+    // Files picked before the chats had loaded go to the chat that opens.
+    if (openId !== null) {
+        trays.set(openId, tray);
+        tray = trays.get(id) || newTray();
+        trays.delete(id);
+        show();
+    }
+    openId = id;
+}
+
+function drop(id) {
+    trays.delete(id);
+    if (id === openId) reset();
+}
+
+// The chat got another id (threads.js).
+function move(from, to) {
+    if (openId === from) openId = to;
+    if (trays.has(from)) trays.set(to, trays.get(from));
+    trays.delete(from);
+}
+
+function waiting() {
+    return tray.busy || tray.records.length > 0;
 }
 
 function error(message) {
@@ -32,16 +71,16 @@ function errorBusy() {
 
 // Put attachments back in the composer after a send that did not go through.
 function restore(list) {
-    if (busy || records.length) return;
-    records = [...list];
+    if (tray.busy || tray.records.length) return;
+    tray.records = [...list];
     render();
 }
 
 function label(file) {
     const span = document.createElement('span');
     span.dataset.testid = 'attachment-saved';
-    span.style.display = 'inline-block';
-    span.style.marginRight = '0.75em';
+    span.style.display = 'block';
+    span.style.marginTop = '0.3em';
     const text = `${file.name} (${file.size} bytes)`;
     if (!file.data) {
         span.textContent = text;
@@ -138,8 +177,8 @@ function render() {
     const list = document.getElementById('attachment-list');
     if (!list) return;
     while (list.firstChild) list.removeChild(list.firstChild);
-    for (let i = 0; i < records.length; i++) {
-        const rec = records[i];
+    for (let i = 0; i < tray.records.length; i++) {
+        const rec = tray.records[i];
         const chip = document.createElement('span');
         chip.dataset.testid = 'attachment-preview';
         chip.style.display = 'inline-flex';
@@ -148,8 +187,9 @@ function render() {
         chip.style.padding = '0.2em 0.5em';
         chip.style.margin = '0.2em';
         chip.style.borderRadius = '1em';
-        chip.style.backgroundColor = 'var(--surface-color, #e0e0e0)';
-        chip.style.color = 'var(--text-color, inherit)';
+        chip.style.backgroundColor = 'var(--muted-bg)';
+        chip.style.color = 'var(--text)';
+        chip.style.border = '1px solid var(--border)';
         chip.style.fontSize = '0.85em';
 
         if (rec.kind === 'image') {
@@ -173,7 +213,7 @@ function render() {
         removeBtn.style.minWidth = '1.5em';
         removeBtn.style.minHeight = '1.5em';
         removeBtn.addEventListener('click', () => {
-            records.splice(i, 1);
+            tray.records.splice(i, 1);
             render();
         });
         chip.appendChild(removeBtn);
@@ -182,7 +222,7 @@ function render() {
     }
 }
 
-async function uploadFile(file, gen) {
+async function uploadFile(file, into) {
     if (!file.name || file.name.length > 180) {
         error(`Invalid filename`);
         return null;
@@ -199,12 +239,9 @@ async function uploadFile(file, gen) {
             body: file,
         });
     } catch (networkErr) {
-        if (gen !== generation) return null;
-        error(`Network error uploading ${file.name}`);
+        if (into === tray) error(`Network error uploading ${file.name}`);
         return null;
     }
-
-    if (gen !== generation) return null;
 
     if (!response.ok) {
         let detail = `Upload failed for ${file.name}`;
@@ -214,7 +251,7 @@ async function uploadFile(file, gen) {
         } catch (parseErr) {
             // use default detail
         }
-        error(detail);
+        if (into === tray) error(detail);
         return null;
     }
 
@@ -222,44 +259,35 @@ async function uploadFile(file, gen) {
     try {
         data = await response.json();
     } catch (parseErr) {
-        error(`Invalid response for ${file.name}`);
+        if (into === tray) error(`Invalid response for ${file.name}`);
         return null;
     }
-
-    if (gen !== generation) return null;
 
     const record = { name: data.name, size: data.size, text: data.text, data: data.data };
     if (data.kind) Object.assign(record, { kind: data.kind, media_type: data.media_type });
     return record;
 }
 
-async function handleFiles(fileList) {
+async function handleFiles(fileList, into = tray) {
     const files = Array.from(fileList);
     if (files.length === 0) return;
 
     const input = document.querySelector('[data-testid="attachment-input"]');
     if (input) input.value = '';
 
-    if (records.length + files.length > MAX_PER_MESSAGE) {
-        error(`Maximum ${MAX_PER_MESSAGE} attachments per message`);
+    if (into.records.length + files.length > MAX_PER_MESSAGE) {
+        if (into === tray) error(`Maximum ${MAX_PER_MESSAGE} attachments per message`);
         return;
     }
 
-    const currentGen = generation;
-    busy = true;
-
+    into.busy = true;
+    if (into === tray) error('');   // about an earlier file
     for (const file of files) {
-        if (currentGen !== generation) break;
-        const record = await uploadFile(file, currentGen);
-        if (currentGen !== generation) break;
-        if (record) {
-            records.push(record);
-        }
+        const record = await uploadFile(file, into);
+        if (record) into.records.push(record);
     }
-
-    if (currentGen !== generation) return;
-
-    busy = false;
+    into.busy = false;
+    if (into !== tray) return;
     const shown = document.querySelector('[data-testid="attachment-error"]');
     if (shown && shown.textContent === BUSY_MESSAGE) error('');
     render();
@@ -268,7 +296,7 @@ async function handleFiles(fileList) {
 // One Mac window for files or a folder. Where the server cannot open it, the
 // browser's own picker (files only) is used instead.
 async function choose(button, fileInput) {
-    const gen = generation;
+    const into = tray;
     const connectFolder = window.Folder.forOpenChat();
     button.disabled = true;
     error('');
@@ -280,15 +308,14 @@ async function choose(button, fileInput) {
         }
         const chosen = await response.json();
         if (!response.ok) {
-            if (gen === generation) error(chosen.detail);
+            if (into === tray) error(chosen.detail);
             return;
         }
         if (chosen.folder) connectFolder(chosen.folder.path);
-        if (gen !== generation) return;
         await handleFiles(chosen.files.map((f) =>
-            new File([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))], f.name)));
+            new File([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))], f.name)), into);
     } catch (pickErr) {
-        if (gen === generation) error('Could not open the file window. Is Testchat running?');
+        if (into === tray) error('Could not open the file window. Is Testchat running?');
     } finally {
         button.disabled = false;
     }
@@ -335,6 +362,7 @@ try {
     // Composer controls absent — standalone import is allowed
 }
 
-window.Attachments = { read, reset, restore, label, documentsFor, imagesFor, error, errorBusy };
+window.Attachments = { read, reset, restore, label, documentsFor, imagesFor, error, errorBusy, sync, drop, move, waiting };
+if (window.TC) openId = window.TC.activeThreadId;
 
 export { read, reset, restore, label, documentsFor, imagesFor, error, errorBusy };
