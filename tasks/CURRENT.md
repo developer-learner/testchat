@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-26 — Clear reasons for two failures (v157, ratify)
+
+- **CEO request:** fix two misleading messages the overnight tester found. A message over
+  32,000 characters got "something went wrong"; an empty answer got "currently unavailable".
+- **Fixed direct (D-132)** in `274bc13`: the page checks the length first, says it, and keeps the
+  text; an empty answer says "The model gave no answer." The server's limit is unchanged.
+- **Frozen as v157** (run `20261226T024527Z-82a739`): `AC-330`, `AC-331`, 1 new case and 1 changed, no
+  source change; both fail on `9625080`.
+- **Checked:** full suite in the VM and `385/385` on the Mac; both failures replayed with a pretend model.
+
 ## 2026-12-26 — Long chats go on (v156, ratify)
 
 - **CEO request:** fix the fault the overnight tester found. From the 52nd question on, every
