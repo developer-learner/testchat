@@ -1,0 +1,17 @@
+<<<<<<< SEARCH
+  <link rel="stylesheet" href="/static/jump.css">
+</head>
+=======
+  <link rel="stylesheet" href="/static/jump.css">
+  <link rel="stylesheet" href="/static/pictures.css">
+</head>
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+  <script src="/static/folder.js"></script>
+  <script src="/static/answers.js"></script>
+=======
+  <script src="/static/folder.js"></script>
+  <script src="/static/pictures.js"></script>
+  <script src="/static/answers.js"></script>
+>>>>>>> REPLACE
