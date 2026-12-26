@@ -127,6 +127,7 @@ tests/test_ui_answers.py::test_stop_and_switching_chats_during_a_repeat[chromium
 tests/test_ui_answers.py::test_delete_says_how_many_answers_go[chromium]
 tests/test_ui_answers.py::test_search_ignores_the_switcher[chromium]
 tests/test_ui_answers.py::test_menu_shows_a_model_started_since_the_page_loaded[chromium]
+tests/test_ui_answers.py::test_too_long_message_says_so_and_is_kept[chromium]
 tests/test_ui_attachment_fallback.py::test_saved_labels_without_composer_module[chromium]
 tests/test_ui_attachment_images.py::test_image_preview_and_send[chromium]
 tests/test_ui_attachment_images.py::test_image_kept_for_follow_ups[chromium]

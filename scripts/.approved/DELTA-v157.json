@@ -1,0 +1,29 @@
+{
+  "changed_contract_ids": [
+    "ui:msg-edit-btn",
+    "ui:msg-edit-input",
+    "ui:msg-edit-send"
+  ],
+  "changed_tests": [
+    "tests/test_llm_service.py::TestM3StreamReplyCarried::test_empty_stream_yields_error_not_done",
+    "tests/test_ui_answers.py::test_too_long_message_says_so_and_is_kept[chromium]"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [],
+  "inventory_files": [
+    "src/static/app.js",
+    "src/services/llm.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": [
+      "src/static/app.js",
+      "src/services/llm.py"
+    ],
+    "prototype_refs": {},
+    "modules": {}
+  }
+}

@@ -131,7 +131,7 @@ class TestM3StreamReplyCarried:
         _setup_env(monkeypatch, httpserver)
         _expect_post(httpserver, _sse_done())
         chunks = _collect(stream_reply("Hello"))
-        assert chunks == [("error",)]
+        assert chunks == [("error", "The model gave no answer. Please try again.")]  # AC-331
 
     def test_config_read_at_call_time(
         self, httpserver: HTTPServer, monkeypatch

@@ -296,3 +296,39 @@ def test_menu_shows_a_model_started_since_the_page_loaded(page: Page, chat):
     ready.clear()
     page.get_by_test_id("ask-again-btn").click()
     expect(page.get_by_test_id("answer-menu")).to_have_text("No model is ready. Start one in Vortex.")
+
+
+def test_too_long_message_says_so_and_is_kept(page: Page, app_url, hydrated):
+    """AC-330. Uses the real server, because the server sets the limit."""
+    asked: list[str] = []
+    page.on("request", lambda r: asked.append(r.url) if r.url.endswith("/api/v1/chat") else None)
+    page.goto(app_url)
+    hydrated()
+    page.get_by_test_id("model-select").select_option("beta-model")
+    box, send, note = (page.get_by_test_id(t) for t in ("message-input", "send-btn", "attachment-error"))
+    too_long = "😀" + "a" * 32_000
+    box.fill(too_long)
+    send.click()
+    expect(note).to_have_text(
+        "This message is too long: 32,001 characters. The most is 32,000. Shorten it, or send it in parts.")
+    expect(box).to_have_value(too_long)
+    expect(page.get_by_test_id("msg-user")).to_have_count(0)
+    assert asked == []
+
+    longest = too_long[:-1]     # exactly the limit; the browser counts the emoji as two
+    box.fill(longest)
+    with page.expect_response("**/api/v1/chat") as answer:
+        send.click()
+    assert answer.value.status == 200
+    expect(note).to_have_text("")
+    expect(page.get_by_test_id("msg-assistant")).to_contain_text("Hello there")
+    expect(send).to_have_text("Send")
+
+    page.get_by_test_id("msg-user").hover()
+    page.get_by_test_id("msg-edit-btn").click()
+    page.get_by_test_id("msg-edit-input").fill(too_long)
+    page.get_by_test_id("msg-edit-send").click()
+    expect(note).to_contain_text("32,001 characters")
+    expect(page.get_by_test_id("msg-edit-input")).to_have_value(too_long)
+    expect(page.get_by_test_id("msg-assistant")).to_have_count(1)
+    assert len(asked) == 1
