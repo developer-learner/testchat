@@ -1,0 +1,107 @@
+{
+  "changed_contract_ids": [
+    "route:GET /api/v1/pictures/{picture_id}",
+    "schema:Answer",
+    "schema:ModelInfo",
+    "schema:ThreadSnapshot",
+    "src.services.pictures",
+    "ui:picture-save",
+    "ui:picture-view",
+    "ui:reply-picture"
+  ],
+  "changed_tests": [
+    "tests/test_pictures.py::test_a_chat_model_is_not_asked",
+    "tests/test_pictures.py::test_a_failed_drawing_says_so_and_leaves_nothing",
+    "tests/test_pictures.py::test_a_message_becomes_a_picture",
+    "tests/test_pictures.py::test_a_picture_is_saved_with_its_chat",
+    "tests/test_pictures.py::test_models_are_listed_only_when_named_and_installed",
+    "tests/test_pictures.py::test_only_drawn_pictures_are_served",
+    "tests/test_pictures.py::test_pictures_are_drawn_one_at_a_time",
+    "tests/test_pictures.py::test_stopping_ends_the_drawing",
+    "tests/test_pictures.py::test_too_little_memory_is_said_before_drawing",
+    "tests/test_pictures.py::test_unknown_memory_does_not_stop_a_drawing",
+    "tests/test_ui_pictures.py::test_a_chat_model_is_told_what_was_drawn",
+    "tests/test_ui_pictures.py::test_a_failure_says_why_and_can_be_asked_again",
+    "tests/test_ui_pictures.py::test_a_missing_picture_says_so",
+    "tests/test_ui_pictures.py::test_a_picture_model_is_never_picked_for_the_user",
+    "tests/test_ui_pictures.py::test_ask_see_enlarge_save_and_reload",
+    "tests/test_ui_pictures.py::test_draw_again_with_the_other_model_and_compare",
+    "tests/test_ui_pictures.py::test_files_are_refused_by_a_picture_model",
+    "tests/test_ui_pictures.py::test_stop_ends_the_drawing",
+    "tests/test_ui_pictures.py::test_the_picture_is_served_to_the_page",
+    "tests/test_ui_pictures.py::test_words_are_asked_again_of_chat_models_only"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/services/picture_models.py",
+    "src/services/picture_run.py",
+    "src/services/pictures.py",
+    "src/api/pictures.py",
+    "src/main.py",
+    "src/api/threads.py",
+    "src/api/models.py",
+    "src/api/chat.py",
+    "src/static/pictures.css",
+    "src/static/pictures.js",
+    "src/static/index.html",
+    "src/static/catalog.js",
+    "src/static/answers.js",
+    "src/static/threads.js",
+    "src/static/app.js"
+  ],
+  "inventory_files": [
+    "src/services/picture_models.py",
+    "src/services/picture_run.py",
+    "src/services/pictures.py",
+    "src/api/pictures.py",
+    "src/main.py",
+    "src/api/threads.py",
+    "src/api/models.py",
+    "src/api/chat.py",
+    "src/static/pictures.css",
+    "src/static/pictures.js",
+    "src/static/index.html",
+    "src/static/catalog.js",
+    "src/static/answers.js",
+    "src/static/threads.js",
+    "src/static/app.js"
+  ],
+  "file_rules": {
+    "smoke_checks": {
+      "src/services/picture_models.py": "grep -q 'def available' src/services/picture_models.py",
+      "src/services/picture_run.py": "grep -q 'def run' src/services/picture_run.py",
+      "src/api/pictures.py": "grep -q 'def picture_reply' src/api/pictures.py",
+      "src/static/pictures.css": "grep -q 'picture-open' src/static/pictures.css",
+      "src/static/pictures.js": "grep -q 'window.Pictures' src/static/pictures.js",
+      "src/static/index.html": "grep -q 'pictures.js' src/static/index.html",
+      "src/static/threads.js": "grep -q 'Pictures.show' src/static/threads.js"
+    },
+    "no_edit_files": {},
+    "prototype_refs": {},
+    "modules": {
+      "src/services/picture_models.py": {
+        "exports": [
+          "PictureModel",
+          "command_path",
+          "available",
+          "rows"
+        ]
+      },
+      "src/services/picture_run.py": {
+        "exports": [
+          "run"
+        ]
+      },
+      "src/services/pictures.py": {
+        "exports": [
+          "PictureError",
+          "find",
+          "draw"
+        ]
+      }
+    }
+  }
+}

@@ -1,18 +1,40 @@
 {
   "files": [
-    "src/static/app.js",
+    "src/services/picture_models.py",
+    "src/services/picture_run.py",
+    "src/services/pictures.py",
+    "src/api/pictures.py",
+    "src/main.py",
+    "src/api/threads.py",
+    "src/api/models.py",
+    "src/api/chat.py",
+    "src/static/pictures.css",
+    "src/static/pictures.js",
+    "src/static/index.html",
+    "src/static/catalog.js",
+    "src/static/answers.js",
     "src/static/threads.js",
-    "src/static/attachments.js",
-    "src/static/markdown.js"
+    "src/static/app.js"
   ],
-  "changed_files": [],
-  "no_edit_files": [
-    "src/static/app.js",
+  "changed_files": [
+    "src/services/picture_models.py",
+    "src/services/picture_run.py",
+    "src/services/pictures.py",
+    "src/api/pictures.py",
+    "src/main.py",
+    "src/api/threads.py",
+    "src/api/models.py",
+    "src/api/chat.py",
+    "src/static/pictures.css",
+    "src/static/pictures.js",
+    "src/static/index.html",
+    "src/static/catalog.js",
+    "src/static/answers.js",
     "src/static/threads.js",
-    "src/static/attachments.js",
-    "src/static/markdown.js"
+    "src/static/app.js"
   ],
-  "erd_version": 158,
+  "no_edit_files": [],
+  "erd_version": 159,
   "entry_points": [
     "src.main:app",
     "src.services.llm",
@@ -53,26 +75,393 @@
     "src.services.vision",
     "src.services.imaging",
     "src.services.xlsx",
-    "src.services.folder_tools"
+    "src.services.folder_tools",
+    "src.services.pictures"
   ],
   "test_mapping": {
-    "tests/test_ui_seven_users.py::test_a_long_reply_is_followed_until_the_user_scrolls_up": "src/static/app.js",
-    "tests/test_ui_seven_users.py::test_double_clicking_send_sends_once_and_gets_its_answer": "src/static/app.js",
-    "tests/test_ui_seven_users.py::test_an_unsaved_message_is_saved_once_the_server_is_back": "src/static/threads.js",
-    "tests/test_ui_seven_users.py::test_an_unsaved_message_survives_a_reload": "src/static/threads.js",
-    "tests/test_ui_seven_users.py::test_new_chats_in_two_windows_are_both_kept": "src/static/threads.js",
-    "tests/test_ui_seven_users.py::test_one_chat_written_in_two_windows_keeps_both_sides": "src/static/threads.js",
-    "tests/test_ui_seven_users.py::test_new_chat_does_not_pile_up_empty_chats": "src/static/threads.js",
-    "tests/test_ui_seven_users.py::test_a_search_without_hits_says_so_and_new_chat_ends_it": "src/static/threads.js",
-    "tests/test_ui_seven_users.py::test_files_wait_with_their_chat": "src/static/attachments.js",
-    "tests/test_ui_seven_users.py::test_an_upload_lands_in_the_chat_it_was_started_in": "src/static/attachments.js",
-    "tests/test_ui_seven_users.py::test_an_attached_file_is_readable_in_every_theme": "src/static/attachments.js",
-    "tests/test_ui_seven_users.py::test_an_old_file_refusal_goes_when_a_good_file_is_attached": "src/static/attachments.js",
-    "tests/test_ui_seven_users.py::test_a_table_is_shown_as_a_table": "src/static/markdown.js",
-    "tests/test_ui_folder.py::test_folder_removed_while_the_page_loads_stays_removed": "src/static/attachments.js"
+    "tests/test_pictures.py::test_models_are_listed_only_when_named_and_installed": "src/api/models.py",
+    "tests/test_pictures.py::test_a_message_becomes_a_picture": "src/api/chat.py",
+    "tests/test_pictures.py::test_a_chat_model_is_not_asked": "src/api/chat.py",
+    "tests/test_pictures.py::test_a_failed_drawing_says_so_and_leaves_nothing": "src/api/chat.py",
+    "tests/test_pictures.py::test_too_little_memory_is_said_before_drawing": "src/api/chat.py",
+    "tests/test_pictures.py::test_unknown_memory_does_not_stop_a_drawing": "src/api/chat.py",
+    "tests/test_pictures.py::test_pictures_are_drawn_one_at_a_time": "src/api/chat.py",
+    "tests/test_pictures.py::test_stopping_ends_the_drawing": "src/services/pictures.py",
+    "tests/test_pictures.py::test_only_drawn_pictures_are_served": "src/main.py",
+    "tests/test_pictures.py::test_a_picture_is_saved_with_its_chat": "src/api/threads.py",
+    "tests/test_ui_pictures.py::test_a_picture_model_is_never_picked_for_the_user": "src/static/catalog.js",
+    "tests/test_ui_pictures.py::test_ask_see_enlarge_save_and_reload": "src/static/app.js",
+    "tests/test_ui_pictures.py::test_stop_ends_the_drawing": "src/static/app.js",
+    "tests/test_ui_pictures.py::test_a_failure_says_why_and_can_be_asked_again": "src/static/app.js",
+    "tests/test_ui_pictures.py::test_a_missing_picture_says_so": "src/static/app.js",
+    "tests/test_ui_pictures.py::test_draw_again_with_the_other_model_and_compare": "src/static/app.js",
+    "tests/test_ui_pictures.py::test_words_are_asked_again_of_chat_models_only": "src/static/answers.js",
+    "tests/test_ui_pictures.py::test_files_are_refused_by_a_picture_model": "src/static/app.js",
+    "tests/test_ui_pictures.py::test_a_chat_model_is_told_what_was_drawn": "src/static/app.js",
+    "tests/test_ui_pictures.py::test_the_picture_is_served_to_the_page": "src/static/app.js"
   },
-  "smoke_checks": {},
-  "host_checks": [],
+  "smoke_checks": {
+    "src/services/picture_models.py": "grep -q 'def available' src/services/picture_models.py",
+    "src/services/picture_run.py": "grep -q 'def run' src/services/picture_run.py",
+    "src/api/pictures.py": "grep -q 'def picture_reply' src/api/pictures.py",
+    "src/static/pictures.css": "grep -q 'picture-open' src/static/pictures.css",
+    "src/static/pictures.js": "grep -q 'window.Pictures' src/static/pictures.js",
+    "src/static/index.html": "grep -q 'pictures.js' src/static/index.html",
+    "src/static/threads.js": "grep -q 'Pictures.show' src/static/threads.js"
+  },
+  "routes": [
+    {
+      "id": "route:GET /",
+      "method": "GET",
+      "path": "/",
+      "file": "src/main.py"
+    },
+    {
+      "id": "route:POST /api/v1/chat",
+      "method": "POST",
+      "path": "/api/v1/chat",
+      "file": "src/api/chat.py"
+    },
+    {
+      "id": "route:GET /api/v1/models",
+      "method": "GET",
+      "path": "/api/v1/models",
+      "file": "src/api/models.py"
+    },
+    {
+      "id": "route:GET /static/{path}",
+      "method": "GET",
+      "path": "/static/{path}",
+      "file": "src/main.py"
+    },
+    {
+      "id": "route:GET /api/v1/threads",
+      "method": "GET",
+      "path": "/api/v1/threads",
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "route:PUT /api/v1/threads",
+      "method": "PUT",
+      "path": "/api/v1/threads",
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "route:DELETE /api/v1/threads",
+      "method": "DELETE",
+      "path": "/api/v1/threads",
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "route:GET /api/v1/settings",
+      "method": "GET",
+      "path": "/api/v1/settings",
+      "file": "src/api/settings.py"
+    },
+    {
+      "id": "route:PUT /api/v1/settings",
+      "method": "PUT",
+      "path": "/api/v1/settings",
+      "file": "src/api/settings.py"
+    },
+    {
+      "id": "route:GET /api/v1/status",
+      "method": "GET",
+      "path": "/api/v1/status",
+      "file": "src/api/status.py"
+    },
+    {
+      "id": "route:PUT /api/v1/threads/{thread_id}",
+      "method": "PUT",
+      "path": "/api/v1/threads/{thread_id}",
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "route:DELETE /api/v1/threads/{thread_id}",
+      "method": "DELETE",
+      "path": "/api/v1/threads/{thread_id}",
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "route:POST /api/v1/attachments",
+      "method": "POST",
+      "path": "/api/v1/attachments",
+      "file": "src/api/chat.py"
+    },
+    {
+      "id": "route:POST /api/v1/folders/check",
+      "method": "POST",
+      "path": "/api/v1/folders/check",
+      "file": "src/api/folders.py"
+    },
+    {
+      "id": "route:POST /api/v1/folders/pick",
+      "method": "POST",
+      "path": "/api/v1/folders/pick",
+      "file": "src/api/folders.py"
+    },
+    {
+      "id": "route:GET /api/v1/context-sizes",
+      "method": "GET",
+      "path": "/api/v1/context-sizes",
+      "file": "src/api/models.py"
+    },
+    {
+      "id": "route:GET /api/v1/pictures/{picture_id}",
+      "method": "GET",
+      "path": "/api/v1/pictures/{picture_id}",
+      "file": "src/api/pictures.py"
+    }
+  ],
+  "schemas": [
+    {
+      "id": "schema:ChatRequest",
+      "fields": {
+        "message": "string",
+        "history": "array of HistoryEntry, optional, default []",
+        "model": "string, optional, default null",
+        "web": "boolean, optional, default false — when true the backend performs one Tavily search before the LLM call (AC-86)",
+        "model_identity": "optional string, default null",
+        "documents": "optional ordered list of {name, text} from this thread",
+        "folder": "optional string, absolute path of the chat's connected folder"
+      },
+      "file": "src/api/chat.py"
+    },
+    {
+      "id": "schema:HistoryEntry",
+      "fields": {
+        "role": "string, literal 'user' or 'assistant'",
+        "content": "string"
+      },
+      "file": "src/api/chat.py"
+    },
+    {
+      "id": "schema:SourceLink",
+      "fields": {
+        "title": "string",
+        "url": "string"
+      },
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "schema:SSESources",
+      "fields": {
+        "event": "literal 'sources' — emitted at most once, BEFORE any token event, only when the request had web=true",
+        "sources": "array of {n: integer 1-based, title, url}; empty on search failure",
+        "notice": "string, present only on search failure: 'web search unavailable' (AC-89)"
+      },
+      "file": "src/api/chat.py"
+    },
+    {
+      "id": "schema:SSEToken",
+      "fields": {
+        "event": "literal 'token'",
+        "content": "string"
+      },
+      "file": "src/api/chat.py"
+    },
+    {
+      "id": "schema:SSEThink",
+      "fields": {
+        "event": "literal 'think'",
+        "content": "string"
+      },
+      "file": "src/api/chat.py"
+    },
+    {
+      "id": "schema:SSEDone",
+      "fields": {
+        "event": "literal 'done'"
+      },
+      "file": "src/api/chat.py"
+    },
+    {
+      "id": "schema:SSEError",
+      "fields": {
+        "event": "literal 'error'",
+        "message": "string"
+      },
+      "file": "src/api/chat.py"
+    },
+    {
+      "id": "schema:ModelInfo",
+      "fields": {
+        "id": "string",
+        "source": "string, literal 'lmstudio', 'router' or 'image' (a picture model on this Mac)",
+        "identity": "optional string, default null",
+        "display_name": "optional string, default null",
+        "quant": "optional string, default null",
+        "engine": "optional string, default null",
+        "runtime": "optional string, default null"
+      },
+      "file": "src/api/models.py"
+    },
+    {
+      "id": "schema:ModelsListResponse",
+      "fields": {
+        "models": "array of ModelInfo",
+        "router": "RouterStatus"
+      },
+      "file": "src/api/models.py"
+    },
+    {
+      "id": "schema:ThreadSnapshot",
+      "fields": {
+        "id": "integer",
+        "title": "string",
+        "messages": "array of HistoryEntry (role: \"user\"|\"assistant\", content, ts, model, optional sources: array of SourceLink — absent, never empty-list, when the message had no web sources) User messages may carry attachments: array of Attachment. Assistant messages may carry steps: array of string, the folder lookups made. An assistant message may carry seconds (number), others: array of Answer (the answers not on show, oldest first) and pick (integer, place of the shown one among them). A message may carry copied_from: {id, title} of the chat it was copied from. An assistant message may carry picture: 32 hex characters, the name of a drawn picture.",
+        "model": "string, may be empty",
+        "locked": "boolean",
+        "revision": "integer >= 0, optional — this thread's accepted per-thread revision; absent means 0 (never saved per thread)",
+        "folder": "optional string, absolute path of the connected folder"
+      },
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "schema:ThreadsPayload",
+      "fields": {
+        "revision": "integer >= 0, required expected current persisted generation",
+        "threads": "array of ThreadSnapshot"
+      },
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "schema:ThreadsRevisionPrecondition",
+      "fields": {
+        "revision": "integer >= 0, required expected current persisted generation"
+      },
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "schema:ThreadsListResponse",
+      "fields": {
+        "threads": "array of ThreadSnapshot",
+        "revision": "integer >= 0, current persisted generation",
+        "quarantined": "boolean — true while a quarantined (unreadable) snapshot file sits beside the data file"
+      },
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "schema:ThreadsMutationResponse",
+      "fields": {
+        "status": "string, literal 'ok'",
+        "revision": "integer >= 1, newly accepted persisted generation"
+      },
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "schema:RevisionConflictResponse",
+      "fields": {
+        "error": "string, literal 'revision_conflict'",
+        "current_revision": "integer >= 0, authoritative persisted generation"
+      },
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "schema:StatusResponse",
+      "fields": {
+        "ram_used_gb": "number",
+        "ram_total_gb": "number",
+        "web_configured": "boolean — true iff TAVILY_API_KEY is set (AC-90)"
+      },
+      "file": "src/api/status.py"
+    },
+    {
+      "id": "schema:RouterStatus",
+      "fields": {
+        "configured": "boolean",
+        "reachable": "boolean"
+      },
+      "file": "src/api/models.py"
+    },
+    {
+      "id": "schema:ThreadSavePayload",
+      "fields": {
+        "revision": "integer >= 0, required — the thread's expected current per-thread revision (0 when not yet stored)",
+        "thread": "ThreadSnapshot whose id equals the path thread_id"
+      },
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "schema:ThreadSaveResponse",
+      "fields": {
+        "status": "string, literal 'ok'",
+        "revision": "integer >= 1, the thread's newly accepted per-thread revision"
+      },
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "schema:ThreadDeleteResponse",
+      "fields": {
+        "status": "string, literal 'ok'"
+      },
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "schema:Attachment",
+      "file": "src/services/attachments.py",
+      "fields": {
+        "name": "safe filename",
+        "size": "positive byte length",
+        "text": "nonempty extracted string",
+        "data": "standard base64 original"
+      }
+    },
+    {
+      "id": "schema:FolderPath",
+      "fields": {
+        "path": "string"
+      },
+      "file": "src/api/folders.py"
+    },
+    {
+      "id": "schema:FolderCheck",
+      "fields": {
+        "path": "string, resolved",
+        "name": "string",
+        "files": "integer",
+        "more": "boolean, true when the count was cut at 5000"
+      },
+      "file": "src/api/folders.py"
+    },
+    {
+      "id": "schema:FolderPick",
+      "fields": {
+        "folder": "FolderCheck or null",
+        "files": "array of {name: string, data: standard base64}"
+      },
+      "file": "src/api/folders.py"
+    },
+    {
+      "id": "schema:ContextUse",
+      "fields": {
+        "used": "integer, at least 0",
+        "max": "positive integer or null when the context size is not known"
+      },
+      "file": "src/api/threads.py"
+    },
+    {
+      "id": "schema:ContextSizesResponse",
+      "fields": {
+        "sizes": "object: model id to positive integer context size; models without a known size are absent"
+      },
+      "file": "src/api/models.py"
+    },
+    {
+      "id": "schema:Answer",
+      "file": "src/api/threads.py",
+      "fields": {
+        "content": "string",
+        "ts": "number",
+        "model": "string",
+        "sources": "optional array of SourceLink",
+        "steps": "optional array of string",
+        "context": "optional ContextUse",
+        "seconds": "optional number >= 0, how long the answer took",
+        "picture": "optional string, 32 hex characters, the name of a drawn picture"
+      }
+    }
+  ],
   "ui": [
     {
       "id": "ui:new-thread-btn",
@@ -547,8 +936,48 @@
       "testid": "reply-table",
       "description": "a table inside a reply (AC-338)",
       "file": "src/static/markdown.js"
+    },
+    {
+      "id": "ui:reply-picture",
+      "testid": "reply-picture",
+      "file": "src/static/pictures.js",
+      "description": "A picture in a reply (AC-342)"
+    },
+    {
+      "id": "ui:picture-save",
+      "testid": "picture-save",
+      "file": "src/static/pictures.js",
+      "description": "Downloads the picture (AC-346)"
+    },
+    {
+      "id": "ui:picture-view",
+      "testid": "picture-view",
+      "file": "src/static/pictures.js",
+      "description": "The picture shown larger (AC-346)"
     }
   ],
+  "modules": {
+    "src/services/picture_models.py": {
+      "exports": [
+        "PictureModel",
+        "command_path",
+        "available",
+        "rows"
+      ]
+    },
+    "src/services/picture_run.py": {
+      "exports": [
+        "run"
+      ]
+    },
+    "src/services/pictures.py": {
+      "exports": [
+        "PictureError",
+        "find",
+        "draw"
+      ]
+    }
+  },
   "externals": [
     {
       "id": "external:vortex-tool-calls",
@@ -557,7 +986,6 @@
       "notes": "Captured 2026-12-22. Each call opens with index, id and name; its arguments follow in fragments by index. Reasoning deltas come first."
     }
   ],
-  "modules": {},
   "module_boundaries": {
     "src/services/attachments.py": {
       "responsibility": "Validate and extract one local document",
@@ -643,352 +1071,7 @@
       }
     }
   },
-  "routes": [
-    {
-      "id": "route:GET /",
-      "method": "GET",
-      "path": "/",
-      "file": "src/main.py"
-    },
-    {
-      "id": "route:POST /api/v1/chat",
-      "method": "POST",
-      "path": "/api/v1/chat",
-      "file": "src/api/chat.py"
-    },
-    {
-      "id": "route:GET /api/v1/models",
-      "method": "GET",
-      "path": "/api/v1/models",
-      "file": "src/api/models.py"
-    },
-    {
-      "id": "route:GET /static/{path}",
-      "method": "GET",
-      "path": "/static/{path}",
-      "file": "src/main.py"
-    },
-    {
-      "id": "route:GET /api/v1/threads",
-      "method": "GET",
-      "path": "/api/v1/threads",
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "route:PUT /api/v1/threads",
-      "method": "PUT",
-      "path": "/api/v1/threads",
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "route:DELETE /api/v1/threads",
-      "method": "DELETE",
-      "path": "/api/v1/threads",
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "route:GET /api/v1/settings",
-      "method": "GET",
-      "path": "/api/v1/settings",
-      "file": "src/api/settings.py"
-    },
-    {
-      "id": "route:PUT /api/v1/settings",
-      "method": "PUT",
-      "path": "/api/v1/settings",
-      "file": "src/api/settings.py"
-    },
-    {
-      "id": "route:GET /api/v1/status",
-      "method": "GET",
-      "path": "/api/v1/status",
-      "file": "src/api/status.py"
-    },
-    {
-      "id": "route:PUT /api/v1/threads/{thread_id}",
-      "method": "PUT",
-      "path": "/api/v1/threads/{thread_id}",
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "route:DELETE /api/v1/threads/{thread_id}",
-      "method": "DELETE",
-      "path": "/api/v1/threads/{thread_id}",
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "route:POST /api/v1/attachments",
-      "method": "POST",
-      "path": "/api/v1/attachments",
-      "file": "src/api/chat.py"
-    },
-    {
-      "id": "route:POST /api/v1/folders/check",
-      "method": "POST",
-      "path": "/api/v1/folders/check",
-      "file": "src/api/folders.py"
-    },
-    {
-      "id": "route:POST /api/v1/folders/pick",
-      "method": "POST",
-      "path": "/api/v1/folders/pick",
-      "file": "src/api/folders.py"
-    },
-    {
-      "id": "route:GET /api/v1/context-sizes",
-      "method": "GET",
-      "path": "/api/v1/context-sizes",
-      "file": "src/api/models.py"
-    }
-  ],
-  "schemas": [
-    {
-      "id": "schema:ChatRequest",
-      "fields": {
-        "message": "string",
-        "history": "array of HistoryEntry, optional, default []",
-        "model": "string, optional, default null",
-        "web": "boolean, optional, default false — when true the backend performs one Tavily search before the LLM call (AC-86)",
-        "model_identity": "optional string, default null",
-        "documents": "optional ordered list of {name, text} from this thread",
-        "folder": "optional string, absolute path of the chat's connected folder"
-      },
-      "file": "src/api/chat.py"
-    },
-    {
-      "id": "schema:HistoryEntry",
-      "fields": {
-        "role": "string, literal 'user' or 'assistant'",
-        "content": "string"
-      },
-      "file": "src/api/chat.py"
-    },
-    {
-      "id": "schema:SourceLink",
-      "fields": {
-        "title": "string",
-        "url": "string"
-      },
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "schema:SSESources",
-      "fields": {
-        "event": "literal 'sources' — emitted at most once, BEFORE any token event, only when the request had web=true",
-        "sources": "array of {n: integer 1-based, title, url}; empty on search failure",
-        "notice": "string, present only on search failure: 'web search unavailable' (AC-89)"
-      },
-      "file": "src/api/chat.py"
-    },
-    {
-      "id": "schema:SSEToken",
-      "fields": {
-        "event": "literal 'token'",
-        "content": "string"
-      },
-      "file": "src/api/chat.py"
-    },
-    {
-      "id": "schema:SSEThink",
-      "fields": {
-        "event": "literal 'think'",
-        "content": "string"
-      },
-      "file": "src/api/chat.py"
-    },
-    {
-      "id": "schema:SSEDone",
-      "fields": {
-        "event": "literal 'done'"
-      },
-      "file": "src/api/chat.py"
-    },
-    {
-      "id": "schema:SSEError",
-      "fields": {
-        "event": "literal 'error'",
-        "message": "string"
-      },
-      "file": "src/api/chat.py"
-    },
-    {
-      "id": "schema:ModelInfo",
-      "fields": {
-        "id": "string",
-        "source": "string, literal 'lmstudio' or 'router' (v129: script-model sources retired with the local loader)",
-        "identity": "optional string, default null",
-        "display_name": "optional string, default null",
-        "quant": "optional string, default null",
-        "engine": "optional string, default null",
-        "runtime": "optional string, default null"
-      },
-      "file": "src/api/models.py"
-    },
-    {
-      "id": "schema:ModelsListResponse",
-      "fields": {
-        "models": "array of ModelInfo",
-        "router": "RouterStatus"
-      },
-      "file": "src/api/models.py"
-    },
-    {
-      "id": "schema:ThreadSnapshot",
-      "fields": {
-        "id": "integer",
-        "title": "string",
-        "messages": "array of HistoryEntry (role: \"user\"|\"assistant\", content, ts, model, optional sources: array of SourceLink — absent, never empty-list, when the message had no web sources) User messages may carry attachments: array of Attachment. Assistant messages may carry steps: array of string, the folder lookups made. An assistant message may carry seconds (number), others: array of Answer (the answers not on show, oldest first) and pick (integer, place of the shown one among them). A message may carry copied_from: {id, title} of the chat it was copied from.",
-        "model": "string, may be empty",
-        "locked": "boolean",
-        "revision": "integer >= 0, optional — this thread's accepted per-thread revision; absent means 0 (never saved per thread)",
-        "folder": "optional string, absolute path of the connected folder"
-      },
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "schema:ThreadsPayload",
-      "fields": {
-        "revision": "integer >= 0, required expected current persisted generation",
-        "threads": "array of ThreadSnapshot"
-      },
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "schema:ThreadsRevisionPrecondition",
-      "fields": {
-        "revision": "integer >= 0, required expected current persisted generation"
-      },
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "schema:ThreadsListResponse",
-      "fields": {
-        "threads": "array of ThreadSnapshot",
-        "revision": "integer >= 0, current persisted generation",
-        "quarantined": "boolean — true while a quarantined (unreadable) snapshot file sits beside the data file"
-      },
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "schema:ThreadsMutationResponse",
-      "fields": {
-        "status": "string, literal 'ok'",
-        "revision": "integer >= 1, newly accepted persisted generation"
-      },
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "schema:RevisionConflictResponse",
-      "fields": {
-        "error": "string, literal 'revision_conflict'",
-        "current_revision": "integer >= 0, authoritative persisted generation"
-      },
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "schema:StatusResponse",
-      "fields": {
-        "ram_used_gb": "number",
-        "ram_total_gb": "number",
-        "web_configured": "boolean — true iff TAVILY_API_KEY is set (AC-90)"
-      },
-      "file": "src/api/status.py"
-    },
-    {
-      "id": "schema:RouterStatus",
-      "fields": {
-        "configured": "boolean",
-        "reachable": "boolean"
-      },
-      "file": "src/api/models.py"
-    },
-    {
-      "id": "schema:ThreadSavePayload",
-      "fields": {
-        "revision": "integer >= 0, required — the thread's expected current per-thread revision (0 when not yet stored)",
-        "thread": "ThreadSnapshot whose id equals the path thread_id"
-      },
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "schema:ThreadSaveResponse",
-      "fields": {
-        "status": "string, literal 'ok'",
-        "revision": "integer >= 1, the thread's newly accepted per-thread revision"
-      },
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "schema:ThreadDeleteResponse",
-      "fields": {
-        "status": "string, literal 'ok'"
-      },
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "schema:Attachment",
-      "file": "src/services/attachments.py",
-      "fields": {
-        "name": "safe filename",
-        "size": "positive byte length",
-        "text": "nonempty extracted string",
-        "data": "standard base64 original"
-      }
-    },
-    {
-      "id": "schema:FolderPath",
-      "fields": {
-        "path": "string"
-      },
-      "file": "src/api/folders.py"
-    },
-    {
-      "id": "schema:FolderCheck",
-      "fields": {
-        "path": "string, resolved",
-        "name": "string",
-        "files": "integer",
-        "more": "boolean, true when the count was cut at 5000"
-      },
-      "file": "src/api/folders.py"
-    },
-    {
-      "id": "schema:FolderPick",
-      "fields": {
-        "folder": "FolderCheck or null",
-        "files": "array of {name: string, data: standard base64}"
-      },
-      "file": "src/api/folders.py"
-    },
-    {
-      "id": "schema:ContextUse",
-      "fields": {
-        "used": "integer, at least 0",
-        "max": "positive integer or null when the context size is not known"
-      },
-      "file": "src/api/threads.py"
-    },
-    {
-      "id": "schema:ContextSizesResponse",
-      "fields": {
-        "sizes": "object: model id to positive integer context size; models without a known size are absent"
-      },
-      "file": "src/api/models.py"
-    },
-    {
-      "id": "schema:Answer",
-      "file": "src/api/threads.py",
-      "fields": {
-        "content": "string",
-        "ts": "number",
-        "model": "string",
-        "sources": "optional array of SourceLink",
-        "steps": "optional array of string",
-        "context": "optional ContextUse",
-        "seconds": "optional number >= 0, how long the answer took"
-      }
-    }
-  ],
+  "host_checks": [],
   "errors": [
     {
       "id": "error:422-validation",
