@@ -1,14 +1,18 @@
 {
   "files": [
     "src/static/app.js",
-    "src/services/llm.py"
+    "src/static/threads.js",
+    "src/static/attachments.js",
+    "src/static/markdown.js"
   ],
   "changed_files": [],
   "no_edit_files": [
     "src/static/app.js",
-    "src/services/llm.py"
+    "src/static/threads.js",
+    "src/static/attachments.js",
+    "src/static/markdown.js"
   ],
-  "erd_version": 157,
+  "erd_version": 158,
   "entry_points": [
     "src.main:app",
     "src.services.llm",
@@ -52,8 +56,20 @@
     "src.services.folder_tools"
   ],
   "test_mapping": {
-    "tests/test_ui_answers.py::test_too_long_message_says_so_and_is_kept": "src/static/app.js",
-    "tests/test_llm_service.py::TestM3StreamReplyCarried::test_empty_stream_yields_error_not_done": "src/services/llm.py"
+    "tests/test_ui_seven_users.py::test_a_long_reply_is_followed_until_the_user_scrolls_up": "src/static/app.js",
+    "tests/test_ui_seven_users.py::test_double_clicking_send_sends_once_and_gets_its_answer": "src/static/app.js",
+    "tests/test_ui_seven_users.py::test_an_unsaved_message_is_saved_once_the_server_is_back": "src/static/threads.js",
+    "tests/test_ui_seven_users.py::test_an_unsaved_message_survives_a_reload": "src/static/threads.js",
+    "tests/test_ui_seven_users.py::test_new_chats_in_two_windows_are_both_kept": "src/static/threads.js",
+    "tests/test_ui_seven_users.py::test_one_chat_written_in_two_windows_keeps_both_sides": "src/static/threads.js",
+    "tests/test_ui_seven_users.py::test_new_chat_does_not_pile_up_empty_chats": "src/static/threads.js",
+    "tests/test_ui_seven_users.py::test_a_search_without_hits_says_so_and_new_chat_ends_it": "src/static/threads.js",
+    "tests/test_ui_seven_users.py::test_files_wait_with_their_chat": "src/static/attachments.js",
+    "tests/test_ui_seven_users.py::test_an_upload_lands_in_the_chat_it_was_started_in": "src/static/attachments.js",
+    "tests/test_ui_seven_users.py::test_an_attached_file_is_readable_in_every_theme": "src/static/attachments.js",
+    "tests/test_ui_seven_users.py::test_an_old_file_refusal_goes_when_a_good_file_is_attached": "src/static/attachments.js",
+    "tests/test_ui_seven_users.py::test_a_table_is_shown_as_a_table": "src/static/markdown.js",
+    "tests/test_ui_folder.py::test_folder_removed_while_the_page_loads_stays_removed": "src/static/attachments.js"
   },
   "smoke_checks": {},
   "host_checks": [],
@@ -519,6 +535,18 @@
       "testid": "msg-edit-send",
       "file": "src/static/app.js",
       "description": "Sends the edited question (AC-330)"
+    },
+    {
+      "id": "ui:no-hits",
+      "testid": "no-hits",
+      "description": "line in the chat list when a search finds no chat (AC-340)",
+      "file": "src/static/threads.js"
+    },
+    {
+      "id": "ui:reply-table",
+      "testid": "reply-table",
+      "description": "a table inside a reply (AC-338)",
+      "file": "src/static/markdown.js"
     }
   ],
   "externals": [

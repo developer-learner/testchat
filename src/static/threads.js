@@ -15,6 +15,7 @@ window.TC = {
 };
 
 let threadSearchQuery = '';
+let _fresh = {};   // the chat last opened with + New Chat, and the model it started with
 
 let hitElements = [];
 let hitIndex = 0;
@@ -34,9 +35,15 @@ function _safeHttpHref(url) {
 var _hydratedRevision = null;       // set by app.js during startup hydration via window.Threads.setHydratedRevision()
 var _persistQueue = [];             // ordered queue of { type: 'PUT'|'DELETE', snapshot: ... }
 var _persistRunning = false;        // true while a fetch is in-flight (serializes the queue)
-var _conflictLatched = false;       // true after a 409 — blocks every later PUT/DELETE until reload
+var _conflictLatched = false;       // true after a conflict only a reload settles — blocks every later save
 var _savedThreads = {};             // chat id -> fingerprint of its last queued content
 var _threadRevisions = {};          // chat id -> last accepted revision
+var _serverTitles = {};             // chat id -> title in that revision
+var _conflicts = 0;                 // conflicts in a row; too many means this page cannot settle them
+var _notKept = false;               // a chat is neither saved nor kept here: leaving the page would lose it
+var _retryTimer = null;
+var _retryDelay = 2000;             // doubles up to 30 s while saves keep failing
+const UNSAVED_KEY = 'testchat-unsaved';   // chat id -> { revision, thread } that did not reach the server
 
 window.Threads = (function () {
   var TC = window.TC;
@@ -69,6 +76,7 @@ window.Threads = (function () {
       var t = threads[i];
       _savedThreads[t.id] = _fingerprint(t);
       _threadRevisions[t.id] = t.revision || 0;
+      _serverTitles[t.id] = t.title;
     }
   }
 
@@ -186,12 +194,18 @@ window.Threads = (function () {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     }).then(function (res) {
-      if (res.status === 409) {
-        return res.json().then(function () { _handleConflict(); });
-      }
+      if (res.status === 409) return _settleConflict(id);
       if (!res.ok) { _threadSaveFailed(id); return; }
       return res.json().then(function (data) {
-        if (isPut) { _threadRevisions[id] = data.revision; } else { delete _threadRevisions[id]; }
+        if (isPut) {
+          _threadRevisions[id] = data.revision;
+          _serverTitles[id] = entry.payload.thread.title;
+        } else {
+          delete _threadRevisions[id];
+        }
+        _conflicts = 0;
+        _retryDelay = 2000;
+        _forgetUnsaved(id);
         el('status-save').textContent = '';
         _persistQueue.shift();
         _persistRunning = false;
@@ -200,23 +214,170 @@ window.Threads = (function () {
     }).catch(function () { _threadSaveFailed(id); });
   }
 
+  // A save that did not get through is tried again until it does. Meanwhile
+  // this browser keeps the chat, so a reload or a closed window loses nothing.
   function _threadSaveFailed(id) {
-    el('status-save').textContent = 'not saved';
-    delete _savedThreads[id];
-    _persistQueue.shift();
+    el('status-save').textContent = 'not saved, trying again';
+    _savedThreads[id] = '';   // differs from any content: persistThreads sends it again
+    _keepUnsaved(id);
+    if (_persistQueue.length && _persistQueue[0].payload.id === id) _persistQueue.shift();
     _persistRunning = false;
+    if (!_retryTimer) {
+      _retryTimer = setTimeout(function () { _retryTimer = null; persistThreads(); }, _retryDelay);
+      _retryDelay = Math.min(_retryDelay * 2, 30000);
+    }
     _drainPersistQueue();
+  }
+
+  function _readUnsaved() {
+    try { return JSON.parse(localStorage.getItem(UNSAVED_KEY)) || {}; }
+    catch (e) { return {}; }
+  }
+
+  function _writeUnsaved(all) {
+    _notKept = false;
+    try {
+      if (Object.keys(all).length) localStorage.setItem(UNSAVED_KEY, JSON.stringify(all));
+      else localStorage.removeItem(UNSAVED_KEY);
+    } catch (e) { _notKept = true; }   // private mode, or too big to keep here
+  }
+
+  function _keepUnsaved(id) {
+    if (id === TC.unsavedRewindId) return;   // an edit without a reply is not kept (app.js)
+    const thread = TC.threads.find(function (t) { return t.id === id; });
+    if (!thread) return;
+    const all = _readUnsaved();
+    all[id] = { revision: _threadRevisions[id] || 0, thread: _threadPayload(thread) };
+    _writeUnsaved(all);
+  }
+
+  function _forgetUnsaved(id) {
+    const all = _readUnsaved();
+    if (!all[id]) return;
+    delete all[id];
+    _writeUnsaved(all);
+  }
+
+  function hasUnsaved() { return Object.keys(_readUnsaved()).length > 0; }
+
+  // At startup, after the server's chats are in: put back what never reached it.
+  function recoverUnsaved() {
+    const all = _readUnsaved();
+    for (const key in all) {
+      const id = Number(key);
+      const mine = all[key].thread;
+      const theirs = TC.threads.find(function (t) { return t.id === id; });
+      const newer = theirs && _threadRevisions[id] !== all[key].revision;
+      if (newer && _continues(theirs.messages, mine.messages)) {   // the server has all of it
+        _forgetUnsaved(id);
+        continue;
+      }
+      TC.threads = TC.threads.filter(function (t) { return t !== theirs; });
+      TC.threads.push(mine);   // the latest activity: last, so on top
+      TC.threadCounter = Math.max(TC.threadCounter, id);
+      if (newer) _reconcile(id, theirs);
+      else _savedThreads[id] = '';
+      if (mine.id !== id) _forgetUnsaved(id);
+    }
+    persistThreads();
+  }
+
+  // Another window saved this chat, or used the same id for a new one. Both
+  // versions are kept.
+  function _settleConflict(id) {
+    return fetch('/api/v1/threads').then(function (res) {
+      if (!res.ok) throw new Error('history unavailable');
+      return res.json();
+    }).then(function (data) {
+      const theirs = data.threads.find(function (t) { return t.id === id; });
+      if (++_conflicts > 5 || _cannotSettle(id, theirs)) { _handleConflict(); return; }
+      // What was queued for this chat is out of date; persistThreads sends it anew.
+      _persistQueue = _persistQueue.filter(function (e) { return e.payload.id !== id; });
+      data.threads.forEach(function (t) { TC.threadCounter = Math.max(TC.threadCounter, t.id); });
+      const redraw = _reconcile(id, theirs);
+      _forgetUnsaved(id);
+      renderSidebar();
+      if (redraw && id === TC.activeThreadId) switchThread(id);
+      _persistRunning = false;
+      persistThreads();
+      _drainPersistQueue();
+    });
+  }
+
+  function _sameMessage(a, b) {
+    return a.role === b.role && a.content === b.content && (a.ts || 0) === (b.ts || 0) &&
+      (a.pick || 0) === (b.pick || 0) && (a.others || []).length === (b.others || []).length;
+  }
+
+  // `longer` holds everything `shorter` does, and maybe more after it.
+  function _continues(longer, shorter) {
+    return shorter.length <= longer.length &&
+      shorter.every(function (m, i) { return _sameMessage(m, longer[i]); });
+  }
+
+  // Both windows gave the chat a new name, or the server refuses a chat it
+  // has not changed: only a reload helps (AC-201).
+  function _cannotSettle(id, theirs) {
+    const mine = TC.threads.find(function (t) { return t.id === id; });
+    if (!mine || !theirs) return false;
+    if (theirs.revision === _threadRevisions[id]) return true;
+    return mine.title !== theirs.title && mine.title !== _serverTitles[id] && theirs.title !== _serverTitles[id] &&
+      _continues(mine.messages, theirs.messages) && _continues(theirs.messages, mine.messages);
+  }
+
+  // `theirs` is the server's version of chat `id`. Returns true when the
+  // messages of the chat here changed.
+  function _reconcile(id, theirs) {
+    const mine = TC.threads.find(function (t) { return t.id === id; });
+    if (!theirs) {   // deleted elsewhere: saved again as new, if it is still here
+      delete _threadRevisions[id];
+      if (mine) _savedThreads[id] = ''; else delete _savedThreads[id];
+      return false;
+    }
+    const renamedHere = mine && mine.title !== _serverTitles[id];
+    markHydrated([theirs]);
+    if (!mine) {   // deleted here, but changed elsewhere since: it stays
+      TC.threads.push(theirs);
+      return false;
+    }
+    if (_continues(mine.messages, theirs.messages)) {
+      if (!renamedHere) mine.title = theirs.title;
+      return false;
+    }
+    const busy = id === TC.streamingThreadId || id === TC.unsavedRewindId;
+    if (mine.messages.length && !busy && _continues(theirs.messages, mine.messages)) {
+      mine.messages = theirs.messages;
+      if (!renamedHere) mine.title = theirs.title;
+      return true;
+    }
+    // They went different ways: this window's version becomes a chat of its own.
+    if (window.CurrentChat) window.CurrentChat.commitPending();
+    const to = ++TC.threadCounter;
+    window.Catalog.copySelection(id, to);
+    window.Drafts.move(id, to);
+    if (window.Attachments) window.Attachments.move(id, to);
+    if (mine.messages.length && _sameMessage(mine.messages[0], theirs.messages[0])) mine.title = capTitle(mine.title) + ' (2)';
+    mine.id = to;
+    ['activeThreadId', 'streamingThreadId', 'unsavedRewindId'].forEach(function (k) { if (TC[k] === id) TC[k] = to; });
+    TC.threads.splice(TC.threads.indexOf(mine), 0, theirs);
+    return false;
   }
 
   // --- ERD-DELTA v73: conflict handler — clear pending, latch page, write exact string ---
   function _handleConflict() {
     _conflictLatched = true;
+    _persistQueue.forEach(function (e) { _savedThreads[e.payload.id] = ''; });
     _persistQueue.length = 0;             // clear pending snapshots
     el('status-save').textContent = 'history changed elsewhere — reload required'; // AC-147/AC-148
     _persistRunning = false;              // allow drain to exit (queue is empty, latch blocks)
+    persistThreads();                     // keeps what was not saved in this browser
   }
 
   function persistThreads() {
+    if (_conflictLatched) {   // nothing is sent until the reload, which picks these up
+      TC.threads.forEach(function (t) { if (_fingerprint(t) !== _savedThreads[t.id]) _keepUnsaved(t.id); });
+      return;
+    }
     for (var i = 0; i < TC.threads.length; i++) {
       var t = TC.threads[i];
       if (t.id === TC.unsavedRewindId) continue;
@@ -594,12 +755,20 @@ function addSources(bubble, sources, notice) {
         threadListEl.appendChild(item);
       })(TC.threads[i]);
     }
+    if (threadSearchQuery && !group) {
+      const none = document.createElement('div');
+      none.className = 'thread-group';
+      none.setAttribute('data-testid', 'no-hits');
+      none.textContent = 'No chats found';
+      threadListEl.appendChild(none);
+    }
     // AC-119: every path that re-renders the sidebar also re-syncs the header
     // (switch, create, delete, retitle, sidebar rename).
     if (window.CurrentChat) window.CurrentChat.refresh();
     if (window.Folder) window.Folder.refresh();
     if (window.ContextUse) window.ContextUse.refresh();
     window.Drafts.sync();
+    if (window.Attachments) window.Attachments.sync();
   }
 
   function startRename(thread, titleEl, itemEl) {
@@ -637,9 +806,8 @@ function addSources(bubble, sources, notice) {
       if (TC.streaming && id === TC.streamingThreadId && TC.currentController) {
         TC.currentController.abort();
       }
-      if (id === TC.activeThreadId && window.Attachments && typeof window.Attachments.reset === 'function') {
-        window.Attachments.reset();
-      }
+      if (window.Attachments) window.Attachments.drop(id);
+      _forgetUnsaved(id);
       TC.threads = TC.threads.filter(function (t) { return t.id !== id; });
       window.Drafts.drop(id);
       // Re-render the sidebar immediately so the UI reflects the survivors.
@@ -690,10 +858,19 @@ function addSources(bubble, sources, notice) {
     }
   }
 
-  // atStartup: the page made this chat itself because there was no history, so
-  // files already picked belong to it. A chat the user opens starts empty.
-  function createThread(atStartup) {
-    if (!atStartup && window.Attachments && typeof window.Attachments.reset === 'function') window.Attachments.reset();
+  function createThread() {
+    if (threadSearchQuery) {   // or the new chat would be hidden by the search
+      threadSearchQuery = '';
+      el('thread-search').value = '';
+      renderSidebar();
+    }
+    const open = TC.threads.find(function (t) { return t.id === TC.activeThreadId; });
+    if (open && !open.messages.length && open.title === 'New Chat' && !open.folder &&
+        open.id === _fresh.id && el('model-select').value === _fresh.model && TC.streamingThreadId !== open.id &&
+        !el('message-input').value.trim() && !(window.Attachments && window.Attachments.waiting())) {
+      el('message-input').focus();   // already in a new, empty chat
+      return;
+    }
     TC.threadCounter++;
     var modelSelect = el('model-select');
     var thread = {
@@ -712,6 +889,7 @@ function addSources(bubble, sources, notice) {
     window.Catalog.restoreSelection();
     renderSidebar();
     el('message-input').focus();
+    _fresh = { id: thread.id, model: modelSelect.value };
     persistThreads();
   }
 
@@ -762,7 +940,6 @@ function addSources(bubble, sources, notice) {
     // AC-118: an open header rename belongs to the thread being left, so it
     // has to land before activeThreadId moves.
     if (window.CurrentChat) window.CurrentChat.commitPending();
-    if (window.Attachments && typeof window.Attachments.reset === 'function') window.Attachments.reset();
     saveThreadModelState();
     TC.activeThreadId = id;
     var container = el('chat-container');
@@ -792,6 +969,10 @@ function addSources(bubble, sources, notice) {
     });
   }
 
+  // Back on the network: do not wait for the next try.
+  window.addEventListener('online', function () { persistThreads(); });
+  window.addEventListener('beforeunload', function (e) { if (_notKept) e.preventDefault(); });
+
   var prevBtn = document.querySelector('[data-testid="search-prev-btn"]');
   var nextBtn = document.querySelector('[data-testid="search-next-btn"]');
   if (prevBtn) prevBtn.addEventListener('click', function () { gotoHit(-1); });
@@ -817,7 +998,9 @@ function addSources(bubble, sources, notice) {
     },
     // ERD-DELTA v73: hook for app.js to install the GET revision before any mutation can enqueue
     setHydratedRevision: setHydratedRevision,
-    markHydrated: markHydrated
+    markHydrated: markHydrated,
+    hasUnsaved: hasUnsaved,
+    recoverUnsaved: recoverUnsaved
   };
 })();
 

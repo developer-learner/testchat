@@ -953,3 +953,17 @@ Outcome: a message that is too long and an empty answer each say what went wrong
 
 * **AC-330:** IF a message is longer than 32,000 characters, Testchat SHALL not send it and SHALL say how long it is and what the most is, such that the text stays where it was typed, the chat is unchanged, and the note goes when a message is sent.
 * **AC-331:** IF a model ends its reply without having sent any text, Testchat SHALL say that the model gave no answer, such that it is not reported as an unavailable model.
+
+## Nine faults found by the seven users (v158)
+
+Outcome: messages, files and answers are no longer lost or hidden in everyday, impatient use. Chosen by the CEO on 2026-12-26.
+
+* **AC-332:** WHILE a reply is arriving, Testchat SHALL keep its newest line in view however much one update adds, such that it stops when the user scrolls up and goes on once they are back at the bottom.
+* **AC-333:** WHEN a chat cannot be saved, Testchat SHALL say so, keep the chat in the browser and try again until it is saved, such that a reload in between loses no message.
+* **AC-334:** WHEN two windows add to the history at the same time, Testchat SHALL keep what both wrote, such that two new chats stay two chats and one chat continued in both becomes two, the later one named with "(2)". The reload warning of AC-201 remains for a chat renamed in both windows and for a conflict that cannot be settled.
+* **AC-335:** WHEN the user double-clicks Send, Testchat SHALL send the message once and SHALL not stop its reply.
+* **AC-336:** WHILE files wait to be sent, Testchat SHALL keep them with their chat when the user looks at another one, such that an upload still under way lands in the chat it was started in and an earlier refusal goes when another file is attached.
+* **AC-337:** THE name of a waiting file SHALL have a contrast of at least 4.5 to 1 in every theme.
+* **AC-338:** WHEN a reply contains a table, Testchat SHALL show it as a table, such that cell text is never read as page code and a wide table scrolls inside its message.
+* **AC-339:** WHEN the user asks for a new chat while an untouched new chat is open, Testchat SHALL stay in that chat.
+* **AC-340:** WHEN a chat search finds nothing, Testchat SHALL say so, such that asking for a new chat ends the search.

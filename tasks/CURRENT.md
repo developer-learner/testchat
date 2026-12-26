@@ -5,6 +5,18 @@
 
 ---
 
+## 2026-12-26 — Nine faults found by the seven users (v158, ratify)
+
+- **CEO request:** "go fix all these", after an hour of playing seven impatient, curious users.
+- **Fixed direct (D-132)** in `01c22c7`: replies are followed whatever their size; unsaved chats are
+  retried and kept in the browser; a conflict on one chat is settled by keeping both versions; the
+  second click on Send is ignored; waiting files stay with their chat; tables are drawn.
+- **Frozen as v158** (run `20261226T041830Z-b97bbd`): `AC-332` to `AC-340`, 13 new cases, no source change; all 13 fail
+  on `9fea156`. A timing slip in `test_ui_folder.py`, which had turned main red, is fixed too.
+- **AC-201 is narrower:** the reload warning is left for a chat renamed in both windows and for a
+  conflict that cannot be settled.
+- **Checked:** full suite in the VM and `398/398` on the Mac.
+
 ## 2026-12-26 — Clear reasons for two failures (v157, ratify)
 
 - **CEO request:** fix two misleading messages the overnight tester found. A message over
@@ -1417,3 +1429,7 @@ fallback; Vortex is primary when configured. Frozen tests stayed unchanged.
 ## Results
 
   Full frozen TPM suite green against spec v157 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v158 (on-demand regression check, D-112). Feature built and validated.
