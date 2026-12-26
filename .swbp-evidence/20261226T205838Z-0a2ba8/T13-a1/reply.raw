@@ -1,0 +1,9 @@
+=== FILE: src/static/pictures.css ===
+/* Pictures drawn in the chat (pictures.js). */
+.chat-bubble.picture { width: min(32rem, 100%); }
+.picture-open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.picture-open img { display: block; width: 100%; height: auto; border-radius: 0.5rem; background: var(--muted-bg); }
+.picture-save { display: inline-block; margin-top: 0.5rem; font-size: 0.8rem; color: var(--accent); }
+.picture-view { cursor: zoom-out; }
+.picture-view img { max-width: calc(100vw - 3rem); max-height: calc(100vh - 3rem); border-radius: 0.5rem; }
+=== END FILE ===
