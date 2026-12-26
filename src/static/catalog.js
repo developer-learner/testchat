@@ -169,10 +169,11 @@ window.Catalog = (function () {
     // Partition by source === 'router'.
     const routerModels = [];
     const localModels = [];
+    const pictureModels = models.filter(function (m) { return m.source === 'image'; });
     for (let i = 0; i < models.length; i++) {
       if (models[i].source === 'router') {
         routerModels.push(models[i]);
-      } else {
+      } else if (models[i].source !== 'image') {
         localModels.push(models[i]);
       }
     }
@@ -208,6 +209,7 @@ window.Catalog = (function () {
       localGroup.appendChild(lo);
     }
     modelSelect.appendChild(localGroup);
+    if (pictureModels.length) addPictureGroup(pictureModels);
 
     restoreSelection();
 
@@ -222,6 +224,21 @@ window.Catalog = (function () {
 
     // Poll status so status/source/Send state updates immediately.
     pollStatus();
+  }
+
+  // Models that draw. Never picked for the user: a chat starts with words.
+  function addPictureGroup(models) {
+    const group = document.createElement('optgroup');
+    group.label = 'Pictures \u00B7 this machine';
+    models.forEach(function (m) {
+      const option = document.createElement('option');
+      option.value = m.id;
+      option.textContent = buildLabel(m);
+      option.dataset.loaded = 'true';
+      option.dataset.picture = 'true';
+      group.appendChild(option);
+    });
+    modelSelect.appendChild(group);
   }
 
   // A copied chat keeps talking to the model its original was using.
@@ -280,7 +297,7 @@ window.Catalog = (function () {
     }
 
     // Case 3: New unbound thread — pick from enabled options.
-    const enabled = getEnabledOptions();
+    const enabled = getEnabledOptions().filter(function (o) { return !o.dataset.picture; });
     const withIdentity = enabled.filter(function (o) { return !!o.dataset.identity; });
 
     if (withIdentity.length > 0) {

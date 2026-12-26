@@ -1,0 +1,48 @@
+<<<<<<< SEARCH
+    const localModels = [];
+=======
+    const localModels = [];
+    const pictureModels = models.filter(function (m) { return m.source === 'image'; });
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+      } else {
+        localModels.push(models[i]);
+=======
+      } else if (models[i].source !== 'image') {
+        localModels.push(models[i]);
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    modelSelect.appendChild(localGroup);
+=======
+    modelSelect.appendChild(localGroup);
+    if (pictureModels.length) addPictureGroup(pictureModels);
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+  }
+
+  // A copied chat keeps talking to the model its original was using.
+=======
+  }
+
+  // Models that draw. Never picked for the user: a chat starts with words.
+  function addPictureGroup(models) {
+    const group = document.createElement('optgroup');
+    group.label = 'Pictures \u00B7 this machine';
+    models.forEach(function (m) {
+      const option = document.createElement('option');
+      option.value = m.id;
+      option.textContent = buildLabel(m);
+      option.dataset.loaded = 'true';
+      option.dataset.picture = 'true';
+      group.appendChild(option);
+    });
+    modelSelect.appendChild(group);
+  }
+
+  // A copied chat keeps talking to the model its original was using.
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    const enabled = getEnabledOptions();
+=======
+    const enabled = getEnabledOptions().filter(function (o) { return !o.dataset.picture; });
+>>>>>>> REPLACE
