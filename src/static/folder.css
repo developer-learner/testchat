@@ -9,10 +9,15 @@
 .folder-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .folder-chip button { min-width: 1.6em; min-height: 1.6em; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; cursor: pointer; }
 .folder-chip button:hover { background: rgba(128, 128, 128, 0.25); }
-@container (min-width: 68rem) {
+/* A word, not an icon: it says what the model may do here. */
+.folder-chip .folder-write { flex: none; padding: 0.1em 0.7em; border: 1px solid var(--input-border); border-radius: 1em; }
+.folder-chip .folder-write[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+@container (min-width: 78rem) {
   /* same top, height and gap as the message row it sits beside */
   .folder-chip { position: absolute; top: calc(0.9rem + 1px); height: var(--row-height); right: calc((100% + 52rem) / 2 + 0.5rem); max-width: calc((100% - 52rem) / 2 - 1.5rem); margin: 0; }
 }
+
+.msg-file { margin-top: 0.6em; font-size: 0.85em; overflow-wrap: anywhere; }
 .msg-steps { margin-top: 0.6em; font-size: 0.8em; opacity: 0.75; }
 .msg-steps summary { cursor: pointer; }
 .msg-steps ul { margin: 0.3em 0 0; padding-left: 1.3em; }
