@@ -99,7 +99,7 @@ def test_nothing_is_saved_until_the_user_allows_it(folder, ask, setting):
     before = _files(folder)
     if setting["folder_write"] is None:
         steps, requests = ask([[("list_files", {"path": ""})], "Done."], folder_write=False)
-        assert "Read only" in requests[0]["messages"][-1]["content"]
+        assert "padlock" in requests[0]["messages"][-1]["content"]
     else:
         steps, requests = ask([[_save("report.md")], "Done."], **setting)
         assert steps == ["Could not save report.md: saving is off for this chat"]

@@ -57,6 +57,12 @@ def _send(page: Page, text: str) -> None:
     page.get_by_test_id("send-btn").click()
 
 
+def _may_save(page: Page, allowed: bool) -> None:
+    switch = page.get_by_test_id("folder-write")
+    expect(switch).to_have_accessible_name("Let the model save new files")
+    expect(switch).to_have_attribute("aria-pressed", str(allowed).lower())
+
+
 def _stored(page: Page, text: str):
     return page.expect_response(
         lambda r: "/api/v1/threads/" in r.url and r.request.method == "PUT"
@@ -68,17 +74,17 @@ def test_a_chat_starts_read_only_and_remembers_the_permission(page: Page, pick, 
     """AC-361."""
     pick("/Users/me/house")
     switch = page.get_by_test_id("folder-write")
-    expect(switch).to_have_text("Read only")
+    _may_save(page, False)
     _send(page, "First")
     expect(page.get_by_test_id("msg-assistant")).to_contain_text("Here it is.")
     assert not chat.sent[0]["folder_write"]
 
     with _stored(page, '"folder_write":true'):
         switch.click()
-    expect(switch).to_have_text("Can save")
+    _may_save(page, True)
     page.reload()
     hydrated()
-    expect(switch).to_have_text("Can save")
+    _may_save(page, True)
     page.get_by_test_id("model-select").select_option("beta-model")
     _send(page, "Second")
     expect(page.get_by_test_id("msg-assistant")).to_have_count(2)
@@ -86,7 +92,7 @@ def test_a_chat_starts_read_only_and_remembers_the_permission(page: Page, pick, 
     assert isinstance(chat.sent[1]["chat"], int)
 
     switch.click()
-    expect(switch).to_have_text("Read only")
+    _may_save(page, False)
 
 
 def test_the_permission_is_for_one_folder_in_one_chat(page: Page, pick, chat):
@@ -94,23 +100,44 @@ def test_the_permission_is_for_one_folder_in_one_chat(page: Page, pick, chat):
     pick("/Users/me/house")
     switch = page.get_by_test_id("folder-write")
     switch.click()
-    expect(switch).to_have_text("Can save")
+    _may_save(page, True)
     pick("/Users/me/house")
-    expect(switch).to_have_text("Can save")
+    _may_save(page, True)
     pick("/Users/me/work")
-    expect(switch).to_have_text("Read only")
+    _may_save(page, False)
 
     switch.click()
     _send(page, "First chat")
     expect(page.get_by_test_id("msg-assistant")).to_contain_text("Here it is.")
     page.get_by_test_id("new-thread-btn").click()
     pick("/Users/me/work")
-    expect(switch).to_have_text("Read only")
+    _may_save(page, False)
 
     switch.click()
     page.get_by_test_id("folder-remove").click()
     pick("/Users/me/work")
-    expect(switch).to_have_text("Read only")
+    _may_save(page, False)
+
+
+def test_the_folder_tag_stands_out_while_the_model_may_save(page: Page, pick):
+    """AC-365."""
+    pick("/Users/me/house")
+    chip = page.get_by_test_id("folder-chip")
+    switch = page.get_by_test_id("folder-write")
+
+    def look() -> list[str]:
+        return chip.evaluate("(e) => { const s = getComputedStyle(e); return [s.borderColor, s.backgroundColor]; }")
+
+    tag, icon, remove = (
+        page.get_by_test_id(i).bounding_box() for i in ("folder-chip", "folder-write", "folder-remove"))
+    assert icon["x"] + icon["width"] < tag["x"] + tag["width"] / 2 < remove["x"]
+    read_only = look()
+    switch.click()
+    _may_save(page, True)
+    assert all(now != before for now, before in zip(look(), read_only, strict=True))
+    switch.click()
+    _may_save(page, False)
+    assert look() == read_only
 
 
 def test_saved_and_refused_files_are_shown_in_the_reply(page: Page, pick, hydrated, chat):

@@ -1,38 +1,18 @@
 {
   "files": [
-    "src/services/written_log.py",
-    "src/services/new_file.py",
-    "src/services/folder_write.py",
-    "src/services/folder_tools.py",
     "src/services/folder_prompt.py",
-    "src/services/folder_chat.py",
-    "src/api/chat.py",
-    "src/api/threads.py",
     "src/static/folder.css",
     "src/static/index.html",
-    "src/static/folder.js",
-    "src/static/folder-steps.js",
-    "src/static/threads.js",
-    "src/static/app.js"
+    "src/static/folder.js"
   ],
   "changed_files": [
-    "src/services/written_log.py",
-    "src/services/new_file.py",
-    "src/services/folder_write.py",
-    "src/services/folder_tools.py",
     "src/services/folder_prompt.py",
-    "src/services/folder_chat.py",
-    "src/api/chat.py",
-    "src/api/threads.py",
     "src/static/folder.css",
     "src/static/index.html",
-    "src/static/folder.js",
-    "src/static/folder-steps.js",
-    "src/static/threads.js",
-    "src/static/app.js"
+    "src/static/folder.js"
   ],
   "no_edit_files": [],
-  "erd_version": 160,
+  "erd_version": 161,
   "entry_points": [
     "src.main:app",
     "src.services.llm",
@@ -77,36 +57,15 @@
     "src.services.pictures"
   ],
   "test_mapping": {
-    "tests/test_folder_write.py::test_a_new_file_is_saved_and_the_model_told": "src/api/chat.py",
-    "tests/test_folder_write.py::test_nothing_is_saved_until_the_user_allows_it": "src/api/chat.py",
-    "tests/test_folder_write.py::test_an_existing_file_is_never_changed": "src/api/chat.py",
-    "tests/test_folder_write.py::test_nothing_is_saved_outside_the_folder": "src/api/chat.py",
-    "tests/test_folder_write.py::test_unsafe_and_unusable_names_are_refused_with_a_reason": "src/api/chat.py",
-    "tests/test_folder_write.py::test_empty_and_huge_files_are_refused": "src/api/chat.py",
-    "tests/test_folder_write.py::test_at_most_twenty_files_for_one_question": "src/api/chat.py",
-    "tests/test_folder_write.py::test_notes_and_pages_name_the_model": "src/api/chat.py",
-    "tests/test_folder_write.py::test_data_and_code_are_saved_exactly": "src/api/chat.py",
-    "tests/test_folder_write.py::test_every_saved_file_is_in_the_record": "src/api/chat.py",
-    "tests/test_folder_write.py::test_a_file_that_cannot_be_recorded_is_not_kept": "src/api/chat.py",
-    "tests/test_folder_write.py::test_a_report_can_be_saved_after_much_reading": "src/api/chat.py",
-    "tests/test_folder_write.py::test_the_permission_is_kept_with_the_chat": "src/api/threads.py",
-    "tests/test_ui_folder_write.py::test_a_chat_starts_read_only_and_remembers_the_permission": "src/static/app.js",
+    "tests/test_folder_write.py::test_nothing_is_saved_until_the_user_allows_it": "src/services/folder_prompt.py",
+    "tests/test_ui_folder_write.py::test_a_chat_starts_read_only_and_remembers_the_permission": "src/static/folder.js",
     "tests/test_ui_folder_write.py::test_the_permission_is_for_one_folder_in_one_chat": "src/static/folder.js",
-    "tests/test_ui_folder_write.py::test_saved_and_refused_files_are_shown_in_the_reply": "src/static/folder-steps.js",
-    "tests/test_ui_folder_write.py::test_a_reply_that_only_saved_does_not_say_nothing_was_opened": "src/static/folder-steps.js",
-    "tests/test_ui_folder_write.py::test_a_saved_file_is_still_shown_when_the_reply_fails": "src/static/app.js",
-    "tests/test_ui_folder_write.py::test_a_saved_file_is_still_shown_when_the_user_stops": "src/static/app.js"
+    "tests/test_ui_folder_write.py::test_the_folder_tag_stands_out_while_the_model_may_save": "src/static/folder.js"
   },
   "smoke_checks": {
-    "src/services/written_log.py": "grep -q 'def add' src/services/written_log.py",
-    "src/services/new_file.py": "grep -q 'def place' src/services/new_file.py",
-    "src/services/folder_write.py": "grep -q 'class Saver' src/services/folder_write.py",
-    "src/services/folder_tools.py": "grep -q 'def _save' src/services/folder_tools.py",
     "src/services/folder_prompt.py": "grep -q 'def tools' src/services/folder_prompt.py",
-    "src/services/folder_chat.py": "grep -q 'saver: Saver' src/services/folder_chat.py",
-    "src/static/threads.js": "grep -q 'folder_write' src/static/threads.js",
-    "src/static/folder.css": "grep -q 'folder-write' src/static/folder.css",
-    "src/static/index.html": "grep -q 'folder-write' src/static/index.html"
+    "src/static/folder.css": "grep -q 'can-save' src/static/folder.css",
+    "src/static/index.html": "grep -q 'folder-locked' src/static/index.html"
   },
   "routes": [
     {
@@ -961,7 +920,7 @@
       "id": "ui:folder-write",
       "testid": "folder-write",
       "file": "src/static/index.html",
-      "description": "Whether the model may save in the folder, inside its tag (AC-361)"
+      "description": "Padlock or pencil: whether the model may save in the folder (AC-365)"
     },
     {
       "id": "ui:msg-file",
@@ -970,26 +929,6 @@
       "description": "One file a reply saved or was refused (AC-363)"
     }
   ],
-  "modules": {
-    "src/services/written_log.py": {
-      "exports": [
-        "log_path",
-        "add"
-      ]
-    },
-    "src/services/new_file.py": {
-      "exports": [
-        "TYPES",
-        "signed",
-        "place"
-      ]
-    },
-    "src/services/folder_write.py": {
-      "exports": [
-        "Saver"
-      ]
-    }
-  },
   "externals": [
     {
       "id": "external:vortex-tool-calls",
@@ -998,6 +937,7 @@
       "notes": "Captured 2026-12-22. Each call opens with index, id and name; its arguments follow in fragments by index. Reasoning deltas come first."
     }
   ],
+  "modules": {},
   "module_boundaries": {
     "src/services/attachments.py": {
       "responsibility": "Validate and extract one local document",

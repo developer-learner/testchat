@@ -1003,3 +1003,11 @@ AC-270 is narrowed. Lookups still only read. Files are now created, never change
 * **AC-362:** WHEN the user connects a different folder, removes the folder or opens a new chat, Testchat SHALL start read-only again.
 * **AC-363:** WHEN a reply saved files or was refused one, Testchat SHALL show each in the reply without a click, such that they are there after a reload.
 * **AC-364:** IF a reply fails or is stopped after a file was saved, Testchat SHALL keep the reply with the saved file named in it, such that it is there after a reload.
+
+## The folder tag shows write access (v161)
+
+Outcome: the user sees at a glance whether the model may save in the folder. Requested by the CEO on 2026-12-27 after seeing v160.
+
+AC-361 is narrowed. The permission is shown by the padlock or pencil and the colour of the tag (AC-365), not by words. The rest stands.
+
+* **AC-365:** WHEN the user connects a folder, Testchat SHALL show it read-only with a padlock on the left of its name and the remove button on the right, and WHEN the user presses the padlock it SHALL show a pencil and give the whole tag the theme's strong colour, such that a chat that may save is told apart at a glance until the user presses again.
