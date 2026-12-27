@@ -1,0 +1,168 @@
+
+### existing (src/static/folder-steps.js)
+```
+// The "what was opened" list under a reply from a chat with a folder.
+window.FolderSteps = (function () {
+  // steps: undefined = no folder was connected; [] = nothing was opened.
+  function show(bubble, steps) {
+    const old = bubble.querySelector('.msg-steps');
+    const wasOpen = !!(old && old.open);
+    if (old) old.remove();
+    if (!steps) return;
+    const box = document.createElement('details');
+    box.className = 'msg-steps';
+    box.open = wasOpen;
+    box.dataset.testid = 'msg-steps';
+    const head = document.createElement('summary');
+    head.textContent = steps.length ? '📁 ' + steps[steps.length - 1] + ' · ' + steps.length + (steps.length === 1 ? ' lookup' : ' lookups') : '📁 No files were opened for this answer';
+    box.appendChild(head);
+    const list = document.createElement('ul');
+    steps.forEach(function (s) {
+      const li = document.createElement('li');
+      li.textContent = s;
+      list.appendChild(li);
+    });
+    box.appendChild(list);
+    bubble.appendChild(box);
+  }
+
+  return { show: show };
+})();
+```
+
+### interface (src/static/folder.js) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+// The folder a chat can use: the tag above the message box. The + button adds it.
+// It is read-only until the user lets the model save new files there.
+window.Folder = (function () {
+  const TC = window.TC;
+  const line = document.getElementById('folder-line');
+  const name = document.getElementById('folder-name');
+  const write = document.getElementById('folder-write');
+  let waiting = '';   // picked while the page was still loading: no chat is open yet
+
+  function openChat() {
+    return TC.threads.find(function (t) { return t.id === TC.activeThreadId; });
+  }
+
+  function refresh() {
+    const t = openChat();
+    if (t && waiting) {
+      const picked = waiting;
+      waiting = '';
+      save(t, picked);
+      return;
+    }
+    const path = (t ? t.folder : waiting) || '';
+    line.hidden = !path;
+    name.textContent = path.split('/').pop();
+    name.title = path;
+    const canSave = !!(t && t.folder_write);
+    write.disabled = !t;
+    write.setAttribute('aria-pressed', String(canSave));
+    write.textContent = canSave ? 'Can save' : 'Read only';
+    write.title = canSave
+      ? 'The model can save new files here. It cannot change or delete files. Press to stop.'
+      : 'The model can only read here. Press to let it save new files.';
+  }
+
+  function save(t, path) {
+    if (path !== t.folder) delete t.folder_write;   // allowed for one folder, not the next
+    if (path) t.folder = path; else delete t.folder;
+    window.Threads.persistThreads();
+    refresh();
+  }
+
+  // For the + button: remembers the open chat, since its window can stay open a while.
+  // Pressed before any chat is open, the folder goes to the one that opens.
+  function forOpenChat() {
+    const t = openChat();
+    return function (path) {
+      if (t) { save(t, path); return; }
+      waiting = path;
+      refresh();
+    };
+  }
+
+  write.addEventListener('click', function () {
+    const t = openChat();
+    t.folder_write = !t.folder_write;
+    save(t, t.folder);
+  });
+
+  document.getElementById('folder-remove').addEventListener('click', function () {
+    const t = openChat();
+    if (t) { save(t, ''); return; }
+    waiting = '';
+    refresh();
+  });
+
+  return { refresh: refresh, forOpenChat: forOpenChat };
+})();
+
+```
+Reply with exactly these 4 SEARCH/REPLACE blocks for src/static/folder-steps.js, copied exactly, in order. Change nothing else.
+
+```
+<<<<<<< SEARCH
+// The "what was opened" list under a reply from a chat with a folder.
+=======
+// What was saved and opened, under a reply from a chat with a folder.
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+  // steps: undefined = no folder was connected; [] = nothing was opened.
+=======
+  function isFile(step) { return /^(Saved to|Could not save) /.test(step); }
+
+  // The files a reply saved, as text, for a reply that has no words.
+  function saved(steps) {
+    return (steps || []).filter(function (s) { return s.startsWith('Saved to '); }).join('\n\n');
+  }
+
+  // steps: undefined = no folder was connected; [] = nothing was opened.
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    if (!steps) return;
+=======
+    bubble.querySelectorAll('.msg-file').forEach(function (f) { f.remove(); });
+    if (!steps) return;
+    steps.filter(isFile).forEach(function (s) {
+      const file = document.createElement('div');
+      file.className = 'msg-file';
+      file.dataset.testid = 'msg-file';
+      file.textContent = (s.startsWith('Saved') ? '💾 ' : '⚠️ ') + s;
+      bubble.appendChild(file);
+    });
+    const files = steps.length;
+    steps = steps.filter(function (s) { return !isFile(s); });
+    if (files && !steps.length) return;
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+  return { show: show };
+=======
+  return { show: show, saved: saved };
+>>>>>>> REPLACE
+```
+
+Write EXACTLY one file: src/static/folder-steps.js — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this JavaScript file: ES modules — import only names the source file really exports and export what other files use; const/let, never var; no new dependencies or CDN scripts; no global variables beyond what the brief names; query each element by the exact id or data-* value the page and brief use, and handle a missing element instead of throwing at load (a load-time error breaks the whole page); never an empty catch or a swallowed promise rejection — show or rethrow the failure; no console.log left as application output.
+
+This file already defines and wires: function show. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.
