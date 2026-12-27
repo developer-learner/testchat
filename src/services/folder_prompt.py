@@ -25,7 +25,7 @@ CAN_SAVE = (
     "change or delete files. Testchat adds a line saying you wrote the file, so do not sign it."
 )
 READ_ONLY = (
-    "You cannot save files here. If the user asks for one, tell them to press “Read only” beside "
+    "You cannot save files here. If the user asks for one, tell them to press the padlock beside "
     "the folder's name to allow it, then ask again."
 )
 
