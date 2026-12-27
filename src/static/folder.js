@@ -4,6 +4,7 @@ window.Folder = (function () {
   const TC = window.TC;
   const line = document.getElementById('folder-line');
   const name = document.getElementById('folder-name');
+  const chip = document.querySelector('.folder-chip');
   const write = document.getElementById('folder-write');
   let waiting = '';   // picked while the page was still loading: no chat is open yet
 
@@ -26,7 +27,7 @@ window.Folder = (function () {
     const canSave = !!(t && t.folder_write);
     write.disabled = !t;
     write.setAttribute('aria-pressed', String(canSave));
-    write.textContent = canSave ? 'Can save' : 'Read only';
+    chip.classList.toggle('can-save', canSave);
     write.title = canSave
       ? 'The model can save new files here. It cannot change or delete files. Press to stop.'
       : 'The model can only read here. Press to let it save new files.';
