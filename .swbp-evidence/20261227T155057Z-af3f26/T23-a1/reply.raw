@@ -1,0 +1,24 @@
+<<<<<<< SEARCH
+from src.services import folder_tools
+=======
+from src.services import folder_tools
+from src.services.folder_write import Saver
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    stream: Callable[[list[dict]], Iterator[tuple[str, ...]]], root: Path, can_see: bool
+=======
+    stream: Callable[[list[dict]], Iterator[tuple[str, ...]]],
+    root: Path,
+    can_see: bool,
+    saver: Saver | None = None,
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+            if used >= MAX_CHARS:
+=======
+            if used >= MAX_CHARS and wanted["name"] != "save_file":
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+                found = folder_tools.run(root, wanted["name"], args, can_see)
+=======
+                found = folder_tools.run(root, wanted["name"], args, can_see, saver)
+>>>>>>> REPLACE
