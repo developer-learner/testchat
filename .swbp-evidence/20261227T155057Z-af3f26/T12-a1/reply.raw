@@ -1,0 +1,34 @@
+<<<<<<< SEARCH
+from src.services import folder_access, folder_chat, folder_prompt, vision, websearch
+=======
+from src.services import folder_access, folder_chat, folder_prompt, vision, websearch
+from src.services.folder_write import Saver
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    folder: StrictStr | None = None
+=======
+    folder: StrictStr | None = None
+    folder_write: bool = False  # the model may save new files in the folder
+    chat: int | None = None  # recorded with each saved file
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+            prompt_message = folder_prompt.intro(folder_root) + prompt_message
+=======
+            prompt_message = folder_prompt.intro(folder_root, request.folder_write) + prompt_message
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                    tools=folder_prompt.TOOLS, followup=followup, **kwargs
+=======
+                    tools=folder_prompt.tools(request.folder_write), followup=followup, **kwargs
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                items = folder_chat.folder_reply(model_call, folder_root, can_see)
+=======
+                writer = request.model or os.environ.get("LLM_MODEL", "a local model")
+                saver = Saver(folder_root, writer, request.chat, request.message) if request.folder_write else None
+                items = folder_chat.folder_reply(model_call, folder_root, can_see, saver)
+>>>>>>> REPLACE

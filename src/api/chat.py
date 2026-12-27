@@ -17,6 +17,7 @@ import src.services.llm as llm_mod
 import src.services.models as models_mod
 from src.api import pictures as pictures_api
 from src.services import folder_access, folder_chat, folder_prompt, vision, websearch
+from src.services.folder_write import Saver
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +67,8 @@ class ChatRequest(BaseModel):
     documents: list[DocumentRef] = Field(default_factory=list)
     images: list[ImageRef] = Field(default_factory=list, max_length=100)
     folder: StrictStr | None = None
+    folder_write: bool = False  # the model may save new files in the folder
+    chat: int | None = None  # recorded with each saved file
 
     @field_validator("documents")
     @classmethod
@@ -177,7 +180,7 @@ def chat(request: ChatRequest) -> StreamingResponse:
                 + request.message
             )
         if folder_root is not None:
-            prompt_message = folder_prompt.intro(folder_root) + prompt_message
+            prompt_message = folder_prompt.intro(folder_root, request.folder_write) + prompt_message
         if request.web:
             try:
                 sources = websearch.search_web(request.message)
@@ -200,12 +203,14 @@ def chat(request: ChatRequest) -> StreamingResponse:
             def model_call(followup: list[dict]):
                 return llm_mod.stream_reply(
                     prompt_message, history_dicts, endpoint_override,
-                    tools=folder_prompt.TOOLS, followup=followup, **kwargs
+                    tools=folder_prompt.tools(request.folder_write), followup=followup, **kwargs
                 )
 
             if folder_root is not None:
                 can_see = vision.is_vision_model(request.model)
-                items = folder_chat.folder_reply(model_call, folder_root, can_see)
+                writer = request.model or os.environ.get("LLM_MODEL", "a local model")
+                saver = Saver(folder_root, writer, request.chat, request.message) if request.folder_write else None
+                items = folder_chat.folder_reply(model_call, folder_root, can_see, saver)
             else:
                 items = llm_mod.stream_reply(
                     prompt_message, history_dicts, endpoint_override, **kwargs
