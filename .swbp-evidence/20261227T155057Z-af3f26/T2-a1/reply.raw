@@ -1,0 +1,10 @@
+<<<<<<< SEARCH
+    }), locked: !!t.locked, folder: t.folder || '' });
+=======
+    }), locked: !!t.locked, folder: t.folder || '', folder_write: !!t.folder_write });
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    }), model: t.model || '', locked: !!t.locked, folder: t.folder || undefined };
+=======
+    }), model: t.model || '', locked: !!t.locked, folder: t.folder || undefined, folder_write: t.folder_write || undefined };
+>>>>>>> REPLACE
