@@ -16,6 +16,7 @@ load_dotenv()
 from src.api.chat import router as chat_router  # noqa: E402
 from src.api.folders import router as folders_router  # noqa: E402
 from src.api.models import router as models_router  # noqa: E402
+from src.api.pictures import router as pictures_router  # noqa: E402
 from src.api.settings import router as settings_router  # noqa: E402
 from src.api.status import router as status_router  # noqa: E402
 from src.api.threads import router as threads_router  # noqa: E402
@@ -40,6 +41,7 @@ app.add_middleware(
 app.include_router(chat_router)
 app.include_router(folders_router)
 app.include_router(models_router)
+app.include_router(pictures_router)
 app.include_router(threads_router)
 app.include_router(status_router)
 app.include_router(settings_router)

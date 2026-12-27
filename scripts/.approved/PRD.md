@@ -967,3 +967,19 @@ Outcome: messages, files and answers are no longer lost or hidden in everyday, i
 * **AC-338:** WHEN a reply contains a table, Testchat SHALL show it as a table, such that cell text is never read as page code and a wide table scrolls inside its message.
 * **AC-339:** WHEN the user asks for a new chat while an untouched new chat is open, Testchat SHALL stay in that chat.
 * **AC-340:** WHEN a chat search finds nothing, Testchat SHALL say so, such that asking for a new chat ends the search.
+
+## Pictures (v159)
+
+Outcome: the user picks a picture model in the model list, types what they want to see and gets a picture as the reply, drawn on this Mac. Chosen by the CEO on 2026-12-27. Deferred: changing a picture with a follow-up message, picture sizes, and removing the files of deleted chats.
+
+* **AC-341:** WHILE a picture model is named in IMAGE_MODELS and its command is installed, Testchat SHALL list it in the model list under its own heading, such that Testchat never picks it for the user and still picks a sole ready chat model.
+* **AC-342:** WHEN the user sends a message to a picture model, Testchat SHALL draw it on this Mac without going online or asking a chat model and show the picture as the reply, such that the picture is still there after a reload.
+* **AC-343:** WHILE a picture is being drawn, Testchat SHALL show how many seconds it has taken, and WHEN the user presses Stop it SHALL end the drawing, such that no reply and no unfinished file is left and the next picture can start.
+* **AC-344:** IF a picture cannot be drawn, Testchat SHALL say so, and IF less memory is free than the model needs it SHALL say how much is needed and free before starting, such that the question stays and can be asked again.
+* **AC-345:** WHILE one picture is being drawn, Testchat SHALL keep any other waiting, such that two are never drawn at once.
+* **AC-346:** WHEN the user clicks a picture, Testchat SHALL show it larger until Escape or another click, and WHEN they press Save picture it SHALL download it under a name made from the request.
+* **AC-347:** IF a stored picture is no longer on this Mac, Testchat SHALL say so in its place and offer no download.
+* **AC-348:** WHEN the user asks again, Testchat SHALL offer picture models for a picture and chat models for words, such that several pictures can be stepped through and compared side by side.
+* **AC-349:** IF files wait to be sent to a picture model, Testchat SHALL refuse with a reason, such that the text, the files and the chat are unchanged.
+* **AC-350:** WHEN a chat with a picture goes on with a chat model, Testchat SHALL send the picture as the text of what was asked for.
+* **AC-351:** Testchat SHALL serve only pictures it named itself from its pictures folder and SHALL answer 404 for anything else.

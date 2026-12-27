@@ -15,6 +15,7 @@ import src.services.attachments as attachments_mod
 import src.services.imaging as imaging_mod
 import src.services.llm as llm_mod
 import src.services.models as models_mod
+from src.api import pictures as pictures_api
 from src.services import folder_access, folder_chat, folder_prompt, vision, websearch
 
 logger = logging.getLogger(__name__)
@@ -108,6 +109,11 @@ class _StoppableStream(StreamingResponse):
 # httpx call, and must not run on the event loop.
 @router.post("/api/v1/chat")
 def chat(request: ChatRequest) -> StreamingResponse:
+    if request.model and pictures_api.is_picture_model(request.model):
+        return _StoppableStream(
+            pictures_api.picture_reply(request.message, request.model),
+            media_type="text/event-stream",
+        )
     endpoint_override = None
     pinned_identity: str | None = None
 

@@ -8,7 +8,7 @@
 // the shown one among them. Neither exists until there is a second answer.
 window.Answers = (function () {
   const TC = window.TC;
-  const FIELDS = ['content', 'ts', 'model', 'sources', 'steps', 'context', 'seconds'];
+  const FIELDS = ['content', 'ts', 'model', 'sources', 'steps', 'context', 'seconds', 'picture'];
 
   function el(id) { return document.getElementById(id); }
 
@@ -54,6 +54,7 @@ window.Answers = (function () {
   function facts(answer) {
     const parts = [];
     if (answer.seconds) parts.push(answer.seconds < 10 ? answer.seconds.toFixed(1) + ' s' : Math.round(answer.seconds) + ' s');
+    if (answer.picture) return parts.join('');
     const words = window.MD.stripThink(answer.content).split(/\s+/).filter(Boolean).length;
     parts.push(words.toLocaleString() + (words === 1 ? ' word' : ' words'));
     return parts.join(' · ');
@@ -155,9 +156,11 @@ window.Answers = (function () {
     else if (e.key === 'ArrowUp') { e.preventDefault(); items[(at - 1 + items.length) % items.length].focus(); }
   }
 
-  function readyModels() {
+  // A picture is asked again of picture models, words of the others.
+  function readyModels(reply) {
+    const pictures = reply ? !!reply.picture : window.Pictures.isModel(el('model-select').value);
     return Array.from(el('model-select').querySelectorAll('option')).filter(function (o) {
-      return o.value && o.dataset.loaded === 'true' && !o.parentElement.disabled;
+      return o.value && o.dataset.loaded === 'true' && !o.parentElement.disabled && !!o.dataset.picture === pictures;
     }).map(function (o) {
       return { id: o.value, identity: o.dataset.identity || '', label: o.textContent.replace(/^\S+ · /, '') };
     });
@@ -172,7 +175,7 @@ window.Answers = (function () {
     menu.setAttribute('role', 'menu');
     document.body.appendChild(menu);
     const choose = function (models) { closeMenu(); askEach(thread, question, reply, models); };
-    const known = JSON.stringify(readyModels());
+    const known = JSON.stringify(readyModels(reply));
     fillMenu(anchor, reply, 'Looking for a ready model…', choose);
     document.addEventListener('mousedown', outside, true);
     document.addEventListener('keydown', menuKeys, true);
@@ -180,13 +183,13 @@ window.Answers = (function () {
     window.addEventListener('resize', closeMenu);
     // Models start and stop in Vortex: show what is known, then check.
     window.Catalog.refreshModels().then(function () {
-      const now = JSON.stringify(readyModels());
+      const now = JSON.stringify(readyModels(reply));
       if (menu === opened && (now !== known || now === '[]')) fillMenu(anchor, reply, 'No model is ready. Start one in Vortex.', choose);
     });
   }
 
   function fillMenu(anchor, reply, whenNone, choose) {
-    const models = readyModels();
+    const models = readyModels(reply);
     const focused = Array.from(menu.querySelectorAll('button')).findIndex(function (b) { return b === document.activeElement; });
     menu.replaceChildren();
     const head = document.createElement('div');
@@ -260,6 +263,7 @@ window.Answers = (function () {
       text.className = 'chat-bubble reply';   // same text styling as in the chat
       body.appendChild(text);
       text.innerHTML = window.MD.renderThink(answer.content.replace(/【(\d+)[†‡]?[^】]*】/g, '[$1]'));
+      if (answer.picture) window.Pictures.show(text, answer);
       column.append(head, body);
       columns.appendChild(column);
     });

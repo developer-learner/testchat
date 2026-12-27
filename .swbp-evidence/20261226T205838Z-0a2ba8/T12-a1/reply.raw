@@ -1,0 +1,17 @@
+<<<<<<< SEARCH
+import src.services.models as models_mod
+=======
+import src.services.models as models_mod
+from src.api import pictures as pictures_api
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    endpoint_override = None
+=======
+    if request.model and pictures_api.is_picture_model(request.model):
+        return _StoppableStream(
+            pictures_api.picture_reply(request.message, request.model),
+            media_type="text/event-stream",
+        )
+    endpoint_override = None
+>>>>>>> REPLACE

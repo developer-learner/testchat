@@ -1,0 +1,6 @@
+<<<<<<< SEARCH
+        copySource = MD.stripThink(content);
+=======
+        copySource = MD.stripThink(content);
+        if (msg.picture) window.Pictures.show(bubble, msg);
+>>>>>>> REPLACE

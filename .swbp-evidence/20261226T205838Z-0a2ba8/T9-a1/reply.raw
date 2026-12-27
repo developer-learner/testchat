@@ -1,0 +1,13 @@
+<<<<<<< SEARCH
+from src.api.models import router as models_router  # noqa: E402
+=======
+from src.api.models import router as models_router  # noqa: E402
+from src.api.pictures import router as pictures_router  # noqa: E402
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+app.include_router(models_router)
+=======
+app.include_router(models_router)
+app.include_router(pictures_router)
+>>>>>>> REPLACE

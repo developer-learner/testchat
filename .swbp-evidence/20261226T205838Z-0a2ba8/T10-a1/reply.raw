@@ -1,0 +1,35 @@
+<<<<<<< SEARCH
+from typing import Literal
+=======
+from typing import Annotated, Literal
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+class Answer(BaseModel):
+=======
+# The name of a picture in the pictures folder.
+PictureId = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
+
+
+class Answer(BaseModel):
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    seconds: float | None = Field(default=None, ge=0)
+
+
+class CopiedFrom(BaseModel):
+=======
+    seconds: float | None = Field(default=None, ge=0)
+    picture: PictureId | None = None
+
+
+class CopiedFrom(BaseModel):
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    # The answers not on show, oldest first, and where the shown one sits
+=======
+    picture: PictureId | None = None
+    # The answers not on show, oldest first, and where the shown one sits
+>>>>>>> REPLACE

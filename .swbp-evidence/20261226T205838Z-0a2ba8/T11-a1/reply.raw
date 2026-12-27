@@ -1,0 +1,16 @@
+<<<<<<< SEARCH
+from src.services.models import context_limits, models_and_router
+=======
+from src.services import picture_models
+from src.services.models import context_limits, models_and_router
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    source: Literal["lmstudio", "router"]
+=======
+    source: Literal["lmstudio", "router", "image"]
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+        models=[ModelInfo(**m) for m in models],
+=======
+        models=[ModelInfo(**m) for m in models + picture_models.rows()],
+>>>>>>> REPLACE

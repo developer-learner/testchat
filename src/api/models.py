@@ -4,6 +4,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter
 from pydantic import BaseModel
 
+from src.services import picture_models
 from src.services.models import context_limits, models_and_router
 
 logger = logging.getLogger(__name__)
@@ -13,7 +14,7 @@ router = APIRouter(prefix="/api/v1")
 
 class ModelInfo(BaseModel):
     id: str
-    source: Literal["lmstudio", "router"]
+    source: Literal["lmstudio", "router", "image"]
     identity: Optional[str] = None
     display_name: Optional[str] = None
     quant: Optional[str] = None
@@ -38,7 +39,7 @@ class ModelsListResponse(BaseModel):
 def get_models() -> ModelsListResponse:
     models, router_state = models_and_router()
     return ModelsListResponse(
-        models=[ModelInfo(**m) for m in models],
+        models=[ModelInfo(**m) for m in models + picture_models.rows()],
         router=RouterStatus(**router_state),
     )
 
