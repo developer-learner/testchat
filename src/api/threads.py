@@ -94,6 +94,7 @@ class ThreadSnapshot(BaseModel):
     model: str = ""
     locked: bool = False
     folder: str | None = None
+    folder_write: bool | None = None
     revision: int | None = Field(default=None, ge=0)
 
 
