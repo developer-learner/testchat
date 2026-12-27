@@ -5,6 +5,29 @@
 
 ---
 
+## 2026-12-27 — The folder tag shows write access (v161)
+
+- **CEO request:** no words in the tag. A folder is read-only when added; an icon on the left of its
+  name allows saving, the remove button stays on the right, and the whole tag stands out while saving
+  is allowed.
+- **Built through the pipeline** by the local Qwen4 (run `20261227T162034Z-7fec15`, 166 s, 4 tasks,
+  each on the first attempt). `AC-365`, 1 new test and 3 changed; `AC-361` is narrower.
+- The theme's accent colour was chosen over red after comparing both in all ten themes.
+
+## 2026-12-27 — Models can save new files (v160)
+
+- **CEO request:** let a model write files to a local folder, without changing or deleting existing
+  ones, and show who wrote them. Create-only chosen over full permission.
+- **Built through the pipeline** by the local Qwen4 (run `20261227T154918Z-175164`, 250 s, 14 tasks,
+  each on the first attempt). `AC-352` to `AC-364`, 19 new tests; `AC-270` is narrower.
+- **How it works:** a folder is read-only until the user allows saving in its tag (look: v161, above). Saved files are
+  signed (notes and web pages) and all are listed in `data/written-files.jsonl`.
+- **An earlier run stopped at its first task:** tests were pinned to files whose tasks could not yet
+  make them pass (branch `save/save-files-stopped-run`). See the correction log.
+- **Checked:** full suite in the VM and `448/448` on the Mac; live with Qwen4 and Muse Glimmer,
+  together with web search, a document and history, and with a planted instruction in a file.
+- **Not built:** changing or deleting files, Word and Excel files, a screen for the record.
+
 ## 2026-12-27 — Qwen Turbo draws in place of the regular Qwen
 
 - **CEO request:** "Swap it in", after seeing the same three requests drawn by all three models.
@@ -1445,3 +1468,11 @@ fallback; Vortex is primary when configured. Frozen tests stayed unchanged.
 ## Results
 
   Full frozen TPM suite green against spec v159 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v160 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v161 (on-demand regression check, D-112). Feature built and validated.

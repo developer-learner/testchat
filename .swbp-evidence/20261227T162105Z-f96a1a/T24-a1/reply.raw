@@ -1,0 +1,19 @@
+<<<<<<< SEARCH
+.folder-chip { display: inline-flex; align-items: center; gap: 0.4em; box-sizing: border-box; max-width: calc(100% - 3rem); margin: 0.5rem max(1.5rem, calc((100% - 52rem) / 2)); padding: 0.2em 0.4em 0.2em 0.8em; border: 1px solid var(--input-border); border-radius: var(--row-radius); background: var(--panel); color: var(--muted-text); font-size: 0.85em; }
+=======
+.folder-chip { display: inline-flex; align-items: center; gap: 0.4em; box-sizing: border-box; max-width: calc(100% - 3rem); margin: 0.5rem max(1.5rem, calc((100% - 52rem) / 2)); padding: 0.2em 0.4em; border: 1px solid var(--input-border); border-radius: var(--row-radius); background: var(--panel); color: var(--muted-text); font-size: 0.85em; }
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+/* A word, not an icon: it says what the model may do here. */
+.folder-chip .folder-write { flex: none; padding: 0.1em 0.7em; border: 1px solid var(--input-border); border-radius: 1em; }
+.folder-chip .folder-write[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+@container (min-width: 78rem) {
+=======
+/* A padlock while the model may only read, a pencil on a lit tag once it may save. */
+.folder-chip .folder-write { display: grid; place-items: center; flex: none; padding: 0; }
+.folder-open, .can-save .folder-locked { display: none; }
+.can-save .folder-open { display: block; }
+.folder-chip.can-save { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); box-shadow: 0 0 0 1px var(--accent); color: var(--text); }
+.can-save .folder-write { color: var(--accent); }
+@container (min-width: 68rem) {
+>>>>>>> REPLACE

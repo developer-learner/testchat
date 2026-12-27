@@ -1,40 +1,18 @@
 {
   "files": [
-    "src/services/picture_models.py",
-    "src/services/picture_run.py",
-    "src/services/pictures.py",
-    "src/api/pictures.py",
-    "src/main.py",
-    "src/api/threads.py",
-    "src/api/models.py",
-    "src/api/chat.py",
-    "src/static/pictures.css",
-    "src/static/pictures.js",
+    "src/services/folder_prompt.py",
+    "src/static/folder.css",
     "src/static/index.html",
-    "src/static/catalog.js",
-    "src/static/answers.js",
-    "src/static/threads.js",
-    "src/static/app.js"
+    "src/static/folder.js"
   ],
   "changed_files": [
-    "src/services/picture_models.py",
-    "src/services/picture_run.py",
-    "src/services/pictures.py",
-    "src/api/pictures.py",
-    "src/main.py",
-    "src/api/threads.py",
-    "src/api/models.py",
-    "src/api/chat.py",
-    "src/static/pictures.css",
-    "src/static/pictures.js",
+    "src/services/folder_prompt.py",
+    "src/static/folder.css",
     "src/static/index.html",
-    "src/static/catalog.js",
-    "src/static/answers.js",
-    "src/static/threads.js",
-    "src/static/app.js"
+    "src/static/folder.js"
   ],
   "no_edit_files": [],
-  "erd_version": 159,
+  "erd_version": 161,
   "entry_points": [
     "src.main:app",
     "src.services.llm",
@@ -79,35 +57,15 @@
     "src.services.pictures"
   ],
   "test_mapping": {
-    "tests/test_pictures.py::test_models_are_listed_only_when_named_and_installed": "src/api/models.py",
-    "tests/test_pictures.py::test_a_message_becomes_a_picture": "src/api/chat.py",
-    "tests/test_pictures.py::test_a_chat_model_is_not_asked": "src/api/chat.py",
-    "tests/test_pictures.py::test_a_failed_drawing_says_so_and_leaves_nothing": "src/api/chat.py",
-    "tests/test_pictures.py::test_too_little_memory_is_said_before_drawing": "src/api/chat.py",
-    "tests/test_pictures.py::test_unknown_memory_does_not_stop_a_drawing": "src/api/chat.py",
-    "tests/test_pictures.py::test_pictures_are_drawn_one_at_a_time": "src/api/chat.py",
-    "tests/test_pictures.py::test_stopping_ends_the_drawing": "src/services/pictures.py",
-    "tests/test_pictures.py::test_only_drawn_pictures_are_served": "src/main.py",
-    "tests/test_pictures.py::test_a_picture_is_saved_with_its_chat": "src/api/threads.py",
-    "tests/test_ui_pictures.py::test_a_picture_model_is_never_picked_for_the_user": "src/static/catalog.js",
-    "tests/test_ui_pictures.py::test_ask_see_enlarge_save_and_reload": "src/static/app.js",
-    "tests/test_ui_pictures.py::test_stop_ends_the_drawing": "src/static/app.js",
-    "tests/test_ui_pictures.py::test_a_failure_says_why_and_can_be_asked_again": "src/static/app.js",
-    "tests/test_ui_pictures.py::test_a_missing_picture_says_so": "src/static/app.js",
-    "tests/test_ui_pictures.py::test_draw_again_with_the_other_model_and_compare": "src/static/app.js",
-    "tests/test_ui_pictures.py::test_words_are_asked_again_of_chat_models_only": "src/static/answers.js",
-    "tests/test_ui_pictures.py::test_files_are_refused_by_a_picture_model": "src/static/app.js",
-    "tests/test_ui_pictures.py::test_a_chat_model_is_told_what_was_drawn": "src/static/app.js",
-    "tests/test_ui_pictures.py::test_the_picture_is_served_to_the_page": "src/static/app.js"
+    "tests/test_folder_write.py::test_nothing_is_saved_until_the_user_allows_it": "src/services/folder_prompt.py",
+    "tests/test_ui_folder_write.py::test_a_chat_starts_read_only_and_remembers_the_permission": "src/static/folder.js",
+    "tests/test_ui_folder_write.py::test_the_permission_is_for_one_folder_in_one_chat": "src/static/folder.js",
+    "tests/test_ui_folder_write.py::test_the_folder_tag_stands_out_while_the_model_may_save": "src/static/folder.js"
   },
   "smoke_checks": {
-    "src/services/picture_models.py": "grep -q 'def available' src/services/picture_models.py",
-    "src/services/picture_run.py": "grep -q 'def run' src/services/picture_run.py",
-    "src/api/pictures.py": "grep -q 'def picture_reply' src/api/pictures.py",
-    "src/static/pictures.css": "grep -q 'picture-open' src/static/pictures.css",
-    "src/static/pictures.js": "grep -q 'window.Pictures' src/static/pictures.js",
-    "src/static/index.html": "grep -q 'pictures.js' src/static/index.html",
-    "src/static/threads.js": "grep -q 'Pictures.show' src/static/threads.js"
+    "src/services/folder_prompt.py": "grep -q 'def tools' src/services/folder_prompt.py",
+    "src/static/folder.css": "grep -q 'can-save' src/static/folder.css",
+    "src/static/index.html": "grep -q 'folder-locked' src/static/index.html"
   },
   "routes": [
     {
@@ -223,7 +181,9 @@
         "web": "boolean, optional, default false — when true the backend performs one Tavily search before the LLM call (AC-86)",
         "model_identity": "optional string, default null",
         "documents": "optional ordered list of {name, text} from this thread",
-        "folder": "optional string, absolute path of the chat's connected folder"
+        "folder": "optional string, absolute path of the chat's connected folder",
+        "folder_write": "boolean, optional, default false; the model may save new files in the folder",
+        "chat": "optional integer, the chat's id, kept in the record of saved files"
       },
       "file": "src/api/chat.py"
     },
@@ -313,7 +273,8 @@
         "model": "string, may be empty",
         "locked": "boolean",
         "revision": "integer >= 0, optional — this thread's accepted per-thread revision; absent means 0 (never saved per thread)",
-        "folder": "optional string, absolute path of the connected folder"
+        "folder": "optional string, absolute path of the connected folder",
+        "folder_write": "optional boolean, the model may save new files in the connected folder"
       },
       "file": "src/api/threads.py"
     },
@@ -954,30 +915,20 @@
       "testid": "picture-view",
       "file": "src/static/pictures.js",
       "description": "The picture shown larger (AC-346)"
+    },
+    {
+      "id": "ui:folder-write",
+      "testid": "folder-write",
+      "file": "src/static/index.html",
+      "description": "Padlock or pencil: whether the model may save in the folder (AC-365)"
+    },
+    {
+      "id": "ui:msg-file",
+      "testid": "msg-file",
+      "file": "src/static/folder-steps.js",
+      "description": "One file a reply saved or was refused (AC-363)"
     }
   ],
-  "modules": {
-    "src/services/picture_models.py": {
-      "exports": [
-        "PictureModel",
-        "command_path",
-        "available",
-        "rows"
-      ]
-    },
-    "src/services/picture_run.py": {
-      "exports": [
-        "run"
-      ]
-    },
-    "src/services/pictures.py": {
-      "exports": [
-        "PictureError",
-        "find",
-        "draw"
-      ]
-    }
-  },
   "externals": [
     {
       "id": "external:vortex-tool-calls",
@@ -986,6 +937,7 @@
       "notes": "Captured 2026-12-22. Each call opens with index, id and name; its arguments follow in fragments by index. Reasoning deltas come first."
     }
   ],
+  "modules": {},
   "module_boundaries": {
     "src/services/attachments.py": {
       "responsibility": "Validate and extract one local document",

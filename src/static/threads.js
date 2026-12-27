@@ -60,7 +60,7 @@ window.Threads = (function () {
       const copy = Object.assign({}, m);
       if (copy.attachments) copy.attachments = copy.attachments.map(function (a) { return Object.assign({}, a); });
       return copy;
-    }), locked: !!t.locked, folder: t.folder || '' });
+    }), locked: !!t.locked, folder: t.folder || '', folder_write: !!t.folder_write });
   }
 
   function _threadPayload(t) {
@@ -68,7 +68,7 @@ window.Threads = (function () {
       const copy = Object.assign({}, m);
       if (copy.attachments) copy.attachments = copy.attachments.map(function (a) { return Object.assign({}, a); });
       return copy;
-    }), model: t.model || '', locked: !!t.locked, folder: t.folder || undefined };
+    }), model: t.model || '', locked: !!t.locked, folder: t.folder || undefined, folder_write: t.folder_write || undefined };
   }
 
   function markHydrated(threads) {

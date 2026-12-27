@@ -1,0 +1,21 @@
+<<<<<<< SEARCH
+        if (steps) bodyObj.folder = currentThread.folder;
+=======
+        if (steps) {
+          bodyObj.folder = currentThread.folder;
+          bodyObj.folder_write = !!currentThread.folder_write;
+          bodyObj.chat = currentThread.id;
+        }
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+              if (isModelUnavailable) {
+=======
+              if (!errPartial) errPartial = replyText = window.FolderSteps.saved(steps);
+              if (isModelUnavailable) {
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+          var isAbort = err && err.name === 'AbortError';
+=======
+          if (!caughtPartial) caughtPartial = replyText = window.FolderSteps.saved(steps);
+          var isAbort = err && err.name === 'AbortError';
+>>>>>>> REPLACE

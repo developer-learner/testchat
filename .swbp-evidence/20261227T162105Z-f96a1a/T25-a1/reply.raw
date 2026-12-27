@@ -1,0 +1,12 @@
+<<<<<<< SEARCH
+  const name = document.getElementById('folder-name');
+=======
+  const name = document.getElementById('folder-name');
+  const chip = document.querySelector('.folder-chip');
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    write.textContent = canSave ? 'Can save' : 'Read only';
+=======
+    chip.classList.toggle('can-save', canSave);
+>>>>>>> REPLACE

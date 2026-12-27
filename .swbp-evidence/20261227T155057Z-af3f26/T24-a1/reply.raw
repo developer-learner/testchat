@@ -1,0 +1,17 @@
+<<<<<<< SEARCH
+@container (min-width: 68rem) {
+=======
+/* A word, not an icon: it says what the model may do here. */
+.folder-chip .folder-write { flex: none; padding: 0.1em 0.7em; border: 1px solid var(--input-border); border-radius: 1em; }
+.folder-chip .folder-write[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+@container (min-width: 78rem) {
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+}
+.msg-steps { margin-top: 0.6em; font-size: 0.8em; opacity: 0.75; }
+=======
+}
+
+.msg-file { margin-top: 0.6em; font-size: 0.85em; overflow-wrap: anywhere; }
+.msg-steps { margin-top: 0.6em; font-size: 0.8em; opacity: 0.75; }
+>>>>>>> REPLACE

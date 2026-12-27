@@ -1,194 +1,52 @@
 {
   "version": 1,
-  "erd_version": 159,
+  "erd_version": 161,
   "tasks": [
     {
-      "id": "T5",
-      "file": "src/services/picture_models.py",
+      "id": "T22",
+      "file": "src/services/folder_prompt.py",
       "depends_on": [],
-      "brief": "Create src/services/picture_models.py with exactly this content. Write nothing else.\n\n```python\n\"\"\"The picture models this Mac can draw with (MFLUX commands).\"\"\"\n\nimport os\nfrom dataclasses import dataclass\nfrom pathlib import Path\n\n\n@dataclass(frozen=True)\nclass PictureModel:\n    name: str\n    command: str\n    args: tuple[str, ...]\n    needs_gb: int  # free memory to have before starting\n\n\n_KNOWN = {\n    \"z-image-turbo\": PictureModel(\n        \"Z-Image Turbo\",\n        \"mflux-generate-z-image-turbo\",\n        (\n            \"--model\",\n            \"mflux-community/z-image-turbo-mflux-bf16\",\n            \"--base-model\",\n            \"z-image-turbo\",\n        ),\n        16,\n    ),\n    \"qwen-image-2.1\": PictureModel(\n        \"Qwen-Image-2.1\", \"mflux-generate-qwen-2.1\", (\"--steps\", \"40\"), 26\n    ),\n}\n\n\ndef command_path(model: PictureModel) -> Path:\n    folder = os.environ.get(\"MFLUX_BIN\") or \"~/.local/bin\"\n    return Path(folder).expanduser() / model.command\n\n\ndef available() -> dict[str, PictureModel]:\n    \"\"\"The models named in IMAGE_MODELS whose command is installed, in that order.\"\"\"\n    names = [n.strip() for n in os.environ.get(\"IMAGE_MODELS\", \"\").split(\",\")]\n    return {\n        n: _KNOWN[n] for n in names if n in _KNOWN and command_path(_KNOWN[n]).is_file()\n    }\n\n\ndef rows() -> list[dict]:\n    return [\n        {\"id\": model_id, \"source\": \"image\", \"display_name\": model.name}\n        for model_id, model in available().items()\n    ]\n```",
+      "brief": "Reply with exactly these 1 SEARCH/REPLACE blocks for src/services/folder_prompt.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n    \"You cannot save files here. If the user asks for one, tell them to press \u201cRead only\u201d beside \"\n=======\n    \"You cannot save files here. If the user asks for one, tell them to press the padlock beside \"\n>>>>>>> REPLACE\n```",
       "contracts": [],
-      "tests": []
-    },
-    {
-      "id": "T6",
-      "file": "src/services/picture_run.py",
-      "depends_on": [
-        "T5"
-      ],
-      "brief": "Create src/services/picture_run.py with exactly this content. Write nothing else.\n\n```python\n\"\"\"Runs one drawing command, and ends it when it is no longer wanted.\"\"\"\n\nimport os\nimport subprocess\nimport time\nfrom collections.abc import Callable\n\nTIME_LIMIT = 900.0\n\n\ndef run(command: list[str], stopped: Callable[[], bool]) -> bool:\n    \"\"\"True when the command finished without a fault.\"\"\"\n    # The models are on this Mac already: never go online for them.\n    env = {**os.environ, \"HF_HUB_OFFLINE\": \"1\"}\n    process = subprocess.Popen(\n        command, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL\n    )\n    end = time.monotonic() + TIME_LIMIT\n    try:\n        while not stopped() and time.monotonic() < end:\n            try:\n                return process.wait(timeout=0.2) == 0\n            except subprocess.TimeoutExpired:\n                continue\n        return False\n    finally:\n        if process.poll() is None:\n            process.kill()\n            process.wait()\n```",
-      "contracts": [],
-      "tests": []
-    },
-    {
-      "id": "T7",
-      "file": "src/services/pictures.py",
-      "depends_on": [
-        "T6"
-      ],
-      "brief": "Create src/services/pictures.py with exactly this content. Write nothing else.\n\n```python\n\"\"\"Draws one picture at a time with an MFLUX command and keeps it as a PNG.\"\"\"\n\nimport os\nimport re\nimport threading\nimport uuid\nfrom collections.abc import Callable\nfrom pathlib import Path\n\nfrom src.services import picture_models, picture_run\n\nFAILED = \"The picture could not be drawn. Please try again.\"\n_one_at_a_time = threading.Lock()\n\n\nclass PictureError(Exception):\n    \"\"\"Says in plain words why there is no picture.\"\"\"\n\n\ndef folder() -> Path:\n    return Path(os.environ.get(\"TESTCHAT_DATA\", \"data/threads.json\")).parent / \"pictures\"\n\n\ndef find(picture_id: str) -> Path | None:\n    if not re.fullmatch(r\"[0-9a-f]{32}\", picture_id):\n        return None\n    path = folder() / f\"{picture_id}.png\"\n    return path if path.is_file() else None\n\n\ndef draw(\n    prompt: str,\n    model_id: str,\n    stopped: Callable[[], bool],\n    free_gb: Callable[[], float | None],\n) -> str | None:\n    \"\"\"Return the new picture's id, or None if the user stopped it.\"\"\"\n    while not _one_at_a_time.acquire(timeout=0.2):\n        if stopped():\n            return None\n    try:\n        model = picture_models.available()[model_id]\n        _check_memory(model, free_gb())\n        return _draw(prompt, model, stopped)\n    finally:\n        _one_at_a_time.release()\n\n\ndef _check_memory(model: picture_models.PictureModel, free: float | None) -> None:\n    if free is not None and free < model.needs_gb:\n        raise PictureError(\n            f\"{model.name} needs about {model.needs_gb} GB of free memory and \"\n            f\"{free:.0f} GB is free. Unload a model in Vortex and try again.\"\n        )\n\n\ndef _draw(\n    prompt: str, model: picture_models.PictureModel, stopped: Callable[[], bool]\n) -> str | None:\n    folder().mkdir(parents=True, exist_ok=True)\n    picture_id = uuid.uuid4().hex\n    path = (folder() / f\"{picture_id}.png\").resolve()\n    command = [str(picture_models.command_path(model)), *model.args]\n    command += [f\"--prompt={prompt}\", \"--output\", str(path)]\n    if picture_run.run(command, stopped) and path.is_file():\n        return picture_id\n    path.unlink(missing_ok=True)\n    if stopped():\n        return None\n    raise PictureError(FAILED)\n```",
-      "contracts": [
-        "src.services.pictures"
-      ],
       "tests": [
-        "tests/test_pictures.py::test_stopping_ends_the_drawing"
+        "tests/test_folder_write.py::test_nothing_is_saved_until_the_user_allows_it[setting0]",
+        "tests/test_folder_write.py::test_nothing_is_saved_until_the_user_allows_it[setting1]"
       ]
     },
     {
-      "id": "T8",
-      "file": "src/api/pictures.py",
+      "id": "T24",
+      "file": "src/static/folder.css",
       "depends_on": [
-        "T7"
+        "T22"
       ],
-      "brief": "Create src/api/pictures.py with exactly this content. Write nothing else.\n\n```python\n\"\"\"Pictures: the reply that draws one, and the route that serves it.\"\"\"\n\nimport json\nimport logging\nfrom collections.abc import Iterator\n\nfrom fastapi import APIRouter, HTTPException\nfrom fastapi.responses import FileResponse\n\nfrom src.api import status\nfrom src.services import llm, picture_models, pictures\n\nlogger = logging.getLogger(__name__)\n\nrouter = APIRouter()\n\n\ndef is_picture_model(model_id: str | None) -> bool:\n    return model_id in picture_models.available()\n\n\ndef _free_gb() -> float | None:\n    \"\"\"None when it cannot be measured.\"\"\"\n    used, total = status._ram_totals()\n    return total - used if used and total else None\n\n\ndef _event(name: str, data: dict) -> bytes:\n    return f\"event: {name}\\ndata: {json.dumps(data)}\\n\\n\".encode()\n\n\ndef picture_reply(prompt: str, model_id: str) -> Iterator[bytes]:\n    \"\"\"The chat stream for a picture: `picture` then `done`, or `error`.\"\"\"\n    call = llm.current_call.get()\n\n    def stopped() -> bool:\n        return call is not None and call.cancelled\n\n    try:\n        picture_id = pictures.draw(prompt, model_id, stopped, _free_gb)\n    except pictures.PictureError as exc:\n        yield _event(\"error\", {\"message\": str(exc)})\n        return\n    except (OSError, KeyError):\n        logger.exception(\"Drawing failed\")\n        yield _event(\"error\", {\"message\": pictures.FAILED})\n        return\n    if picture_id is not None:\n        yield _event(\"picture\", {\"id\": picture_id})\n        yield _event(\"done\", {})\n\n\n@router.get(\"/api/v1/pictures/{picture_id}\")\ndef get_picture(picture_id: str) -> FileResponse:\n    path = pictures.find(picture_id)\n    if path is None:\n        raise HTTPException(status_code=404, detail=\"picture not found\")\n    return FileResponse(path, media_type=\"image/png\")\n```",
-      "contracts": [
-        "route:GET /api/v1/pictures/{picture_id}"
-      ],
-      "tests": []
-    },
-    {
-      "id": "T9",
-      "file": "src/main.py",
-      "depends_on": [
-        "T8"
-      ],
-      "brief": "Reply with exactly these 2 SEARCH/REPLACE blocks for src/main.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\nfrom src.api.models import router as models_router  # noqa: E402\n=======\nfrom src.api.models import router as models_router  # noqa: E402\nfrom src.api.pictures import router as pictures_router  # noqa: E402\n>>>>>>> REPLACE\n<<<<<<< SEARCH\napp.include_router(models_router)\n=======\napp.include_router(models_router)\napp.include_router(pictures_router)\n>>>>>>> REPLACE\n```",
+      "brief": "Reply with exactly these 2 SEARCH/REPLACE blocks for src/static/folder.css, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n.folder-chip { display: inline-flex; align-items: center; gap: 0.4em; box-sizing: border-box; max-width: calc(100% - 3rem); margin: 0.5rem max(1.5rem, calc((100% - 52rem) / 2)); padding: 0.2em 0.4em 0.2em 0.8em; border: 1px solid var(--input-border); border-radius: var(--row-radius); background: var(--panel); color: var(--muted-text); font-size: 0.85em; }\n=======\n.folder-chip { display: inline-flex; align-items: center; gap: 0.4em; box-sizing: border-box; max-width: calc(100% - 3rem); margin: 0.5rem max(1.5rem, calc((100% - 52rem) / 2)); padding: 0.2em 0.4em; border: 1px solid var(--input-border); border-radius: var(--row-radius); background: var(--panel); color: var(--muted-text); font-size: 0.85em; }\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n/* A word, not an icon: it says what the model may do here. */\n.folder-chip .folder-write { flex: none; padding: 0.1em 0.7em; border: 1px solid var(--input-border); border-radius: 1em; }\n.folder-chip .folder-write[aria-pressed=\"true\"] { border-color: var(--accent); color: var(--accent); }\n@container (min-width: 78rem) {\n=======\n/* A padlock while the model may only read, a pencil on a lit tag once it may save. */\n.folder-chip .folder-write { display: grid; place-items: center; flex: none; padding: 0; }\n.folder-open, .can-save .folder-locked { display: none; }\n.can-save .folder-open { display: block; }\n.folder-chip.can-save { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); box-shadow: 0 0 0 1px var(--accent); color: var(--text); }\n.can-save .folder-write { color: var(--accent); }\n@container (min-width: 68rem) {\n>>>>>>> REPLACE\n```",
       "contracts": [],
-      "tests": [
-        "tests/test_pictures.py::test_only_drawn_pictures_are_served"
-      ]
-    },
-    {
-      "id": "T10",
-      "file": "src/api/threads.py",
-      "depends_on": [
-        "T9"
-      ],
-      "brief": "Reply with exactly these 4 SEARCH/REPLACE blocks for src/api/threads.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\nfrom typing import Literal\n=======\nfrom typing import Annotated, Literal\n>>>>>>> REPLACE\n<<<<<<< SEARCH\nclass Answer(BaseModel):\n=======\n# The name of a picture in the pictures folder.\nPictureId = Annotated[str, Field(pattern=r\"^[0-9a-f]{32}$\")]\n\n\nclass Answer(BaseModel):\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    seconds: float | None = Field(default=None, ge=0)\n\n\nclass CopiedFrom(BaseModel):\n=======\n    seconds: float | None = Field(default=None, ge=0)\n    picture: PictureId | None = None\n\n\nclass CopiedFrom(BaseModel):\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    # The answers not on show, oldest first, and where the shown one sits\n=======\n    picture: PictureId | None = None\n    # The answers not on show, oldest first, and where the shown one sits\n>>>>>>> REPLACE\n```",
-      "contracts": [
-        "schema:Answer",
-        "schema:ThreadSnapshot"
-      ],
-      "tests": [
-        "tests/test_pictures.py::test_a_picture_is_saved_with_its_chat"
-      ]
-    },
-    {
-      "id": "T11",
-      "file": "src/api/models.py",
-      "depends_on": [
-        "T10"
-      ],
-      "brief": "Reply with exactly these 3 SEARCH/REPLACE blocks for src/api/models.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\nfrom src.services.models import context_limits, models_and_router\n=======\nfrom src.services import picture_models\nfrom src.services.models import context_limits, models_and_router\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    source: Literal[\"lmstudio\", \"router\"]\n=======\n    source: Literal[\"lmstudio\", \"router\", \"image\"]\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n        models=[ModelInfo(**m) for m in models],\n=======\n        models=[ModelInfo(**m) for m in models + picture_models.rows()],\n>>>>>>> REPLACE\n```",
-      "contracts": [
-        "schema:ModelInfo"
-      ],
-      "tests": [
-        "tests/test_pictures.py::test_models_are_listed_only_when_named_and_installed"
-      ]
-    },
-    {
-      "id": "T12",
-      "file": "src/api/chat.py",
-      "depends_on": [
-        "T11"
-      ],
-      "brief": "Reply with exactly these 2 SEARCH/REPLACE blocks for src/api/chat.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\nimport src.services.models as models_mod\n=======\nimport src.services.models as models_mod\nfrom src.api import pictures as pictures_api\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    endpoint_override = None\n=======\n    if request.model and pictures_api.is_picture_model(request.model):\n        return _StoppableStream(\n            pictures_api.picture_reply(request.message, request.model),\n            media_type=\"text/event-stream\",\n        )\n    endpoint_override = None\n>>>>>>> REPLACE\n```",
-      "contracts": [],
-      "tests": [
-        "tests/test_pictures.py::test_a_chat_model_is_not_asked",
-        "tests/test_pictures.py::test_a_failed_drawing_says_so_and_leaves_nothing",
-        "tests/test_pictures.py::test_a_message_becomes_a_picture",
-        "tests/test_pictures.py::test_pictures_are_drawn_one_at_a_time",
-        "tests/test_pictures.py::test_too_little_memory_is_said_before_drawing",
-        "tests/test_pictures.py::test_unknown_memory_does_not_stop_a_drawing"
-      ]
-    },
-    {
-      "id": "T13",
-      "file": "src/static/pictures.css",
-      "depends_on": [
-        "T12"
-      ],
-      "brief": "Create src/static/pictures.css with exactly this content. Write nothing else.\n\n```css\n/* Pictures drawn in the chat (pictures.js). */\n.chat-bubble.picture { width: min(32rem, 100%); }\n.picture-open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }\n.picture-open img { display: block; width: 100%; height: auto; border-radius: 0.5rem; background: var(--muted-bg); }\n.picture-save { display: inline-block; margin-top: 0.5rem; font-size: 0.8rem; color: var(--accent); }\n.picture-view { cursor: zoom-out; }\n.picture-view img { max-width: calc(100vw - 3rem); max-height: calc(100vh - 3rem); border-radius: 0.5rem; }\n```",
-      "contracts": [],
-      "tests": []
-    },
-    {
-      "id": "T14",
-      "file": "src/static/pictures.js",
-      "depends_on": [
-        "T13"
-      ],
-      "brief": "Create src/static/pictures.js with exactly this content. Write nothing else.\n\n```javascript\n// Pictures drawn by a picture model: shown in the reply and larger on click.\n// The reply's stored text is what search finds and chat models later see.\nwindow.Pictures = (function () {\n  const box = document.createElement('div');\n  box.className = 'modal-overlay picture-view';\n  box.dataset.testid = 'picture-view';\n  box.hidden = true;\n  const large = document.createElement('img');\n  box.appendChild(large);\n  document.body.appendChild(box);\n\n  function close() { box.hidden = true; }\n  box.addEventListener('click', close);\n  document.addEventListener('keydown', function (e) {\n    if (e.key === 'Escape' && !box.hidden) { e.stopImmediatePropagation(); close(); }\n  }, true);\n\n  function isModel(id) {\n    return Array.from(document.getElementById('model-select').options).some(function (o) {\n      return o.value === id && o.dataset.picture === 'true';\n    });\n  }\n\n  function textFor(prompt) { return '[Picture: ' + prompt + ']'; }\n\n  function fileName(text) {\n    const words = text.toLowerCase().match(/[\\p{L}\\p{N}]+/gu) || [];\n    return (words.slice(0, 6).join('-') || 'picture') + '.png';\n  }\n\n  // Replaces the bubble's text with the picture.\n  function show(bubble, reply) {\n    const asked = reply.content.replace(/^\\[Picture: |\\]$/g, '');\n    const url = '/api/v1/pictures/' + reply.picture;\n    const open = document.createElement('button');\n    open.type = 'button';\n    open.className = 'picture-open';\n    open.title = 'See it larger';\n    const img = document.createElement('img');\n    img.dataset.testid = 'reply-picture';\n    img.width = img.height = 1024;   // keeps its place while it loads\n    img.alt = asked;\n    img.src = url;\n    open.appendChild(img);\n    open.addEventListener('click', function () { large.src = url; large.alt = asked; box.hidden = false; });\n    const save = document.createElement('a');\n    save.className = 'picture-save';\n    save.dataset.testid = 'picture-save';\n    save.href = url;\n    save.download = fileName(asked);\n    save.textContent = 'Save picture';\n    img.addEventListener('error', function () {\n      bubble.classList.remove('picture');\n      open.replaceWith('This picture is no longer on this Mac.');\n      save.remove();\n    });\n    bubble.classList.add('picture');\n    bubble.replaceChildren(open, save);\n  }\n\n  return { isModel: isModel, textFor: textFor, show: show };\n})();\n```",
-      "contracts": [
-        "ui:picture-save",
-        "ui:picture-view",
-        "ui:reply-picture"
-      ],
       "tests": []
     },
     {
       "id": "T15",
       "file": "src/static/index.html",
       "depends_on": [
-        "T14"
+        "T24"
       ],
-      "brief": "Reply with exactly these 2 SEARCH/REPLACE blocks for src/static/index.html, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n</head>\n=======\n  <link rel=\"stylesheet\" href=\"/static/pictures.css\">\n</head>\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n  <script src=\"/static/folder.js\"></script>\n=======\n  <script src=\"/static/folder.js\"></script>\n  <script src=\"/static/pictures.js\"></script>\n>>>>>>> REPLACE\n```",
-      "contracts": [],
+      "brief": "Reply with exactly these 1 SEARCH/REPLACE blocks for src/static/index.html, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n        <span class=\"folder-chip\" data-testid=\"folder-chip\"><svg class=\"bar-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 18V6.5A1.5 1.5 0 0 1 4.5 5h4.6l2.2 2.5h8.2A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z\"/></svg><span id=\"folder-name\"></span><button type=\"button\" class=\"folder-write\" id=\"folder-write\" data-testid=\"folder-write\" aria-pressed=\"false\">Read only</button><button type=\"button\" id=\"folder-remove\" data-testid=\"folder-remove\" title=\"Stop reading this folder\" aria-label=\"Stop reading this folder\">\u00d7</button></span>\n=======\n        <span class=\"folder-chip\" data-testid=\"folder-chip\"><button type=\"button\" class=\"folder-write\" id=\"folder-write\" data-testid=\"folder-write\" aria-label=\"Let the model save new files\" aria-pressed=\"false\"><svg class=\"bar-icon folder-locked\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"5\" y=\"10.5\" width=\"14\" height=\"9.5\" rx=\"2\"/><path d=\"M8 10.5V8a4 4 0 0 1 8 0v2.5\"/></svg><svg class=\"bar-icon folder-open\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4.5 19.5l1-4L16 5a1.9 1.9 0 0 1 3 3L8.5 18.5z\"/><path d=\"M13.8 7.2l3 3\"/></svg></button><span id=\"folder-name\"></span><button type=\"button\" id=\"folder-remove\" data-testid=\"folder-remove\" title=\"Stop reading this folder\" aria-label=\"Stop reading this folder\">\u00d7</button></span>\n>>>>>>> REPLACE\n```",
+      "contracts": [
+        "ui:folder-write"
+      ],
       "tests": []
     },
     {
-      "id": "T16",
-      "file": "src/static/catalog.js",
+      "id": "T25",
+      "file": "src/static/folder.js",
       "depends_on": [
         "T15"
       ],
-      "brief": "Reply with exactly these 5 SEARCH/REPLACE blocks for src/static/catalog.js, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n    const localModels = [];\n=======\n    const localModels = [];\n    const pictureModels = models.filter(function (m) { return m.source === 'image'; });\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n      } else {\n        localModels.push(models[i]);\n=======\n      } else if (models[i].source !== 'image') {\n        localModels.push(models[i]);\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    modelSelect.appendChild(localGroup);\n=======\n    modelSelect.appendChild(localGroup);\n    if (pictureModels.length) addPictureGroup(pictureModels);\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n  }\n\n  // A copied chat keeps talking to the model its original was using.\n=======\n  }\n\n  // Models that draw. Never picked for the user: a chat starts with words.\n  function addPictureGroup(models) {\n    const group = document.createElement('optgroup');\n    group.label = 'Pictures \\u00B7 this machine';\n    models.forEach(function (m) {\n      const option = document.createElement('option');\n      option.value = m.id;\n      option.textContent = buildLabel(m);\n      option.dataset.loaded = 'true';\n      option.dataset.picture = 'true';\n      group.appendChild(option);\n    });\n    modelSelect.appendChild(group);\n  }\n\n  // A copied chat keeps talking to the model its original was using.\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    const enabled = getEnabledOptions();\n=======\n    const enabled = getEnabledOptions().filter(function (o) { return !o.dataset.picture; });\n>>>>>>> REPLACE\n```",
+      "brief": "Reply with exactly these 2 SEARCH/REPLACE blocks for src/static/folder.js, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n  const name = document.getElementById('folder-name');\n=======\n  const name = document.getElementById('folder-name');\n  const chip = document.querySelector('.folder-chip');\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    write.textContent = canSave ? 'Can save' : 'Read only';\n=======\n    chip.classList.toggle('can-save', canSave);\n>>>>>>> REPLACE\n```",
       "contracts": [],
       "tests": [
-        "tests/test_ui_pictures.py::test_a_picture_model_is_never_picked_for_the_user"
-      ]
-    },
-    {
-      "id": "T17",
-      "file": "src/static/answers.js",
-      "depends_on": [
-        "T16"
-      ],
-      "brief": "Reply with exactly these 8 SEARCH/REPLACE blocks for src/static/answers.js, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n  const FIELDS = ['content', 'ts', 'model', 'sources', 'steps', 'context', 'seconds'];\n=======\n  const FIELDS = ['content', 'ts', 'model', 'sources', 'steps', 'context', 'seconds', 'picture'];\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    const words = window.MD.stripThink(answer.content).split(/\\s+/).filter(Boolean).length;\n=======\n    if (answer.picture) return parts.join('');\n    const words = window.MD.stripThink(answer.content).split(/\\s+/).filter(Boolean).length;\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n  function readyModels() {\n=======\n  // A picture is asked again of picture models, words of the others.\n  function readyModels(reply) {\n    const pictures = reply ? !!reply.picture : window.Pictures.isModel(el('model-select').value);\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n      return o.value && o.dataset.loaded === 'true' && !o.parentElement.disabled;\n=======\n      return o.value && o.dataset.loaded === 'true' && !o.parentElement.disabled && !!o.dataset.picture === pictures;\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    const known = JSON.stringify(readyModels());\n=======\n    const known = JSON.stringify(readyModels(reply));\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n      const now = JSON.stringify(readyModels());\n=======\n      const now = JSON.stringify(readyModels(reply));\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    const models = readyModels();\n=======\n    const models = readyModels(reply);\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n      column.append(head, body);\n=======\n      if (answer.picture) window.Pictures.show(text, answer);\n      column.append(head, body);\n>>>>>>> REPLACE\n```",
-      "contracts": [],
-      "tests": [
-        "tests/test_ui_pictures.py::test_words_are_asked_again_of_chat_models_only"
-      ]
-    },
-    {
-      "id": "T2",
-      "file": "src/static/threads.js",
-      "depends_on": [
-        "T17"
-      ],
-      "brief": "Reply with exactly these 1 SEARCH/REPLACE blocks for src/static/threads.js, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n        copySource = MD.stripThink(content);\n=======\n        copySource = MD.stripThink(content);\n        if (msg.picture) window.Pictures.show(bubble, msg);\n>>>>>>> REPLACE\n```",
-      "contracts": [],
-      "tests": []
-    },
-    {
-      "id": "T1",
-      "file": "src/static/app.js",
-      "depends_on": [
-        "T2"
-      ],
-      "brief": "Reply with exactly these 7 SEARCH/REPLACE blocks for src/static/app.js, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n            return;\n          }\n        }\n=======\n            return;\n          }\n        }\n        const drawing = window.Pictures.isModel(again ? again.model.id : modelSelect.value);\n        if (drawing && pending.length) {\n          composerError('A picture model cannot use files. Remove them, or pick a chat model.');\n          return;\n        }\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n        tpsTimer = setInterval(function () {\n=======\n        tpsTimer = setInterval(function () {\n          if (drawing) {\n            if (!streamEnded) replyBubble.textContent = 'Drawing\u2026 ' + Math.round((Date.now() - streamStartMs) / 1000) + ' s';\n            return;\n          }\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n        replyBubble.textContent = 'thinking...';\n=======\n        replyBubble.textContent = drawing ? 'Drawing\u2026' : 'thinking...';\n        if (drawing) statusTps.textContent = '';\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n        const steps = currentThread.folder ? [] : undefined;\n=======\n        let picture;\n        const steps = currentThread.folder && !drawing ? [] : undefined;\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n            } else if (eventType === 'token') {\n=======\n            } else if (eventType === 'picture') {\n              picture = JSON.parse(dataStr).id;\n              replyText = window.Pictures.textFor(message);\n            } else if (eventType === 'token') {\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n              var am = { role: 'assistant', content: replyText, ts: now, model: streamModel || '', steps, context: contextUse, seconds: (Date.now() - streamStartMs) / 1000 };\n=======\n              var am = { role: 'assistant', content: replyText, ts: now, model: streamModel || '', steps, context: contextUse, seconds: (Date.now() - streamStartMs) / 1000, picture };\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n              Threads.addBubbleChrome(replyBubble, MD.stripThink(replyText), now, streamModel || '', doneAt);\n=======\n              if (picture) window.Pictures.show(replyBubble, am);\n              Threads.addBubbleChrome(replyBubble, MD.stripThink(replyText), now, streamModel || '', doneAt);\n>>>>>>> REPLACE\n```",
-      "contracts": [],
-      "tests": [
-        "tests/test_ui_pictures.py::test_a_chat_model_is_told_what_was_drawn",
-        "tests/test_ui_pictures.py::test_a_failure_says_why_and_can_be_asked_again",
-        "tests/test_ui_pictures.py::test_a_missing_picture_says_so",
-        "tests/test_ui_pictures.py::test_ask_see_enlarge_save_and_reload",
-        "tests/test_ui_pictures.py::test_draw_again_with_the_other_model_and_compare",
-        "tests/test_ui_pictures.py::test_files_are_refused_by_a_picture_model",
-        "tests/test_ui_pictures.py::test_stop_ends_the_drawing",
-        "tests/test_ui_pictures.py::test_the_picture_is_served_to_the_page"
+        "tests/test_ui_folder_write.py::test_a_chat_starts_read_only_and_remembers_the_permission[chromium]",
+        "tests/test_ui_folder_write.py::test_the_folder_tag_stands_out_while_the_model_may_save[chromium]",
+        "tests/test_ui_folder_write.py::test_the_permission_is_for_one_folder_in_one_chat[chromium]"
       ]
     }
   ]

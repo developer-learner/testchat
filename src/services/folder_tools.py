@@ -1,11 +1,23 @@
-"""The three read-only lookups a model can make in a connected folder."""
+"""What a model can do in a connected folder: three lookups, and saving a new file."""
 
 from pathlib import Path
 
 from src.services import folder_files, folder_search
 from src.services.folder_read import Lookup, read_file
+from src.services.folder_write import Saver
 
 MAX_NAMES = 400
+
+
+def _save(saver: Saver | None, args: dict) -> Lookup:
+    name = str(args.get("path") or "")
+    problem = "saving is off for this chat"
+    try:
+        if saver:
+            return saver.save(name, args.get("text"))
+    except (ValueError, OSError) as exc:
+        problem = getattr(exc, "strerror", None) or str(exc)
+    return Lookup(f"Not saved: {problem}", f"Could not save {name or 'a file'}: {problem}")
 
 
 def _list(root: Path, path: str) -> Lookup:
@@ -20,8 +32,10 @@ def _list(root: Path, path: str) -> Lookup:
     return Lookup(text, f"Listed {inside or 'the folder'}")
 
 
-def run(root: Path, name: str, args: dict, can_see: bool) -> Lookup:
-    """Run one lookup. Problems come back as text the model can act on."""
+def run(root: Path, name: str, args: dict, can_see: bool, saver: Saver | None = None) -> Lookup:
+    """Do one thing. Problems come back as text the model can act on."""
+    if name == "save_file":
+        return _save(saver, args)
     path = str(args.get("path") or "")
     try:
         if name == "list_files":

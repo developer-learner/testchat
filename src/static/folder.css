@@ -4,15 +4,23 @@
    side is too narrow. 52rem is the message row's width in style.css. */
 .folder-line { container-type: inline-size; position: relative; z-index: 1; }
 .folder-line[hidden] { display: none; }
-.folder-chip { display: inline-flex; align-items: center; gap: 0.4em; box-sizing: border-box; max-width: calc(100% - 3rem); margin: 0.5rem max(1.5rem, calc((100% - 52rem) / 2)); padding: 0.2em 0.4em 0.2em 0.8em; border: 1px solid var(--input-border); border-radius: var(--row-radius); background: var(--panel); color: var(--muted-text); font-size: 0.85em; }
+.folder-chip { display: inline-flex; align-items: center; gap: 0.4em; box-sizing: border-box; max-width: calc(100% - 3rem); margin: 0.5rem max(1.5rem, calc((100% - 52rem) / 2)); padding: 0.2em 0.4em; border: 1px solid var(--input-border); border-radius: var(--row-radius); background: var(--panel); color: var(--muted-text); font-size: 0.85em; }
 .folder-chip .bar-icon { flex: none; margin: 0; }
 .folder-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .folder-chip button { min-width: 1.6em; min-height: 1.6em; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; cursor: pointer; }
 .folder-chip button:hover { background: rgba(128, 128, 128, 0.25); }
+/* A padlock while the model may only read, a pencil on a lit tag once it may save. */
+.folder-chip .folder-write { display: grid; place-items: center; flex: none; padding: 0; }
+.folder-open, .can-save .folder-locked { display: none; }
+.can-save .folder-open { display: block; }
+.folder-chip.can-save { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); box-shadow: 0 0 0 1px var(--accent); color: var(--text); }
+.can-save .folder-write { color: var(--accent); }
 @container (min-width: 68rem) {
   /* same top, height and gap as the message row it sits beside */
   .folder-chip { position: absolute; top: calc(0.9rem + 1px); height: var(--row-height); right: calc((100% + 52rem) / 2 + 0.5rem); max-width: calc((100% - 52rem) / 2 - 1.5rem); margin: 0; }
 }
+
+.msg-file { margin-top: 0.6em; font-size: 0.85em; overflow-wrap: anywhere; }
 .msg-steps { margin-top: 0.6em; font-size: 0.8em; opacity: 0.75; }
 .msg-steps summary { cursor: pointer; }
 .msg-steps ul { margin: 0.3em 0 0; padding-left: 1.3em; }

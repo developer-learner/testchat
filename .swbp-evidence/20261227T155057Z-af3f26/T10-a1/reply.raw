@@ -1,0 +1,6 @@
+<<<<<<< SEARCH
+    folder: str | None = None
+=======
+    folder: str | None = None
+    folder_write: bool | None = None
+>>>>>>> REPLACE

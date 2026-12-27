@@ -431,7 +431,11 @@
         var contextUse;
         let picture;
         const steps = currentThread.folder && !drawing ? [] : undefined;
-        if (steps) bodyObj.folder = currentThread.folder;
+        if (steps) {
+          bodyObj.folder = currentThread.folder;
+          bodyObj.folder_write = !!currentThread.folder_write;
+          bodyObj.chat = currentThread.id;
+        }
 
         // Store the prompt now, not when the reply ends: a slow model can take
         // minutes, and a reload in that time must not lose it.
@@ -545,6 +549,7 @@
               // error bubble.
               var isModelUnavailable = errMsg.indexOf('Model unavailable') !== -1;
               var errPartial = MD.stripThink(replyText).replace(/^\s+|\s+$/g, '');
+              if (!errPartial) errPartial = replyText = window.FolderSteps.saved(steps);
               if (isModelUnavailable) {
                 if (window.Catalog && window.Catalog.refreshModels) window.Catalog.refreshModels();
               }
@@ -610,6 +615,7 @@
           if (streamEnded) return;
           streamEnded = true;
           var caughtPartial = MD.stripThink(replyText).replace(/^\s+|\s+$/g, '');
+          if (!caughtPartial) caughtPartial = replyText = window.FolderSteps.saved(steps);
           var isAbort = err && err.name === 'AbortError';
           stopped = isAbort;
           if (caughtPartial) keepEdit();
