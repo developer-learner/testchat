@@ -983,3 +983,23 @@ Outcome: the user picks a picture model in the model list, types what they want 
 * **AC-349:** IF files wait to be sent to a picture model, Testchat SHALL refuse with a reason, such that the text, the files and the chat are unchanged.
 * **AC-350:** WHEN a chat with a picture goes on with a chat model, Testchat SHALL send the picture as the text of what was asked for.
 * **AC-351:** Testchat SHALL serve only pictures it named itself from its pictures folder and SHALL answer 404 for anything else.
+
+## Saving new files (v160)
+
+Outcome: the user lets a chat save in its connected folder, asks for a file and finds it there, signed and recorded. The model can only create: it cannot change or delete a file. Approved by the CEO on 2026-12-27 as a create-only milestone. Deferred: changing and deleting files, Word and Excel files, a screen for the record.
+
+AC-270 is narrowed. Lookups still only read. Files are now created, never changed, WHILE the user has allowed saving in that chat (AC-352 to AC-354); otherwise every file in the folder is unchanged afterwards, as before.
+
+* **AC-352:** WHEN the user asks for a file in a chat that may save, Testchat SHALL let the model save it in the connected folder, subfolders included, and tell the model the name it got, such that the file is on the Mac when the reply ends.
+* **AC-353:** WHILE saving is off for a chat, Testchat SHALL refuse every save and tell the model how the user can allow it, such that no file is created.
+* **AC-354:** IF the name of a new file is taken, Testchat SHALL save it under the next free numbered name, such that the file already there keeps its content.
+* **AC-355:** IF a name leads outside the connected folder, is hidden, is one that usually holds passwords or keys, or does not end in a supported text type, Testchat SHALL refuse it with a reason, such that nothing is created inside or outside the folder.
+* **AC-356:** IF a file would be empty or over 1 MB, or is the twenty-first for one question, Testchat SHALL refuse it with a reason, such that nothing is created.
+* **AC-357:** WHEN a note or web page is saved, Testchat SHALL end it with a line naming the model, Testchat and the date (a comment in a web page), and SHALL save data and code exactly as written.
+* **AC-358:** WHEN a file is saved, Testchat SHALL add its full path, model, chat, question and time to a record beside the chat history.
+* **AC-359:** IF a file cannot be written or recorded, Testchat SHALL say so in the reply, such that no half-written or unrecorded file stays in the folder.
+* **AC-360:** WHEN the reading limit for a question is reached, Testchat SHALL still let the model save.
+* **AC-361:** WHILE a chat has a folder, Testchat SHALL show in the folder's tag whether the model may save there, read-only at first, and WHEN the user presses it SHALL switch it for the next question, such that it is the same after a reload.
+* **AC-362:** WHEN the user connects a different folder, removes the folder or opens a new chat, Testchat SHALL start read-only again.
+* **AC-363:** WHEN a reply saved files or was refused one, Testchat SHALL show each in the reply without a click, such that they are there after a reload.
+* **AC-364:** IF a reply fails or is stopped after a file was saved, Testchat SHALL keep the reply with the saved file named in it, such that it is there after a reload.
