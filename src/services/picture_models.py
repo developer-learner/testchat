@@ -28,6 +28,12 @@ _KNOWN = {
     "qwen-image-2.1": PictureModel(
         "Qwen-Image-2.1", "mflux-generate-qwen-2.1", ("--steps", "40"), 26
     ),
+    "qwen-image-2.1-turbo": PictureModel(
+        "Qwen-Image-2.1 Turbo",
+        "mflux-generate-qwen-2.1",
+        ("--model", "qwen-image-2.1-turbo", "--steps", "8"),
+        26,
+    ),
 }
 
 

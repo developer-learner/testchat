@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-27 — Qwen Turbo draws in place of the regular Qwen
+
+- **CEO request:** "Swap it in", after seeing the same three requests drawn by all three models.
+- **Built direct (D-132)**, on top of the pictures milestone (v159, PR #23). Frozen spec and tests untouched.
+- `qwen-image-2.1-turbo` is a third supported picture model: 8 steps instead of 40, about 20 s instead of 65.
+- The live app starts with `IMAGE_MODELS=z-image-turbo,qwen-image-2.1-turbo`. The regular Qwen stays supported.
+- Checked: full suite, plus the 23 picture tests repeated with Turbo in the regular Qwen's place.
+
 ## 2026-12-26 — Nine faults found by the seven users (v158, ratify)
 
 - **CEO request:** "go fix all these", after an hour of playing seven impatient, curious users.
