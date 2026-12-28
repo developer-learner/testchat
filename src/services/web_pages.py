@@ -83,7 +83,7 @@ def forget_unused() -> None:
     chat_texts: List[str] = []
     try:
         for entry in sorted(chats_dir.iterdir()):
-            if entry.name.startswith(prefix) and entry.is_file():
+            if entry.name.startswith(prefix):
                 try:
                     chat_texts.append(entry.read_text())
                 except Exception as exc:

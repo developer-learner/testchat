@@ -1,0 +1,21 @@
+<<<<<<< SEARCH
+    chat_texts: List[str] = []
+    try:
+        for entry in sorted(chats_dir.iterdir()):
+            if entry.name.startswith(prefix) and entry.is_file():
+                try:
+                    chat_texts.append(entry.read_text())
+                except Exception as exc:
+                    logger.warning("Cannot read chat file %s: %s", entry, exc)
+                    return
+=======
+    chat_texts: List[str] = []
+    try:
+        for entry in sorted(chats_dir.iterdir()):
+            if entry.name.startswith(prefix):
+                try:
+                    chat_texts.append(entry.read_text())
+                except Exception as exc:
+                    logger.warning("Cannot read chat file %s: %s", entry, exc)
+                    return
+>>>>>>> REPLACE
