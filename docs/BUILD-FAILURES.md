@@ -140,3 +140,23 @@ Coder slips are the most frequent but mostly repaired on the next try. What stop
 - The words-only briefs also dropped the types of inputs and results. Those are interface, not implementation. Job 48 had
   them and its first file passed at once; jobs 50 to 52 failed on types and on text against list.
 - The clean-up rule already existed, tested, in kept_files.py. A second version was ordered instead of sharing it.
+
+# Code colouring and maths (v166), jobs 56–58, 2026-12-28
+
+Third-party libraries stored unchanged in `src/static/vendor/` before the build (PR #38, not Qwen's work):
+KaTeX 0.19.4 (MIT) and highlight.js 11.13.0 (BSD-3-Clause).
+Blueprint plane: `6f40b2a` (D-330 to D-332).
+
+| # | Job | What failed | Main cause |
+|---|---|---|---|
+| 36 | 56 | Cancelled before build: a duplicate `HANDOFF-books-and-email.md` at the repo root triggered Night manager's unsaved-work guard. | TPM (setup) |
+| 37 | 57 | T26 (`math.js`) failed 2 attempts + planner consult: two tests put LaTeX backslashes (`\frac`, `\url`) inside JS string literals, and Qwen's line-by-line scan broke multi-formula and multi-line inputs. | TPM, share CODER |
+
+Job 58, 2026-12-28 (Night manager, Qwen4 35B coder): PASSED, full suite green in 4 minutes, 0 planner calls.
+All 6 files passed on attempt 1 (`math.js`, `code-colours.js`, `markdown.js`, `decode.js`, `code-math.css`, `index.html`),
+measured as 6 of 6 independent (`0` lines supplied) in `.measurement/assessment-v166.json`.
+
+Today's Blueprint repairs (D-330 to D-332):
+- D-330 (missing dependency links refused): active at hand-over, 14 edges checked clean.
+- D-331 (changed data definitions reach coder): not triggered (no schema changes in v166).
+- D-332 (planner sees code and must quote faulty line): triggered in job 57; rejected a misquoted line on attempt 1 and accepted an exact quote on attempt 2, giving `coder_error` (partly right on `math.js`, missed the two TPM test escaping bugs).
