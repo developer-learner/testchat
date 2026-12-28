@@ -1,0 +1,219 @@
+
+### existing (src/services/vision.py)
+```
+"""Attachment image checks (M2)."""
+
+import io
+import os
+
+import pypdfium2 as pdfium  # type: ignore[import-untyped]
+from PIL import Image
+
+IMAGE_EXTENSIONS: dict[str, tuple[str, str]] = {
+    ".png": ("PNG", "image/png"),
+    ".jpg": ("JPEG", "image/jpeg"),
+    ".jpeg": ("JPEG", "image/jpeg"),
+    ".webp": ("WEBP", "image/webp"),
+}
+NO_VISION_MESSAGE = (
+    "The selected model can't read images. Choose a model that supports "
+    "images, or start a new conversation without them."
+)
+
+
+def image_media_type(raw: bytes, ext: str) -> str:
+    fmt, media_type = IMAGE_EXTENSIONS[ext]
+    try:
+        with Image.open(io.BytesIO(raw)) as image:
+            actual = image.format
+            image.verify()
+    except Exception as exc:
+        raise ValueError("File is not a readable image") from exc
+    if actual != fmt:
+        raise ValueError(f"File content is {actual}, which does not match its {ext} extension")
+    return media_type
+
+
+def is_scanned_pdf(raw: bytes) -> bool:
+    try:
+        pdf = pdfium.PdfDocument(raw)
+    except pdfium.PdfiumError as exc:
+        raise ValueError("PDF is encrypted or damaged") from exc
+    pages = [pdf[i] for i in range(len(pdf))]
+    textless = [p for p in pages if p.get_textpage().count_chars() == 0]
+    if not textless:
+        return False
+    if len(pages) > 20:
+        raise ValueError(f"Scanned PDF has {len(pages)} pages; maximum is 20")
+    for i, page in enumerate(pages):
+        if page in textless and not list(page.get_objects(filter=(pdfium.raw.FPDF_PAGEOBJ_IMAGE,))):
+            raise ValueError(f"Page {i + 1} is blank")
+    return True
+
+
+def check_record(kind: str | None, media_type: str | None, text: str) -> None:
+    if kind is None and (not text.strip() or media_type is not None):
+        raise ValueError("Bad document record")
+    if kind == "image" and media_type not in ("image/png", "image/jpeg", "image/webp"):
+        raise ValueError("Bad image media type")
+    if kind == "scan" and media_type != "application/pdf":
+        raise ValueError("Bad scan media type")
+    if kind is not None and text:
+        raise ValueError("Image records carry no text")
+
+
+def is_vision_model(model: str | None) -> bool:
+    name = model or os.environ.get("LLM_MODEL", "")
+    allowed = [m.strip() for m in os.environ.get("VISION_MODELS", "").split(",")]
+    return bool(name) and name in allowed
+```
+
+### interface (src/services/xlsx.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+"""Attachment XLSX workbook extraction (M3)."""
+
+import io
+import re
+import zipfile
+
+from openpyxl import load_workbook
+
+MAX_TEXT_BYTES = 1_000_000
+MAX_ENTRIES = 512
+MAX_EXPANDED = 24 * 1024 * 1024
+OLE2_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+_RISKY = re.compile(r"(^[/\\]|(^|/)\.\.(/|$)|\.\.)")
+
+
+def _check_zip(raw: bytes) -> None:
+    if raw[:8] == OLE2_MAGIC:
+        raise ValueError("Encrypted or binary Excel files are not supported")
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(raw), "r")
+    except Exception as exc:
+        raise ValueError(f"Malformed XLSX: {exc}") from exc
+    with zf:
+        infos = zf.infolist()
+        if len(infos) > MAX_ENTRIES:
+            raise ValueError("XLSX has too many entries")
+        if sum(i.file_size for i in infos) > MAX_EXPANDED:
+            raise ValueError("XLSX expanded size exceeds 24 MiB")
+        for i in infos:
+            if i.flag_bits & 0x1:
+                raise ValueError("Encrypted XLSX is not supported")
+            if _RISKY.search(i.filename) or ".." in i.filename.replace("\\", "/").split("/"):
+                raise ValueError(f"Suspicious path: '{i.filename}'")
+
+
+def extract_xlsx(raw: bytes, limit: int = MAX_TEXT_BYTES) -> str:
+    _check_zip(raw)
+    try:
+        wb_v = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+        wb_f = load_workbook(io.BytesIO(raw), read_only=True, data_only=False)
+    except Exception as exc:
+        raise ValueError(f"Malformed XLSX file: {exc}") from exc
+    blocks: list[str] = []
+    used = 0
+    try:
+        for name in wb_v.sheetnames:
+            rows: list[str] = []
+            for rv, rf in zip(wb_v[name].iter_rows(values_only=True), wb_f[name].iter_rows(values_only=True)):
+                vals = ["" if (v if v is not None else f) is None else str(v if v is not None else f) for v, f in zip(rv, rf)]
+                while vals and vals[-1] == "":
+                    vals.pop()
+                if vals:
+                    rows.append("\t".join(vals))
+            if rows:
+                chunk = "\n".join([f"Sheet: {name}", *rows])
+                used += len(chunk.encode()) + (1 if blocks else 0)
+                if used > limit:
+                    raise ValueError(
+                        "The workbook holds more text than a message can carry. Connect its "
+                        "folder instead, and the model looks up what it needs."
+                    )
+                blocks.append(chunk)
+    finally:
+        wb_v.close()
+        wb_f.close()
+    return "\n".join(blocks)
+```
+Reply with exactly these 5 SEARCH/REPLACE blocks for src/services/vision.py, copied exactly, in order. Change nothing else.
+
+```
+<<<<<<< SEARCH
+import pypdfium2 as pdfium  # type: ignore[import-untyped]
+=======
+import pillow_heif  # type: ignore[import-untyped]
+import pypdfium2 as pdfium  # type: ignore[import-untyped]
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+from PIL import Image
+=======
+from PIL import Image, ImageOps
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+NO_VISION_MESSAGE = (
+=======
+HEIC_EXTENSIONS = (".heic", ".heif")  # iPhone photos
+NO_VISION_MESSAGE = (
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+def is_scanned_pdf(raw: bytes) -> bool:
+=======
+def heic_to_jpeg(raw: bytes) -> bytes:
+    """Browsers and models cannot open HEIC."""
+    try:
+        photo = pillow_heif.open_heif(io.BytesIO(raw)).to_pillow()
+        out = io.BytesIO()
+        ImageOps.exif_transpose(photo).convert("RGB").save(out, "JPEG", quality=90)
+    except Exception as exc:
+        raise ValueError("File is not a readable HEIC photo") from exc
+    return out.getvalue()
+
+
+def is_scanned_pdf(raw: bytes) -> bool:
+    """True when the model must look at the pages; False when their text will do."""
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    if len(pages) > 20:
+        raise ValueError(f"Scanned PDF has {len(pages)} pages; maximum is 20")
+    for i, page in enumerate(pages):
+        if page in textless and not list(page.get_objects(filter=(pdfium.raw.FPDF_PAGEOBJ_IMAGE,))):
+            raise ValueError(f"Page {i + 1} is blank")
+    return True
+=======
+    pictured = [p for p in textless if list(p.get_objects(filter=(pdfium.raw.FPDF_PAGEOBJ_IMAGE,)))]
+    if not pictured:
+        if len(textless) == len(pages):
+            raise ValueError("The PDF is blank")
+        return False
+    if len(pages) <= 20:
+        return True
+    if len(textless) * 2 <= len(pages):
+        return False  # a long document with some picture pages
+    raise ValueError(f"Scanned PDF has {len(pages)} pages; maximum is 20")
+>>>>>>> REPLACE
+```
+
+Write EXACTLY one file: src/services/vision.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+This file already defines and wires: function image_media_type; function is_scanned_pdf; function check_record; function is_vision_model. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.

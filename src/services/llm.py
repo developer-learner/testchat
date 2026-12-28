@@ -105,7 +105,7 @@ def stream_reply(
         LLM_SYSTEM_PROMPT = get_system_prompt()
     except ImportError:
         LLM_SYSTEM_PROMPT = os.environ.get("LLM_SYSTEM_PROMPT", "")
-    LLM_TIMEOUT_SECONDS = float(os.environ.get("LLM_TIMEOUT_SECONDS", "120"))
+    LLM_TIMEOUT_SECONDS = float(os.environ.get("LLM_TIMEOUT_SECONDS", "600"))
 
     request_model = model or os.environ.get("LLM_MODEL", "local-model")
 

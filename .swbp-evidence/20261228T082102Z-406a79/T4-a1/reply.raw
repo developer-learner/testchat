@@ -1,0 +1,13 @@
+<<<<<<< SEARCH
+MAX_TEXT_BYTES = 24_000
+=======
+MAX_TEXT_BYTES = 1_000_000
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+                    raise ValueError(f"Extracted XLSX text exceeds {limit} bytes")
+=======
+                    raise ValueError(
+                        "The workbook holds more text than a message can carry. Connect its "
+                        "folder instead, and the model looks up what it needs."
+                    )
+>>>>>>> REPLACE

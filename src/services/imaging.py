@@ -6,7 +6,7 @@ import io
 import pypdfium2 as pdfium  # type: ignore[import-untyped]
 from PIL import Image, ImageOps
 
-from src.services import vision
+from src.services import kept_files, vision
 
 MAX_IMAGE_PARTS = 20
 MAX_EDGE = 1600
@@ -38,13 +38,22 @@ def _parts(name: str, media_type: str, raw: bytes) -> list[tuple[str, str]]:
         return [(name, _data_url(image))]
 
 
+def _original(ref: dict[str, str]) -> bytes:
+    if not ref.get("file"):
+        return base64.b64decode(ref["data"], validate=True)
+    path = kept_files.find(ref["file"])
+    if path is None:
+        raise ValueError("the kept file is gone")
+    return path.read_bytes()
+
+
 def prepare_images(model: str | None, refs: list[dict[str, str]]) -> list[tuple[str, str]]:
     if not vision.is_vision_model(model):
         raise ValueError(vision.NO_VISION_MESSAGE)
     parts: list[tuple[str, str]] = []
     for ref in refs:
         try:
-            raw = base64.b64decode(ref["data"], validate=True)
+            raw = _original(ref)
             parts.extend(_parts(ref["name"], ref["media_type"], raw))
         except Exception as exc:
             raise ValueError(f"{ref['name']} could not be read as an image") from exc

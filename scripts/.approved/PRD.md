@@ -1019,3 +1019,27 @@ Outcome: thinking text shows while it arrives, the button remembers its setting,
 * **AC-366:** WHILE a model is thinking and has not yet answered, WHEN the thinking button is on, Testchat SHALL show the thinking text below the "thinking..." placeholder as it arrives, such that pressing the button shows or hides it at once.
 * **AC-367:** WHEN the page is reloaded, Testchat SHALL keep the thinking button as the user last left it, such that it is also the same in every chat, and it is off until first pressed.
 * **AC-368:** WHILE the thinking button is off, Testchat SHALL show it as an outline without a fill, and WHILE it is on SHALL show it filled, such that the two are told apart in every theme, with the pointer on the button or away from it.
+
+## Room for files (v163)
+
+Outcome: about 80 pages fit in a chat, with a meter; bigger and more files, every plain-text format, iPhone photos and pasted screenshots. Agreed with the CEO on 2026-12-28.
+
+AC-227: narrowed. An older text encoding is read, not refused (AC-370).
+AC-229: The limit is 25 MiB and plain text of any extension is supported (AC-369, AC-372).
+AC-233: The page refuses by the picked model's room (AC-377); the server refuses over 1000000 bytes of text.
+AC-249: narrowed. A long PDF in which at most half of the pages lack text is read as text.
+AC-250: narrowed. A PDF is refused as blank only when every page is; other blank pages are marked (AC-375).
+AC-259: The limit for a workbook's text is 1000000 bytes.
+AC-294: The limits are ten files and 25 MiB.
+
+* **AC-369:** WHEN a file is plain text, Testchat SHALL read it whatever its extension, or with none, and IF its content is not text or its format is one that is not text, Testchat SHALL refuse it with a readable reason.
+* **AC-370:** WHEN a text file is in UTF-16 with its byte mark or in the older Windows encoding, Testchat SHALL read it with its accents and quotes intact.
+* **AC-371:** WHEN an iPhone photo (.heic or .heif) is attached, Testchat SHALL keep it as an upright JPEG with the same name and the extension .jpg.
+* **AC-372:** WHEN a message is sent, Testchat SHALL take up to 10 files of up to 25 MiB each and up to 1000000 bytes of text, and IF one is over a limit it SHALL refuse it with a readable reason.
+* **AC-373:** WHEN an attached original is larger than 1 MiB, Testchat SHALL keep it in a file beside the chats and only its id in the chat, such that it is shown, sent to the model and reopened as before while saving a chat stays fast.
+* **AC-374:** WHILE a kept original is older than a week and no chat or backup of the chats names it, Testchat SHALL remove it at the next one kept, such that every original in use stays.
+* **AC-375:** WHEN some pages of a PDF have no text and no picture, Testchat SHALL read the others and mark those pages.
+* **AC-376:** WHILE text files wait to be sent, Testchat SHALL show what share of the chat's room for files they take together with the files already in the chat, half of the picked model's memory being the whole, and WHEN another model is picked it SHALL show the share for that one.
+* **AC-377:** IF the files need more than that room, Testchat SHALL say so and what to do, and refuse to send, such that the typed question and the files stay.
+* **AC-378:** WHEN a copied picture or file is pasted into the message box, Testchat SHALL attach it, a screenshot named by the time, and IF text was copied with it, Testchat SHALL paste only the text.
+* **AC-379:** WHEN a picture larger than 1 MiB is attached, Testchat SHALL show it, send it, and send it again with later questions, also after a reload.

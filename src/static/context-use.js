@@ -47,6 +47,7 @@ window.ContextUse = (function () {
   }
 
   function refresh() {
+    if (window.FileRoom) window.FileRoom.show();   // the room depends on the model
     const t = TC.threads.find(function (x) { return x.id === TC.activeThreadId; });
     showUse(t);
     if (!t || t.messages.length <= TC.HISTORY_LIMIT) return;
@@ -77,5 +78,7 @@ window.ContextUse = (function () {
     el.title = used.toLocaleString() + ' of ' + max.toLocaleString() + ' tokens used by this chat';
   }
 
-  return { refresh: refresh, loadSizes: loadSizes };
+  function sizeOf(id) { return sizes[id]; }
+
+  return { refresh: refresh, loadSizes: loadSizes, sizeOf: sizeOf };
 })();

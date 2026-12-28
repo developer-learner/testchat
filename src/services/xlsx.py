@@ -6,7 +6,7 @@ import zipfile
 
 from openpyxl import load_workbook
 
-MAX_TEXT_BYTES = 24_000
+MAX_TEXT_BYTES = 1_000_000
 MAX_ENTRIES = 512
 MAX_EXPANDED = 24 * 1024 * 1024
 OLE2_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
@@ -55,7 +55,10 @@ def extract_xlsx(raw: bytes, limit: int = MAX_TEXT_BYTES) -> str:
                 chunk = "\n".join([f"Sheet: {name}", *rows])
                 used += len(chunk.encode()) + (1 if blocks else 0)
                 if used > limit:
-                    raise ValueError(f"Extracted XLSX text exceeds {limit} bytes")
+                    raise ValueError(
+                        "The workbook holds more text than a message can carry. Connect its "
+                        "folder instead, and the model looks up what it needs."
+                    )
                 blocks.append(chunk)
     finally:
         wb_v.close()

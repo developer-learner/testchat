@@ -1,5 +1,5 @@
-const MAX_SIZE = 5 * 1024 * 1024;
-const MAX_PER_MESSAGE = 4;
+const MAX_SIZE = 25 * 1024 * 1024;
+const MAX_PER_MESSAGE = 10;
 
 // Files waiting to be sent stay with their chat until they are sent, removed
 // or the page is reloaded. `tray` is the open chat's; an upload keeps the tray
@@ -82,7 +82,7 @@ function label(file) {
     span.style.display = 'block';
     span.style.marginTop = '0.3em';
     const text = `${file.name} (${file.size} bytes)`;
-    if (!file.data) {
+    if (!file.data && !file.file) {
         span.textContent = text;
         return span;
     }
@@ -114,9 +114,10 @@ function label(file) {
 }
 
 const INLINE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'application/pdf']);
-const VIEWABLE_TEXT = /\.(txt|md|csv|py|js|ts|c|h|cpp|java|swift|json|html|css|rs|go)$/i;
 
+// Larger originals are kept by the server and named by id.
 function pictureUrl(file) {
+    if (file.file) return `/api/v1/files/${file.file}`;
     return `data:${file.media_type};base64,${file.data}`;
 }
 
@@ -124,11 +125,11 @@ function attachmentType(file) {
     if (INLINE_TYPES.has(file.media_type)) return file.media_type;
     if (/\.pdf$/i.test(file.name)) return 'application/pdf';
     // Served as plain text so .html/.js open as source, never execute.
-    if (VIEWABLE_TEXT.test(file.name)) return 'text/plain;charset=utf-8';
-    return 'application/octet-stream';
+    return /\.(docx|xlsx)$/i.test(file.name) ? 'application/octet-stream' : 'text/plain;charset=utf-8';
 }
 
 async function bytesOf(file) {
+    if (file.file) return (await fetch(pictureUrl(file))).arrayBuffer();
     return Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0));
 }
 
@@ -170,7 +171,9 @@ function imagesFor(messages, pending) {
         if (msg.role === 'user' && Array.isArray(msg.attachments)) all.push(...msg.attachments);
     }
     all.push(...pending);
-    return all.filter((a) => a.kind).map((a) => ({ name: a.name, media_type: a.media_type, data: a.data }));
+    return all.filter((a) => a.kind).map((a) => ({
+        name: a.name, media_type: a.media_type, ...(a.file ? { file: a.file } : { data: a.data }),
+    }));
 }
 
 function formatSize(bytes) {
@@ -182,6 +185,7 @@ function formatSize(bytes) {
 function render() {
     const list = document.getElementById('attachment-list');
     if (!list) return;
+    window.FileRoom.show(tray.records);
     while (list.firstChild) list.removeChild(list.firstChild);
     for (let i = 0; i < tray.records.length; i++) {
         const rec = tray.records[i];
@@ -363,7 +367,7 @@ try {
     // Composer controls absent — standalone import is allowed
 }
 
-window.Attachments = { read, reset, restore, label, documentsFor, imagesFor, error, errorBusy, sync, drop, move, waiting };
+window.Attachments = { add: handleFiles, read, reset, restore, label, documentsFor, imagesFor, error, errorBusy, sync, drop, move, waiting };
 if (window.TC) openId = window.TC.activeThreadId;
 
 export { read, reset, restore, label, documentsFor, imagesFor, error, errorBusy };

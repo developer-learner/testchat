@@ -1,0 +1,12 @@
+<<<<<<< SEARCH
+MAX_FILES = 4
+MAX_FILE_BYTES = 5 * 1024 * 1024
+=======
+MAX_FILES = 10
+MAX_FILE_BYTES = 25 * 1024 * 1024
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+                raise HTTPException(status_code=422, detail=f"{p.name} exceeds the 5 MiB limit")
+=======
+                raise HTTPException(status_code=422, detail=f"{p.name} exceeds the 25 MiB limit")
+>>>>>>> REPLACE

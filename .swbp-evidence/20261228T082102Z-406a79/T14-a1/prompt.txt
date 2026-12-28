@@ -1,0 +1,117 @@
+
+### interface (src/static/context-use.js) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+// How full the model's context is, in the status line: "Context 12K/131K (9%)".
+// Exact counts reported by the model with its latest reply in the open chat.
+// Before the first count: "0/131K" in a new chat, "–/131K" in one that already
+// has messages, because their size is unknown until the model next replies.
+window.ContextUse = (function () {
+  const TC = window.TC;
+  const el = document.getElementById('status-context');
+  const modelSelect = document.getElementById('model-select');
+  TC.HISTORY_LIMIT = 100;   // earlier messages the server takes with a question
+  const sizes = {};   // model id → context size, for the models Vortex knows it for
+
+  function loadSizes() {
+    fetch('/api/v1/context-sizes')
+      .then(function (r) { return r.ok ? r.json() : { sizes: {} }; })
+      .then(function (d) { Object.assign(sizes, d.sizes); refresh(); })
+      .catch(function () { /* the readout then waits for the first reply */ });
+  }
+
+  function short(n) {
+    if (n < 1000) return String(n);
+    return (n < 9950 ? (n / 1000).toFixed(1) : Math.round(n / 1000)) + 'K';
+  }
+
+  function part(className, text) {
+    const span = document.createElement('span');
+    span.className = className;
+    span.textContent = text;
+    return span;
+  }
+
+  function show(used, max, share) {
+    el.append(
+      part('ctx-full', 'Context ' + used + '/' + short(max) + (share === '–' ? '' : ' (' + share + ')')),
+      part('ctx-short', 'Context ' + share));
+  }
+
+  function showUncounted(t) {
+    const max = sizes[modelSelect.value];
+    if (!max) return;
+    if (t.messages.length) {
+      show('–', max, '–');
+      el.title = 'Not counted yet. The next reply will show how much of ' + max.toLocaleString() + ' tokens this chat uses';
+    } else {
+      show('0', max, '0%');
+      el.title = 'Nothing sent yet. This model has room for ' + max.toLocaleString() + ' tokens';
+    }
+  }
+
+  function refresh() {
+    if (window.FileRoom) window.FileRoom.show();   // the room depends on the model
+    const t = TC.threads.find(function (x) { return x.id === TC.activeThreadId; });
+    showUse(t);
+    if (!t || t.messages.length <= TC.HISTORY_LIMIT) return;
+    el.append((el.textContent ? ' · ' : '') + 'last ' + TC.HISTORY_LIMIT + ' messages');
+    el.title += (el.title ? '. ' : '') + 'This chat is long, so the model sees only its ' + TC.HISTORY_LIMIT + ' most recent messages';
+  }
+
+  function showUse(t) {
+    const last = t && t.messages.filter(function (m) { return m.context; }).pop();
+    el.replaceChildren();
+    el.className = '';
+    el.title = '';
+    if (!last) {
+      if (t) showUncounted(t);
+      return;
+    }
+    const used = last.context.used;
+    const max = last.context.max;
+    if (!max) {
+      el.textContent = 'Context ' + short(used);
+      el.title = used.toLocaleString() + ' tokens used by this chat. The limit for this model is not known.';
+      return;
+    }
+    const share = used / max;
+    const percent = share > 0 && share < 0.01 ? '<1%' : Math.floor(share * 100) + '%';
+    show(short(used), max, percent);
+    el.className = share >= 0.95 ? 'full' : share >= 0.8 ? 'filling' : '';
+    el.title = used.toLocaleString() + ' of ' + max.toLocaleString() + ' tokens used by this chat';
+  }
+
+  function sizeOf(id) { return sizes[id]; }
+
+  return { refresh: refresh, loadSizes: loadSizes, sizeOf: sizeOf };
+})();
+
+```
+Create src/static/file-room.css with exactly this content. Write nothing else.
+
+```css
+/* How much room the waiting files take, in the column of the message box. */
+.file-room { display: flex; align-items: center; gap: 0.6em; box-sizing: border-box; max-width: calc(100% - 3rem); margin: 0.3rem max(1.5rem, calc((100% - 52rem) / 2)); color: var(--muted-text); font-size: 0.8em; }
+.file-room[hidden] { display: none; }
+.file-room-track { flex: none; width: 6rem; height: 0.4em; overflow: hidden; border: 1px solid var(--input-border); border-radius: 1em; background: var(--panel); }
+.file-room-track > span { display: block; height: 100%; background: var(--accent); }
+.file-room.full { color: var(--text); font-weight: 600; }
+.file-room.full .file-room-track { border-color: var(--danger, #d33); }
+.file-room.full .file-room-track > span { background: var(--danger, #d33); }
+```
+
+Write EXACTLY one file: src/static/file-room.css — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this CSS file: change only the selectors the brief names; keep existing class and id selectors working; no !important unless the brief asks; use the custom properties (CSS variables) the file already defines rather than new hardcoded colors.
+
+Reply with ONLY this, nothing before or after it:
+=== FILE: src/static/file-room.css ===
+<the complete file content>
+=== END FILE ===
+Your reply's VERY FIRST line must be the === FILE: line — unless the brief
+cannot be done as written: then reply with exactly one line and nothing else,
+=== SPEC PROBLEM: <one sentence naming the problem> ===, which is always
+better than working around the brief and is never counted against you.
+Do not analyze,
+plan, or explain anything — every design decision is already made in the
+brief; transcribe it into working code immediately.

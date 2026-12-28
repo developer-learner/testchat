@@ -1,0 +1,65 @@
+<<<<<<< SEARCH
+import json
+=======
+import base64
+import json
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+from fastapi import APIRouter, HTTPException, Query, Request
+=======
+from fastapi import APIRouter, HTTPException, Query, Request, Response
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+from src.services import folder_access, folder_chat, folder_prompt, vision, websearch
+=======
+from src.services import folder_access, folder_chat, folder_prompt, kept_files, vision, websearch
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+_MAX_ATTACHMENT_BYTES: int = 5_242_880
+_MAX_DOCUMENT_TEXT_BYTES: int = 24_000
+=======
+_MAX_ATTACHMENT_BYTES: int = 25 * 1024 * 1024
+_MAX_DOCUMENT_TEXT_BYTES: int = 1_000_000
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    data: StrictStr
+=======
+    data: StrictStr = ""
+    file: StrictStr = ""  # instead of data: the id of a kept original
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        return attachments_mod.extract_file(name, raw)
+=======
+        record = attachments_mod.extract_file(name, raw)
+        if int(record["size"]) > kept_files.APART:
+            record["file"] = kept_files.keep(base64.b64decode(str(record.pop("data"))))
+        return record
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                detail=f"attachment exceeds maximum size of {_MAX_ATTACHMENT_BYTES} bytes",
+=======
+                detail="attachment exceeds the 25 MiB limit",
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    return result
+=======
+    return result
+
+
+
+@router.get("/api/v1/files/{file_id}")
+def get_kept_file(file_id: str) -> Response:
+    """The original of a larger attachment."""
+    path = kept_files.find(file_id)
+    if path is None:
+        raise HTTPException(status_code=404, detail="file not found")
+    raw = path.read_bytes()
+    return Response(raw, media_type=kept_files.media_type(raw), headers={"X-Content-Type-Options": "nosniff"})
+>>>>>>> REPLACE

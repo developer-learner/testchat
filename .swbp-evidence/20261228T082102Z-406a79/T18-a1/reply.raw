@@ -1,0 +1,55 @@
+<<<<<<< SEARCH
+const MAX_SIZE = 5 * 1024 * 1024;
+const MAX_PER_MESSAGE = 4;
+=======
+const MAX_SIZE = 25 * 1024 * 1024;
+const MAX_PER_MESSAGE = 10;
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    if (!file.data) {
+=======
+    if (!file.data && !file.file) {
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+const INLINE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'application/pdf']);
+const VIEWABLE_TEXT = /\.(txt|md|csv|py|js|ts|c|h|cpp|java|swift|json|html|css|rs|go)$/i;
+=======
+const INLINE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'application/pdf']);
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+function pictureUrl(file) {
+=======
+// Larger originals are kept by the server and named by id.
+function pictureUrl(file) {
+    if (file.file) return `/api/v1/files/${file.file}`;
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    if (VIEWABLE_TEXT.test(file.name)) return 'text/plain;charset=utf-8';
+    return 'application/octet-stream';
+=======
+    return /\.(docx|xlsx)$/i.test(file.name) ? 'application/octet-stream' : 'text/plain;charset=utf-8';
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+async function bytesOf(file) {
+=======
+async function bytesOf(file) {
+    if (file.file) return (await fetch(pictureUrl(file))).arrayBuffer();
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    return all.filter((a) => a.kind).map((a) => ({ name: a.name, media_type: a.media_type, data: a.data }));
+=======
+    return all.filter((a) => a.kind).map((a) => ({
+        name: a.name, media_type: a.media_type, ...(a.file ? { file: a.file } : { data: a.data }),
+    }));
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    if (!list) return;
+=======
+    if (!list) return;
+    window.FileRoom.show(tray.records);
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+window.Attachments = { read, reset, restore, label, documentsFor, imagesFor, error, errorBusy, sync, drop, move, waiting };
+=======
+window.Attachments = { add: handleFiles, read, reset, restore, label, documentsFor, imagesFor, error, errorBusy, sync, drop, move, waiting };
+>>>>>>> REPLACE

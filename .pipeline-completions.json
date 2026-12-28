@@ -961,6 +961,95 @@
         }
       }
     },
+    "163": {
+      "tasks": {
+        "T1": {
+          "file": "src/static/app.js",
+          "file_sha256": "6c6455dfadedcb5678c76690565b81401a07bc2e8297c35832d09fad004f545c",
+          "fingerprint": "5c66cf77b08c67a6eebc0c8ed30b043eda02b114b08e80141cdefe56baa0b566"
+        },
+        "T10": {
+          "file": "src/api/folders.py",
+          "file_sha256": "9e82d5a1729d52097d2382953490b241eae76abf77967d0d975ebcbb02f654e4",
+          "fingerprint": "cd8da65520375e7e5b6cbd735ee942dfe7e67774434997ce0eac2aad22538dd7"
+        },
+        "T11": {
+          "file": "src/api/threads.py",
+          "file_sha256": "0cdd57922c23ee681fb2996edf3aebc73c97d5008dcbb6d6964a370aff37648d",
+          "fingerprint": "7c48c924b36eac5b9abd63632364d1a28e8e9c2bde87ce8e2100fa0f02c6da44"
+        },
+        "T12": {
+          "file": "src/api/chat.py",
+          "file_sha256": "dea6d9656ade88620ffa1ae3b16d927a791c94994aac62fd8b207a54052b7e41",
+          "fingerprint": "8586d51eecf8cb07f9c7063bea924d505a9cf7affcac4449d7fba4ffcc2b29f4"
+        },
+        "T13": {
+          "file": "src/static/context-use.js",
+          "file_sha256": "2dc6f871a40b933ded208f0aac18f9473ea94182438fa98124bb07ae6793f2a3",
+          "fingerprint": "832f600cf1517f60fd2e34be06d4e30286e265bd7116e79cbff6c499a2a2698a"
+        },
+        "T14": {
+          "file": "src/static/file-room.css",
+          "file_sha256": "07b32c735956f4faa316fb3a88da43b69a1d6de9cdb909c41c4f72eee67df6ec",
+          "fingerprint": "09ae4b942ae733d818ff5fa1708e2f3ebb7ccd2103f2f053255f0c43728e997b"
+        },
+        "T15": {
+          "file": "src/static/file-room.js",
+          "file_sha256": "cb56c2a7e0f752e20006b26d0b5e9cf998aa13b675e96d81337958f1a8c99cbe",
+          "fingerprint": "457a1135d00b977873670250a48338ae0cfc2b02359fe54b78ee361ff965bcb3"
+        },
+        "T16": {
+          "file": "src/static/paste.js",
+          "file_sha256": "a526049aa4bb99c9123f39d89fec1c56f11d87f14dfc92a0fa2db9932b898af6",
+          "fingerprint": "43844948179f227f955f8cc55ee7c4d4f05bfe0571b6fd3ac314456b4368611d"
+        },
+        "T17": {
+          "file": "src/static/index.html",
+          "file_sha256": "b92768ad59dc259bfe041fb0ec034c6e6c827d14e7d2b3e65e49228951afe1b6",
+          "fingerprint": "5855c9622feddc4cec8ae2106da03e9cba45cfcba1ee89572c5255fbd95d0865"
+        },
+        "T18": {
+          "file": "src/static/attachments.js",
+          "file_sha256": "db0bb3e4d4fc6d8bfbc32dcdfb447bdb1cd099cbd9925bbd6dd0a08c0620224a",
+          "fingerprint": "8040be1e42f6949f4d7be1596fc202f9140f8b62240ca45d7bead83e51e3601e"
+        },
+        "T3": {
+          "file": "src/services/plain_text.py",
+          "file_sha256": "a30d5780c4726991b2349159a98b5552f6145f8d21e98f097992528c0e8250a4",
+          "fingerprint": "8ac5edb0fb646ef669f78da8f133dfb5793f7ef2ccbbe6271ef6e4e84d868984"
+        },
+        "T4": {
+          "file": "src/services/xlsx.py",
+          "file_sha256": "93d6ddf7ed81cf0241b2284b067ba570dca89d6650d5788e607d60b3df184901",
+          "fingerprint": "719d2f2174a18668ae96bd7ca10580595952276687b43e58f8e154d073a3c6a1"
+        },
+        "T5": {
+          "file": "src/services/vision.py",
+          "file_sha256": "8ccad4c14ed6dee2c07e09c8c6f915dd1d152682066c8028aef6073b0d551ba1",
+          "fingerprint": "bf536f3547a741e1c8848be939e9bcabb943e6005a021cbf4f091dca6ab6aa60"
+        },
+        "T6": {
+          "file": "src/services/kept_files.py",
+          "file_sha256": "6a8577a0622e1cb8628bf57fc48475ed083132243e93b55fa7b072df93123260",
+          "fingerprint": "8ed2a309846da43c5ae09d10ec9e1f90c3e3b4b7eaa84cdbb432602056241ed5"
+        },
+        "T7": {
+          "file": "src/services/llm.py",
+          "file_sha256": "bc9201804de8c923f1f0a7a5ca09b0397bb18e04b5635b8bcdce1d6e968d4024",
+          "fingerprint": "6cdf602b6352b5922910f6f9cf3fcbf0521b7640c5a9af438d00d5a6189a840e"
+        },
+        "T8": {
+          "file": "src/services/imaging.py",
+          "file_sha256": "f1152d58c6246ec7090e224ceb5af9215668941218cc33a30e2982a726a0efc7",
+          "fingerprint": "14f653f7973f6b0f7fc7dc1d4b30f42c428154144e5df47c1dd1c2ffd83d4bd7"
+        },
+        "T9": {
+          "file": "src/services/attachments.py",
+          "file_sha256": "39e7e8c54b9d227fb9b5edd30be4fea9defcce0ac9ce17ec9be48f4b0aa121d5",
+          "fingerprint": "08faf0f2ddf4a28df5280abb1b89cf86746e75cef43ece974c2b94b8f854ebb4"
+        }
+      }
+    },
     "77": {
       "tasks": {
         "T1": {

@@ -1,0 +1,27 @@
+<<<<<<< SEARCH
+  <link rel="stylesheet" href="/static/folder.css">
+=======
+  <link rel="stylesheet" href="/static/folder.css">
+  <link rel="stylesheet" href="/static/file-room.css">
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+      <div id="attachment-error" role="alert" data-testid="attachment-error"></div>
+=======
+      <div class="file-room" id="file-room" data-testid="file-room" hidden><span class="file-room-track" aria-hidden="true"><span id="file-room-bar"></span></span><span id="file-room-text"></span></div>
+      <div id="attachment-error" role="alert" data-testid="attachment-error"></div>
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        <input type="file" id="attachment-input" data-testid="attachment-input" multiple accept=".txt,.md,.csv,.pdf,.docx,.xlsx,.py,.js,.ts,.c,.h,.cpp,.java,.swift,.json,.html,.css,.rs,.go,.png,.jpg,.jpeg,.webp" hidden>
+=======
+        <input type="file" id="attachment-input" data-testid="attachment-input" multiple accept=".txt,.md,.csv,.pdf,.docx,.xlsx,.py,.js,.ts,.c,.h,.cpp,.java,.swift,.json,.html,.css,.rs,.go,.png,.jpg,.jpeg,.webp,.heic,.heif,.log,.xml,.yaml,.yml,.toml,.ini,.tsv,.jsonl,.sql,.sh,.jsx,.tsx,.php,.rb,.kt,.srt,.tex,text/*" hidden>
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+  <script src="/static/chrome.js"></script>
+=======
+  <script src="/static/file-room.js"></script>
+  <script src="/static/paste.js"></script>
+  <script src="/static/chrome.js"></script>
+>>>>>>> REPLACE

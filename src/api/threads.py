@@ -20,13 +20,13 @@ router = APIRouter()
 def validate_attachments(
     role: str, attachments: list[Attachment] | None
 ) -> list[Attachment] | None:
-    """Allow at most four attachments, and only on user messages."""
+    """Allow at most ten attachments, and only on user messages."""
     if attachments is None:
         return None
     if role != "user":
         raise ValueError("Attachments are only allowed on user messages")
-    if len(attachments) > 4:
-        raise ValueError("At most four attachments per message")
+    if len(attachments) > 10:
+        raise ValueError("At most ten attachments per message")
     return attachments
 
 

@@ -55,15 +55,15 @@ def test_cancelling_returns_nothing(pick):
 def test_choices_that_cannot_be_used_say_why(pick, tmp_path):
     """AC-294."""
     (tmp_path / "empty").mkdir()
-    (tmp_path / "big.txt").write_bytes(b"x" * (5 * 1024 * 1024 + 1))
-    many = [f"n{i}.txt" for i in range(5)]
+    (tmp_path / "big.txt").write_bytes(b"x" * (25 * 1024 * 1024 + 1))
+    many = [f"n{i}.txt" for i in range(11)]
     for name in many:
         (tmp_path / name).write_text("n")
     for names, reason in (
         (("house", "empty"), "one folder"),
         (("empty",), "No readable files"),
-        (("big.txt",), "5 MiB"),
-        (many, "Maximum 4"),
+        (("big.txt",), "25 MiB"),
+        (many, "Maximum 10"),
     ):
         refused = pick(*names)
         assert refused.status_code == 422, names

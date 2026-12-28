@@ -1,0 +1,8 @@
+/* How much room the waiting files take, in the column of the message box. */
+.file-room { display: flex; align-items: center; gap: 0.6em; box-sizing: border-box; max-width: calc(100% - 3rem); margin: 0.3rem max(1.5rem, calc((100% - 52rem) / 2)); color: var(--muted-text); font-size: 0.8em; }
+.file-room[hidden] { display: none; }
+.file-room-track { flex: none; width: 6rem; height: 0.4em; overflow: hidden; border: 1px solid var(--input-border); border-radius: 1em; background: var(--panel); }
+.file-room-track > span { display: block; height: 100%; background: var(--accent); }
+.file-room.full { color: var(--text); font-weight: 600; }
+.file-room.full .file-room-track { border-color: var(--danger, #d33); }
+.file-room.full .file-room-track > span { background: var(--danger, #d33); }

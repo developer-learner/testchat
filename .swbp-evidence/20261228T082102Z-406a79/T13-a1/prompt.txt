@@ -1,0 +1,155 @@
+
+### existing (src/static/context-use.js)
+```
+// How full the model's context is, in the status line: "Context 12K/131K (9%)".
+// Exact counts reported by the model with its latest reply in the open chat.
+// Before the first count: "0/131K" in a new chat, "–/131K" in one that already
+// has messages, because their size is unknown until the model next replies.
+window.ContextUse = (function () {
+  const TC = window.TC;
+  const el = document.getElementById('status-context');
+  const modelSelect = document.getElementById('model-select');
+  TC.HISTORY_LIMIT = 100;   // earlier messages the server takes with a question
+  const sizes = {};   // model id → context size, for the models Vortex knows it for
+
+  function loadSizes() {
+    fetch('/api/v1/context-sizes')
+      .then(function (r) { return r.ok ? r.json() : { sizes: {} }; })
+      .then(function (d) { Object.assign(sizes, d.sizes); refresh(); })
+      .catch(function () { /* the readout then waits for the first reply */ });
+  }
+
+  function short(n) {
+    if (n < 1000) return String(n);
+    return (n < 9950 ? (n / 1000).toFixed(1) : Math.round(n / 1000)) + 'K';
+  }
+
+  function part(className, text) {
+    const span = document.createElement('span');
+    span.className = className;
+    span.textContent = text;
+    return span;
+  }
+
+  function show(used, max, share) {
+    el.append(
+      part('ctx-full', 'Context ' + used + '/' + short(max) + (share === '–' ? '' : ' (' + share + ')')),
+      part('ctx-short', 'Context ' + share));
+  }
+
+  function showUncounted(t) {
+    const max = sizes[modelSelect.value];
+    if (!max) return;
+    if (t.messages.length) {
+      show('–', max, '–');
+      el.title = 'Not counted yet. The next reply will show how much of ' + max.toLocaleString() + ' tokens this chat uses';
+    } else {
+      show('0', max, '0%');
+      el.title = 'Nothing sent yet. This model has room for ' + max.toLocaleString() + ' tokens';
+    }
+  }
+
+  function refresh() {
+    const t = TC.threads.find(function (x) { return x.id === TC.activeThreadId; });
+    showUse(t);
+    if (!t || t.messages.length <= TC.HISTORY_LIMIT) return;
+    el.append((el.textContent ? ' · ' : '') + 'last ' + TC.HISTORY_LIMIT + ' messages');
+    el.title += (el.title ? '. ' : '') + 'This chat is long, so the model sees only its ' + TC.HISTORY_LIMIT + ' most recent messages';
+  }
+
+  function showUse(t) {
+    const last = t && t.messages.filter(function (m) { return m.context; }).pop();
+    el.replaceChildren();
+    el.className = '';
+    el.title = '';
+    if (!last) {
+      if (t) showUncounted(t);
+      return;
+    }
+    const used = last.context.used;
+    const max = last.context.max;
+    if (!max) {
+      el.textContent = 'Context ' + short(used);
+      el.title = used.toLocaleString() + ' tokens used by this chat. The limit for this model is not known.';
+      return;
+    }
+    const share = used / max;
+    const percent = share > 0 && share < 0.01 ? '<1%' : Math.floor(share * 100) + '%';
+    show(short(used), max, percent);
+    el.className = share >= 0.95 ? 'full' : share >= 0.8 ? 'filling' : '';
+    el.title = used.toLocaleString() + ' of ' + max.toLocaleString() + ' tokens used by this chat';
+  }
+
+  return { refresh: refresh, loadSizes: loadSizes };
+})();
+
+```
+
+### interface (src/api/chat.py) — its interface; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+class HistoryEntry(BaseModel)
+    role: Literal['user', 'assistant']
+    content: str
+class DocumentRef(BaseModel)
+    name: StrictStr
+    text: StrictStr
+class ImageRef(BaseModel)
+    name: StrictStr
+    media_type: StrictStr
+    data: StrictStr = ''
+    file: StrictStr = ''
+class ChatRequest(BaseModel)
+    message: str = Field(..., max_length=32000)
+    model: StrictStr | None = None
+    history: list[HistoryEntry] = Field(default_factory=list, max_length=100)
+    web: bool = False
+    model_identity: StrictStr | None = None
+    documents: list[DocumentRef] = Field(default_factory=list)
+    images: list[ImageRef] = Field(default_factory=list, max_length=100)
+    folder: StrictStr | None = None
+    folder_write: bool = False
+    chat: int | None = None
+def chat(request: ChatRequest) -> StreamingResponse
+async def extract_attachment(request: Request, name: Annotated[str, Query()]) -> dict[str, Any]
+def get_kept_file(file_id: str) -> Response
+```
+Reply with exactly these 2 SEARCH/REPLACE blocks for src/static/context-use.js, copied exactly, in order. Change nothing else.
+
+```
+<<<<<<< SEARCH
+  function refresh() {
+=======
+  function refresh() {
+    if (window.FileRoom) window.FileRoom.show();   // the room depends on the model
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+  return { refresh: refresh, loadSizes: loadSizes };
+=======
+  function sizeOf(id) { return sizes[id]; }
+
+  return { refresh: refresh, loadSizes: loadSizes, sizeOf: sizeOf };
+>>>>>>> REPLACE
+```
+
+Write EXACTLY one file: src/static/context-use.js — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this JavaScript file: ES modules — import only names the source file really exports and export what other files use; const/let, never var; no new dependencies or CDN scripts; no global variables beyond what the brief names; query each element by the exact id or data-* value the page and brief use, and handle a missing element instead of throwing at load (a load-time error breaks the whole page); never an empty catch or a swallowed promise rejection — show or rethrow the failure; no console.log left as application output.
+
+This file already defines and wires: function loadSizes; function short; function part; function show; function showUncounted; function refresh; function showUse. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.

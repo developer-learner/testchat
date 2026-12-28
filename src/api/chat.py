@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import json
 import logging
 import os
@@ -6,7 +7,7 @@ import re
 import threading
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, StrictStr, field_validator
 from starlette.types import Receive, Scope, Send
@@ -16,15 +17,15 @@ import src.services.imaging as imaging_mod
 import src.services.llm as llm_mod
 import src.services.models as models_mod
 from src.api import pictures as pictures_api
-from src.services import folder_access, folder_chat, folder_prompt, vision, websearch
+from src.services import folder_access, folder_chat, folder_prompt, kept_files, vision, websearch
 from src.services.folder_write import Saver
 
 logger = logging.getLogger(__name__)
 
 __all__: list[str] = ["HistoryEntry", "ChatRequest", "chat", "extract_attachment"]
 
-_MAX_ATTACHMENT_BYTES: int = 5_242_880
-_MAX_DOCUMENT_TEXT_BYTES: int = 24_000
+_MAX_ATTACHMENT_BYTES: int = 25 * 1024 * 1024
+_MAX_DOCUMENT_TEXT_BYTES: int = 1_000_000
 _BASENAME_RE = re.compile(r"^[^/\\\x00-\x1f]{1,180}$")
 
 
@@ -55,7 +56,8 @@ class DocumentRef(BaseModel):
 class ImageRef(BaseModel):
     name: StrictStr
     media_type: StrictStr
-    data: StrictStr
+    data: StrictStr = ""
+    file: StrictStr = ""  # instead of data: the id of a kept original
 
 
 class ChatRequest(BaseModel):
@@ -91,7 +93,10 @@ _EXTRACT_LIMIT = threading.BoundedSemaphore(
 
 def _limited_extract(name: str, raw: bytes) -> dict[str, str | int]:
     with _EXTRACT_LIMIT:
-        return attachments_mod.extract_file(name, raw)
+        record = attachments_mod.extract_file(name, raw)
+        if int(record["size"]) > kept_files.APART:
+            record["file"] = kept_files.keep(base64.b64decode(str(record.pop("data"))))
+        return record
 
 
 class _StoppableStream(StreamingResponse):
@@ -263,7 +268,7 @@ async def extract_attachment(
         if len(body) > _MAX_ATTACHMENT_BYTES:
             raise HTTPException(
                 status_code=413,
-                detail=f"attachment exceeds maximum size of {_MAX_ATTACHMENT_BYTES} bytes",
+                detail="attachment exceeds the 25 MiB limit",
             )
     if not name or not name.strip():
         raise HTTPException(status_code=422, detail="invalid attachment name")
@@ -278,3 +283,14 @@ async def extract_attachment(
             status_code=422, detail="failed to extract attachment"
         )
     return result
+
+
+
+@router.get("/api/v1/files/{file_id}")
+def get_kept_file(file_id: str) -> Response:
+    """The original of a larger attachment."""
+    path = kept_files.find(file_id)
+    if path is None:
+        raise HTTPException(status_code=404, detail="file not found")
+    raw = path.read_bytes()
+    return Response(raw, media_type=kept_files.media_type(raw), headers={"X-Content-Type-Options": "nosniff"})
