@@ -1088,3 +1088,9 @@ Outcome: replies show code in colour and formulas as real maths, offline and in 
 * **AC-402:** Testchat SHALL show maths and coloured code alike while a reply streams, after a reload, for "Ask again" answers and in the compare view; an unfinished formula or code block SHALL show its text without an error; copying SHALL give the original text, the chat search SHALL still find it, saved chats SHALL stay unchanged, thinking text SHALL stay unformatted, and each formula SHALL be typeset once, such that long replies stream smoothly.
 * **AC-403:** Testchat SHALL load KaTeX, its fonts and highlight.js only from its own files, such that maths and code colouring work without internet.
 * **AC-404:** WHILE a formula or code block is wider than its reply, it SHALL scroll inside its own box, also at 390 pixels wide, and the Matrix theme's decode effect SHALL leave typeset maths alone.
+
+## Price before a formula on the same line (v167)
+
+Outcome: a price like `$5` before an inline or display formula on the same line stays plain text and lets the formula right after it render as maths. Agreed with the CEO on 2026-12-28.
+
+* **AC-405:** WHEN a reply has a price like `$5` or `$5-$10` before an inline `$...$` or display `$$...$$` formula on the same line, Testchat SHALL leave the price as plain text and typeset the formula that follows it, such that prices never swallow later formulas on the same line.

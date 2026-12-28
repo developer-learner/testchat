@@ -1142,6 +1142,15 @@
         }
       }
     },
+    "167": {
+      "tasks": {
+        "T26": {
+          "file": "src/static/math.js",
+          "file_sha256": "57021b7ff57b260879bd779bdeb4d26b771751c339361ba5e2b4bec034ac88d9",
+          "fingerprint": "19405eb248fc65cf2789b63d83ae766ab30769107822431feba5fca6558158f7"
+        }
+      }
+    },
     "77": {
       "tasks": {
         "T1": {

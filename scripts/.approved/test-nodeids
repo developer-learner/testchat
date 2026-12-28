@@ -47,6 +47,7 @@ tests/test_markdown_maths.py::test_code_blocks_are_coloured_and_keep_dollar_sign
 tests/test_markdown_maths.py::test_replies_still_show_when_the_helpers_are_absent[chromium]
 tests/test_markdown_maths.py::test_thinking_text_is_left_as_it_is[chromium]
 tests/test_math_text.py::test_prices_and_code_keep_their_dollar_signs[chromium]
+tests/test_math_text.py::test_a_price_before_a_formula_on_the_same_line_keeps_both[chromium]
 tests/test_math_text.py::test_each_kind_of_formula_is_taken_out_in_order[chromium]
 tests/test_math_text.py::test_katex_gets_the_raw_formula_once[chromium]
 tests/test_math_text.py::test_a_broken_formula_shows_what_was_written[chromium]

@@ -1,4 +1,4 @@
-"""Maths in replies (AC-398, AC-399, AC-400): window.MathText on its own.
+"""Maths in replies (AC-398, AC-399, AC-400, AC-405): window.MathText on its own.
 
 The page is the app's own. KaTeX and math.js are added to it here, because
 index.html only loads them in a later task. Zero time.sleep.
@@ -21,6 +21,35 @@ def test_prices_and_code_keep_their_dollar_signs(maths: Page) -> None:
             "```\nprint('$y$')\n```\nAnd \\$z\\$ too.")
     got = maths.evaluate("t => window.MathText.protect(t)", text)
     assert got == {"text": text, "formulas": []}
+
+
+def test_a_price_before_a_formula_on_the_same_line_keeps_both(maths: Page) -> None:
+    """AC-405: a price earlier on the line never swallows a formula that follows it."""
+    sample = (
+        "A $5 small pizza covers $\\pi r^2$ of surface, while a $10 large costs $10-$20.\n"
+        "A $5+$10=$15 bundle gives $x^2$ and $$y^2$$."
+    )
+    got = maths.evaluate("""(sample) => {
+        const m = window.MathText.protect(sample);
+        const d = document.createElement('div');
+        d.innerHTML = window.MathText.render(m.text, m.formulas);
+        return {
+            formulas: m.formulas,
+            katex: d.querySelectorAll('.katex').length,
+            display: d.querySelectorAll('.katex-display').length,
+            keepsPrices: d.textContent.includes('A $5 small pizza')
+                && d.textContent.includes('$10 large costs $10-$20.')
+                && d.textContent.includes('$5+$10=$15 bundle'),
+        };
+    }""", sample)
+    assert got["formulas"] == [
+        {"tex": "\\pi r^2", "display": False, "source": "$\\pi r^2$"},
+        {"tex": "x^2", "display": False, "source": "$x^2$"},
+        {"tex": "y^2", "display": True, "source": "$$y^2$$"},
+    ]
+    assert got["katex"] == 3
+    assert got["display"] == 1
+    assert got["keepsPrices"] is True
 
 
 def test_each_kind_of_formula_is_taken_out_in_order(maths: Page) -> None:

@@ -1,0 +1,22 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_math_text.py::test_a_price_before_a_formula_on_the_same_line_keeps_both[chromium]"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/static/math.js"
+  ],
+  "inventory_files": [
+    "src/static/math.js"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": {},
+    "prototype_refs": {},
+    "modules": {}
+  }
+}
