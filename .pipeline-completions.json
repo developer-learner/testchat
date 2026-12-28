@@ -1108,6 +1108,40 @@
         }
       }
     },
+    "166": {
+      "tasks": {
+        "T26": {
+          "file": "src/static/math.js",
+          "file_sha256": "bb7f67753e51d7c928135062f3e2402b904eed2e1877c8a942a41c241d4cfb98",
+          "fingerprint": "4546bd9e8abf2caf492a816dfef0c95952116f63395fabe70aecf974da0cd223"
+        },
+        "T27": {
+          "file": "src/static/code-colours.js",
+          "file_sha256": "76dce91e049a2f2546071e227b4358de3184b5b881bb741e48762a28d47a313a",
+          "fingerprint": "72d5fcbbf8cc4e162178cff57349a696e7b90a268b225507aaf15d7bc8e79e76"
+        },
+        "T28": {
+          "file": "src/static/markdown.js",
+          "file_sha256": "806f79efbeb1e8555936bc2865b0bbc4aff4e7bd67f5d38edde5e0b7bd848dae",
+          "fingerprint": "6c8485b215074d32889378ebac73ac52521d805193b44508bcec5454431e19b2"
+        },
+        "T29": {
+          "file": "src/static/decode.js",
+          "file_sha256": "826f33cd8029c6d512103a8950855c0b692bc5358eb606b6167ee4af9a1b4d01",
+          "fingerprint": "09fb65afca99e944de6e462fcab5146ace3242ec3ba7c38b32a42fccbcdd0cae"
+        },
+        "T30": {
+          "file": "src/static/code-math.css",
+          "file_sha256": "3de65570649b5029a414858621cf4f9a702691a59673cd8a7eea810f6f679eca",
+          "fingerprint": "b466a19409049b3c38769709a0d6b090287841fb3263dcd78a4e5e52fd7669e0"
+        },
+        "T31": {
+          "file": "src/static/index.html",
+          "file_sha256": "f717d32614e953f4912833fc70cff90d6c76b37455c73c451f015a4ca8eaaebc",
+          "fingerprint": "32e94ffa47b7208e0652b3dcc45931934f685a67ad7843f8c0378de75e946004"
+        }
+      }
+    },
     "77": {
       "tasks": {
         "T1": {
