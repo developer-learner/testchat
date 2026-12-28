@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-28 — Every state stands out (v163)
+
+- **CEO request:** on, off and chosen must be told apart by eye in every theme, as a universal rule.
+- `tests/test_ui_states.py` compares pictures of every switch, off and on, in all ten themes, and of the
+  chosen row in the chat list and quick jump. A new switch carries `aria-pressed` and must be listed there.
+- It found two weak states, fixed direct: the open chat in Neon, the 3D button in Matrix. `AC-369`, `AC-370`.
+
 ## 2026-12-28 — The thinking button (v162)
 
 - **CEO request:** thinking text shows while it arrives and the button keeps its setting. The CEO also
