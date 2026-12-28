@@ -1,0 +1,50 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_code_colours.py::test_known_languages_are_coloured[chromium]",
+    "tests/test_code_colours.py::test_unknown_or_odd_language_names_leave_code_plain[chromium]",
+    "tests/test_markdown_maths.py::test_code_blocks_are_coloured_and_keep_dollar_signs[chromium]",
+    "tests/test_markdown_maths.py::test_display_maths_over_several_lines[chromium]",
+    "tests/test_markdown_maths.py::test_formulas_inside_lists_tables_and_bold[chromium]",
+    "tests/test_markdown_maths.py::test_replies_still_show_when_the_helpers_are_absent[chromium]",
+    "tests/test_markdown_maths.py::test_thinking_text_is_left_as_it_is[chromium]",
+    "tests/test_math_text.py::test_a_broken_formula_shows_what_was_written[chromium]",
+    "tests/test_math_text.py::test_a_formula_cannot_add_links_or_page_code[chromium]",
+    "tests/test_math_text.py::test_each_kind_of_formula_is_taken_out_in_order[chromium]",
+    "tests/test_math_text.py::test_katex_gets_the_raw_formula_once[chromium]",
+    "tests/test_math_text.py::test_prices_and_code_keep_their_dollar_signs[chromium]",
+    "tests/test_matrix_decode_maths.py::test_matrix_text_effect_leaves_formulas_alone[chromium]",
+    "tests/test_ui_code_and_maths.py::test_a_reply_shows_maths_and_coloured_code_offline[chromium]",
+    "tests/test_ui_code_and_maths.py::test_half_arrived_formulas_and_code_show_their_text[chromium]",
+    "tests/test_ui_code_and_maths.py::test_saved_chats_reload_answers_and_compare_look_the_same[chromium]",
+    "tests/test_ui_code_and_maths.py::test_wide_formulas_and_code_scroll_inside_the_bubble_on_a_phone[chromium]"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/static/math.js",
+    "src/static/code-colours.js",
+    "src/static/markdown.js",
+    "src/static/decode.js",
+    "src/static/code-math.css",
+    "src/static/index.html"
+  ],
+  "inventory_files": [
+    "src/static/math.js",
+    "src/static/code-colours.js",
+    "src/static/markdown.js",
+    "src/static/decode.js",
+    "src/static/code-math.css",
+    "src/static/index.html"
+  ],
+  "file_rules": {
+    "smoke_checks": {
+      "src/static/code-math.css": "grep -q 'hljs-keyword' src/static/code-math.css && grep -q 'katex-display' src/static/code-math.css"
+    },
+    "no_edit_files": {},
+    "prototype_refs": {},
+    "modules": {}
+  }
+}
