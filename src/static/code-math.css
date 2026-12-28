@@ -1,3 +1,95 @@
+/* Code has its own colours, one set per theme, each readable on that theme's
+   code background (contrast of at least 4.5). A new theme needs its own set. */
+:root {
+  --code-word: oklch(0.48 0.19 262);
+  --code-string: oklch(0.46 0.12 150);
+  --code-number: oklch(0.50 0.15 45);
+  --code-comment: oklch(0.49 0.02 265);
+  --code-detail: oklch(0.48 0.14 320);
+}
+
+:root[data-theme="dark"] {
+  --code-word: oklch(0.76 0.13 255);
+  --code-string: oklch(0.80 0.12 150);
+  --code-number: oklch(0.80 0.12 65);
+  --code-comment: oklch(0.71 0.02 265);
+  --code-detail: oklch(0.79 0.10 320);
+}
+
+:root[data-theme="matrix"] {
+  --code-word: oklch(0.87 0.29 143);
+  --code-string: oklch(0.88 0.13 105);
+  --code-number: oklch(0.88 0.12 190);
+  --code-comment: oklch(0.67 0.15 148);
+  --code-detail: oklch(0.80 0.09 165);
+}
+
+:root[data-theme="phosphor"] {
+  --code-word: oklch(0.84 0.22 148);
+  --code-string: oklch(0.88 0.12 105);
+  --code-number: oklch(0.86 0.11 190);
+  --code-comment: oklch(0.70 0.10 150);
+  --code-detail: oklch(0.80 0.07 165);
+}
+
+:root[data-theme="midnight"] {
+  --code-word: oklch(0.78 0.18 55);
+  --code-string: oklch(0.82 0.13 135);
+  --code-number: oklch(0.85 0.13 90);
+  --code-comment: oklch(0.68 0.05 65);
+  --code-detail: oklch(0.79 0.09 340);
+}
+
+:root[data-theme="neon"] {
+  --code-word: oklch(0.80 0.19 60);
+  --code-string: oklch(0.90 0.18 110);
+  --code-number: oklch(0.78 0.16 340);
+  --code-comment: oklch(0.66 0.12 145);
+  --code-detail: oklch(0.80 0.09 270);
+}
+
+:root[data-theme="crisp"] {
+  --code-word: oklch(0.45 0.20 255);
+  --code-string: oklch(0.44 0.11 150);
+  --code-number: oklch(0.47 0.14 45);
+  --code-comment: oklch(0.47 0.03 80);
+  --code-detail: oklch(0.46 0.14 320);
+}
+
+:root[data-theme="ember"] {
+  --code-word: oklch(0.76 0.16 55);
+  --code-string: oklch(0.78 0.10 130);
+  --code-number: oklch(0.82 0.11 88);
+  --code-comment: oklch(0.66 0.05 55);
+  --code-detail: oklch(0.77 0.08 350);
+}
+
+:root[data-theme="graphite-amber"] {
+  --code-word: oklch(0.78 0.14 60);
+  --code-string: oklch(0.80 0.10 140);
+  --code-number: oklch(0.84 0.11 92);
+  --code-comment: oklch(0.69 0.02 260);
+  --code-detail: oklch(0.78 0.09 320);
+}
+
+:root[data-theme="graphite-forest"] {
+  --code-word: oklch(0.79 0.14 140);
+  --code-string: oklch(0.83 0.10 88);
+  --code-number: oklch(0.79 0.11 50);
+  --code-comment: oklch(0.69 0.02 260);
+  --code-detail: oklch(0.78 0.09 310);
+}
+
+/* Ember's plain code is see-through elsewhere; in a block it must be readable. */
+:root[data-theme="ember"] .chat-bubble .code-block code {
+  color: oklch(0.76 0.06 220);
+}
+
+/* Matrix tints inline code; in a block that tint showed as stripes. */
+:root[data-theme="matrix"] .chat-bubble .code-block code {
+  background: none;
+}
+
 /* Syntax highlighting — highlight.js classes inside .code-block code */
 
 .code-block code .hljs-keyword,
@@ -5,26 +97,26 @@
 .code-block code .hljs-literal,
 .code-block code .hljs-type,
 .code-block code .hljs-selector-tag {
-  color: var(--accent);
+  color: var(--code-word);
 }
 
 .code-block code .hljs-string,
 .code-block code .hljs-regexp,
 .code-block code .hljs-addition {
-  color: var(--danger);
+  color: var(--code-string);
 }
 
 .code-block code .hljs-number,
 .code-block code .hljs-symbol,
 .code-block code .hljs-variable,
 .code-block code .hljs-template-variable {
-  color: var(--accent-hover);
+  color: var(--code-number);
 }
 
 .code-block code .hljs-comment,
 .code-block code .hljs-quote,
 .code-block code .hljs-deletion {
-  color: var(--think-color);
+  color: var(--code-comment);
   font-style: italic;
 }
 
@@ -39,7 +131,7 @@
 .code-block code .hljs-meta,
 .code-block code .hljs-params,
 .code-block code .hljs-property {
-  color: var(--muted-text);
+  color: var(--code-detail);
 }
 
 /* Maths — KaTeX inside chat bubbles */
