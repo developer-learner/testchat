@@ -17,7 +17,7 @@ import zipfile
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 from src.services import plain_text, vision, xlsx
 
@@ -31,14 +31,14 @@ logger: logging.Logger = logging.getLogger(__name__)
 
 _MAX_NAME_LENGTH: int = 180
 _MIN_SIZE: int = 1
-_MAX_SIZE: int = 5_242_880  # 5 MiB
-_MAX_TEXT_BYTES: int = 24_000
+_MAX_SIZE: int = 25 << 20  # 25 MiB
+_MAX_TEXT_BYTES: int = 1_000_000
 TOO_MUCH_TEXT = (
     "The file holds more text than a message can carry. Connect its folder "
     "instead, and the model looks up what it needs."
 )
 
-_PDF_MAX_PAGES: int = 200
+_PDF_MAX_PAGES: int = 2000
 _PDF_MAX_TOTAL_BYTES: int = 2_000_000
 
 _DOCX_MAX_ENTRIES: int = 512
@@ -145,7 +145,7 @@ def _extract_pdf(raw: bytes) -> str:
             ) from exc
 
         if not page_text or not page_text.strip():
-            raise ValueError(f"Page {i + 1} has no readable text")
+            page_text = f"[Page {i + 1} has no readable text]"
 
         encoded_page: bytes = page_text.encode("utf-8")
         total_bytes += len(encoded_page)
@@ -253,6 +253,8 @@ class Attachment(BaseModel):
         Byte count of the original, at most _MAX_SIZE.
     data : str
         Standard base64-encoded content. Must decode to exactly *size* bytes.
+    file : str
+        Instead of *data*: the id of an original kept beside the chats.
     text : str
         Extracted text, at most _MAX_TEXT_BYTES as UTF-8.
     """
@@ -261,7 +263,8 @@ class Attachment(BaseModel):
 
     name: str
     size: int
-    data: str
+    data: str | None = None
+    file: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
     text: str
     kind: Literal["image", "scan"] | None = None
     media_type: str | None = None
@@ -269,6 +272,8 @@ class Attachment(BaseModel):
     @model_validator(mode="after")
     def _check_kind(self) -> "Attachment":
         vision.check_record(self.kind, self.media_type, self.text)
+        if (self.data is None) == (self.file is None):
+            raise ValueError("An attachment has either its data or a kept file")
         return self
 
     @field_validator("name")
@@ -291,7 +296,9 @@ class Attachment(BaseModel):
 
     @field_validator("data")
     @classmethod
-    def _check_data(cls, v: str, info: ValidationInfo) -> str:
+    def _check_data(cls, v: str | None, info: ValidationInfo) -> str | None:
+        if v is None:
+            return v
         decoded: bytes = _decode_base64_strict(v)
         expected: int | None = info.data.get("size")
         if expected is not None and len(decoded) != expected:
@@ -357,6 +364,8 @@ def extract_file(name: str, raw: bytes) -> dict[str, str | int]:
     # -- Dispatch by extension ---------------------------------------------
     kind: Literal["image", "scan"] | None = None
     media_type: str | None = None
+    if ext in vision.HEIC_EXTENSIONS:
+        name, raw, ext = name[:dot_pos] + ".jpg", vision.heic_to_jpeg(raw), ".jpg"
     text_content: str
     if ext == ".pdf":
         if vision.is_scanned_pdf(raw):
