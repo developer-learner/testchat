@@ -54,3 +54,6 @@ pillow-heif==1.9.0
 et-xmlfile==2.0.0
 openpyxl==3.1.5
 types-openpyxl==3.1.5.20261204
+loguru==0.8.0
+mobi==0.4.1
+standard-imghdr==3.13.0
