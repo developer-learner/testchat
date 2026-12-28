@@ -1,0 +1,15 @@
+{
+ "specs": {
+  "169": {
+   "text": "MILESTONE v169\n\nTwo verdicts\n  TESTS: passed\n  BLUEPRINT RULES: followed, as far as the record shows\n\nWho did the work\n  coder: local-qwen4-35b-a3b\n  human: unset\n  tpm: night-manager\n\nWhere the code came from (6 files; matched by text, an indication and not proof)\n  6 independent: the coder's own\n  local/qwen4-35b-a3b, right the first time: 4 of 6 independent files\n\nAttempts\n  4 of 6 tasks accepted on the first attempt\n  milestone finished in 1 build run, 0 stopped\n\nTests\n  11 mapped tests ran and passed in this milestone, for 6 tasks\n  older tests: not run in this build\n\nDepartures from the method\n  none recorded\n\nTime and model use\n  3.9 minutes from first freeze to finish\n  3.9 minutes of build runs\n  coder, local/qwen4-35b-a3b: 8 calls, 39,415 tokens, 0.4 minutes\n  the supervisor's own time and tokens are not measured here\n",
+   "sha256": "762af630d8fb11c8287475da57a1cc57f1d9015bb1ef07c97328a7a265c5e341",
+   "candidate": "eede42da02b32263933d4a55f8fdbad7c0bb45df",
+   "accepted": "e3775142edfc8512671eba08e509deb61a59836dcc3d1c443272083a3417f4f9",
+   "false": [],
+   "unclear": [],
+   "evidence": {
+    "stopped": []
+   }
+  }
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "specs": {
+  "169": {
+   "tests": "passed",
+   "rules": "followed",
+   "breaches": [],
+   "confirmed": [],
+   "suspected": [],
+   "approved": [],
+   "insufficient": [],
+   "judged": "eede42da02b32263933d4a55f8fdbad7c0bb45df"
+  }
+ }
+}

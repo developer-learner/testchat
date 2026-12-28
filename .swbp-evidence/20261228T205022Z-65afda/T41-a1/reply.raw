@@ -1,0 +1,25 @@
+<<<<<<< SEARCH
+from src.services import attachments, email_file, xlsx
+=======
+from src.services import attachments, email_file, epub_file, mobi_file, xlsx
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        if ext == ".eml":
+            return email_file.extract_eml(raw, MAX_TEXT_BYTES)
+        return xlsx.extract_xlsx(raw, MAX_TEXT_BYTES)
+=======
+        if ext == ".eml":
+            return email_file.extract_eml(raw, MAX_TEXT_BYTES)
+        if ext == ".epub":
+            return epub_file.extract_epub(raw, MAX_TEXT_BYTES)
+        if ext == ".mobi":
+            return mobi_file.extract_mobi(raw, MAX_TEXT_BYTES)
+        return xlsx.extract_xlsx(raw, MAX_TEXT_BYTES)
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    if path.suffix.lower() not in (".pdf", ".docx", ".xlsx", ".eml"):
+=======
+    if path.suffix.lower() not in (".pdf", ".docx", ".xlsx", ".eml", ".epub", ".mobi"):
+>>>>>>> REPLACE

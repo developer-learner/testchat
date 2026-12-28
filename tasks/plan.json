@@ -1,75 +1,92 @@
 {
   "version": 1,
-  "erd_version": 168,
+  "erd_version": 169,
   "tasks": [
     {
-      "id": "T32",
-      "file": "src/services/html_text.py",
+      "id": "T37",
+      "file": "src/services/epub_file.py",
       "depends_on": [],
-      "brief": "Create src/services/html_text.py using Python stdlib only (html.parser, re); no third-party deps, no Any. Define html_to_text(html: str) -> str.\n\nSubclass html.parser.HTMLParser (with convert_charrefs=True) to convert HTML into plain text without fetching any remote resources. Track a nesting depth counter for ignored tags (script, style, noscript, head, template, iframe) and discard all text while depth > 0. Ignore img tags completely (never emit src URLs or alt URLs). Emit a newline on block/break start or end tags (p, div, br, li, tr, h1 through h6, blockquote, hr, pre) and a space on td/th. Normalize CRLF/CR to LF, collapse runs of 3 or more newlines to 2, and strip leading/trailing whitespace. Keep all Unicode text (accents, Indian scripts, RTL) intact. No unused variables or swallowed errors.",
+      "brief": "Create `src/services/epub_file.py` using only the Python standard library and `html_to_text` from `src.services.html_text`; no third-party libraries and no `Any` annotations. Export integer constants `MAX_TEXT_BYTES` (one million), `MAX_ENTRIES` (512), and `MAX_EXPANDED` (24 mebibytes), and `extract_epub` taking raw bytes and an optional integer `limit` defaulting to `MAX_TEXT_BYTES` and returning extracted plain text.\n\nReject empty bytes with `ValueError`. Open the bytes in memory as a ZIP archive, raising `ValueError` for a malformed EPUB if unreadable. Reject archives with more than `MAX_ENTRIES` members, total uncompressed size over `MAX_EXPANDED`, any member with ZIP encryption bit 0 set (copy-protected), or any member path starting with a slash/backslash or containing a `..` segment.\n\nMap lowercased archive member names to original names. Raise a copy-protected (DRM) `ValueError` if `meta-inf/rights.xml` exists, or if `meta-inf/encryption.xml` exists and fails to parse or has any `EncryptedData` element (by local XML tag) lacking an `EncryptionMethod` whose `Algorithm` attribute contains IDPF (`idpf.org/2008/embedding`) or Adobe (`adobe.com/pdf/enc#RC`) font obfuscation.\n\nFrom `meta-inf/container.xml`, read the `full-path` attribute of the first `rootfile` element (by local XML tag); raise `ValueError` if absent. Parse that OPF XML to map manifest ids to `href` targets and collect spine `itemref` idrefs in reading order. For each target, strip any URL fragment, URL-decode it, resolve it relative to the OPF directory with POSIX normalization (rejecting leading slashes or `..`), and look up both the OPF path and resolved chapter paths in the lowercased member map. Match XML local tag names by stripping any namespace prefix rather than using `QName.localname`.\n\nDecode each found spine chapter as UTF-8 (logging debug before falling back to cp1252 or latin-1) and convert via `html_to_text`. Join non-empty chapters with blank lines; raise `ValueError` if empty or if UTF-8 bytes exceed `limit` (telling the user the book holds more text than a message can carry and to connect its folder instead). Never use a bare `pass` in an exception handler, and never re-wrap an existing `ValueError` as malformed EPUB.",
       "contracts": [
-        "src.services.html_text",
-        "src.services.html_text:html_to_text"
+        "src.services.epub_file",
+        "src.services.epub_file:extract_epub"
       ],
       "tests": [
-        "tests/test_html_text.py::test_html_to_text_strips_scripts_styles_images_and_keeps_unicode"
+        "tests/test_epub_file.py::test_epub_drm_damaged_bomb_traversal_and_oversized_rejected",
+        "tests/test_epub_file.py::test_epub_spine_order_headings_unicode_and_strips_scripts"
       ]
     },
     {
-      "id": "T33",
-      "file": "src/services/email_file.py",
+      "id": "T38",
+      "file": "src/services/mobi_file.py",
       "depends_on": [
-        "T32"
+        "T37"
       ],
-      "brief": "Create src/services/email_file.py using stdlib only (from email.parser import BytesParser, from email.policy import default, from email.message import Message, import logging) plus html_to_text from src.services.html_text; no third-party deps, no Pydantic, no Any. Define MAX_TEXT_BYTES: int = 1_000_000, MAX_PARTS: int = 512, and extract_eml(raw: bytes, limit: int = MAX_TEXT_BYTES) -> str.\n\nReject empty raw or null bytes with ValueError. Parse raw with BytesParser(policy=default).parsebytes(raw). Require at least one non-empty standard header (From, To, Cc, Date, Subject, Message-ID, MIME-Version); else raise ValueError.\n\nKeep present non-empty From, To, Cc, Date, Subject headers in order, collapsing line breaks to spaces, formatted \"Label: value\" per line.\n\nWalk MIME parts recursively up to depth 20 via part.get_payload() (check isinstance(..., list) for subparts); count every visited part and raise ValueError past MAX_PARTS. For non-multipart parts with disposition \"attachment\", or a filename and type not text/plain or text/html, append filename (or \"unnamed\") to attachments without decoding; ignore other non-text parts. For multipart/alternative, collect non-attachment text/plain subparts first and use only them if any give non-blank text (skipping text/html); else use text/html. Walk other multipart containers in order.\n\nFor each text leaf, call get_payload(decode=True) and check isinstance(payload, bytes); decode via part.get_content_charset() if set, logging debug before falling back on LookupError or UnicodeDecodeError to utf-8, cp1252, latin-1 (replace last), normalizing line endings to LF. Pass text/html through html_to_text.\n\nRaise ValueError if body and attachments are both empty (even with headers). Join headers, body parts, and optional \"Attachments: \" names with blank lines. Raise ValueError if UTF-8 bytes exceed limit (\"holds more text than a message can carry\").",
+      "brief": "Create `src/services/mobi_file.py` using `mobi` (already in `requirements.txt` as `mobi==0.4.1`; annotate the untyped import for mypy), the Python standard library, `html_to_text` from `src.services.html_text`, and `extract_epub` from `src.services.epub_file`; no `Any` annotations. Export integer constants `MAX_TEXT_BYTES` (one million) and `MAX_EXPANDED` (24 mebibytes), and `extract_mobi` taking raw bytes and an optional integer `limit` defaulting to `MAX_TEXT_BYTES` and returning extracted plain text.\n\nValidate the PalmDB and PalmDOC headers before unpacking. Require at least 86 bytes and verify the 8-byte signature at offsets 60..67 is `BOOKMOBI` or `TEXtREAd`, else raise `ValueError` (not a valid MOBI book). Read the big-endian 16-bit unsigned record count at offsets 76..77 and require at least one record plus enough bytes for the 8-byte-per-record table starting at offset 78. Read the big-endian 32-bit unsigned offset of record 0 at offsets 78..81 and require at least 16 bytes from that offset. Parse the 16-byte big-endian PalmDOC header at record 0 (compression, unused, 32-bit unsigned text length, record count, record size, encryption type, reserved): raise `ValueError` if uncompressed text length exceeds `MAX_EXPANDED`, or if encryption type is non-zero (stating the MOBI book is copy-protected/DRM).\n\nWrite the bytes to `book.mobi` in a temporary directory and call `mobi.extract` on that path, which returns a pair of strings: the output directory and the extracted file path. Read and process the extracted file inside the `try` block before deleting the returned output directory in `finally` so no temporary directory leaks. If `mobi.extract` fails, log a warning and raise `ValueError` (copy-protected if the error mentions encryption or DRM, else malformed MOBI).\n\nIf the extracted file ends with `.epub`, delegate its bytes and `limit` to `extract_epub`. If it ends with `.html` or `.htm`, verify its size is at most `MAX_EXPANDED`, decode as UTF-8 (logging debug before cp1252 or latin-1 fallback), convert via `html_to_text`, and raise `ValueError` if blank or if UTF-8 bytes exceed `limit` (telling the user the book holds more text than a message can carry and to connect its folder instead). Reject other extensions with `ValueError`. Never use a bare `pass` in an exception handler.",
       "contracts": [
-        "src.services.email_file",
-        "src.services.email_file:extract_eml"
+        "src.services.mobi_file",
+        "src.services.mobi_file:extract_mobi"
       ],
       "tests": [
-        "tests/test_email_file.py::test_eml_damaged_empty_misnamed_and_oversized_rejected",
-        "tests/test_email_file.py::test_eml_headers_unicode_and_attachments_listed_without_opening",
-        "tests/test_email_file.py::test_eml_legacy_encoding_and_long_quoted_thread",
-        "tests/test_email_file.py::test_eml_multipart_alternative_extracts_text_once_and_html_only_strips_scripts"
+        "tests/test_mobi_file.py::test_mobi_drm_damaged_bomb_and_oversized_rejected",
+        "tests/test_mobi_file.py::test_mobi_extracts_unicode_strips_scripts_and_cleans_tempdir"
       ]
     },
     {
-      "id": "T34",
+      "id": "T39",
+      "file": "src/services/plain_text.py",
+      "depends_on": [
+        "T38"
+      ],
+      "brief": "Edit src/services/plain_text.py. Remove \".epub\" and \".mobi\" from the NOT_TEXT frozenset so books are no longer listed as unsupported plain text. Keep every other extension in NOT_TEXT (including .doc, .rtf, .xls, .ppt, .pptx, .pages, .numbers, .gif) and keep decode() and _older() unchanged.",
+      "contracts": [
+        "src.services.plain_text"
+      ],
+      "tests": [
+        "tests/test_plain_text_books.py::test_plain_text_not_text_allows_books_and_keeps_other_refusals"
+      ]
+    },
+    {
+      "id": "T40",
       "file": "src/services/attachments.py",
       "depends_on": [
-        "T33"
+        "T37",
+        "T38",
+        "T39"
       ],
-      "brief": "Edit src/services/attachments.py so attached .eml files use the shared email reader. Import email_file from src.services alongside plain_text, vision, and xlsx.\n\nIn extract_file(name: str, raw: bytes), dispatch ext == \".eml\" to email_file.extract_eml(raw) instead of falling through to plain_text.decode. Leave every other extension, validation check, Attachment model rule, and error message unchanged.",
+      "brief": "Edit src/services/attachments.py so attached .epub and .mobi books use the shared readers. Import epub_file and mobi_file from src.services alongside email_file, plain_text, vision, and xlsx.\n\nIn extract_file(name: str, raw: bytes), dispatch ext == \".epub\" to epub_file.extract_epub(raw) and ext == \".mobi\" to mobi_file.extract_mobi(raw). Leave every other extension, validation check, Attachment model rule, and error message unchanged.",
       "contracts": [],
       "tests": [
-        "tests/test_attachment_eml.py::test_eml_attachment_upload_and_rejections",
-        "tests/test_attachment_eml.py::test_eml_attachment_with_web_search_and_remembered_pages"
+        "tests/test_attachment_books.py::test_books_attachment_upload_and_rejections",
+        "tests/test_attachment_books.py::test_books_attachment_with_web_search_and_remembered_pages"
       ]
     },
     {
-      "id": "T35",
+      "id": "T41",
       "file": "src/services/folder_text.py",
       "depends_on": [
-        "T33",
-        "T34"
+        "T37",
+        "T38",
+        "T40"
       ],
-      "brief": "Edit src/services/folder_text.py so .eml files in a connected folder use the shared email reader and document cache. Import email_file from src.services alongside attachments and xlsx.\n\nAdd \".eml\" to the cached document extensions tuple in read_text(path: Path). In _document_text(path: Path), when ext == \".eml\", return email_file.extract_eml(raw, MAX_TEXT_BYTES). Leave PDF, .docx, .xlsx, plain-text handling, cache limits, and error wrapping unchanged.",
+      "brief": "Edit src/services/folder_text.py so .epub and .mobi books in a connected folder use the shared readers and document cache. Import epub_file and mobi_file from src.services alongside attachments, email_file, and xlsx.\n\nAdd \".epub\" and \".mobi\" to the cached document extensions tuple in read_text(path: Path). In _document_text(path: Path), dispatch ext == \".epub\" to epub_file.extract_epub(raw, MAX_TEXT_BYTES) and ext == \".mobi\" to mobi_file.extract_mobi(raw, MAX_TEXT_BYTES). Leave every other type, cache limit, and error wrapping unchanged.",
       "contracts": [],
       "tests": [
-        "tests/test_folder_eml.py::test_folder_eml_works_with_remembered_pages",
-        "tests/test_folder_eml.py::test_folder_lists_searches_and_reads_eml_and_reports_damaged"
+        "tests/test_folder_books.py::test_folder_books_work_with_remembered_pages",
+        "tests/test_folder_books.py::test_folder_lists_searches_reads_books_and_reports_damaged_or_drm"
       ]
     },
     {
-      "id": "T36",
+      "id": "T42",
       "file": "src/static/index.html",
       "depends_on": [
-        "T34",
-        "T35"
+        "T40",
+        "T41"
       ],
-      "brief": "Edit src/static/index.html. Add .eml to the comma-separated accept attribute on the file input with id=\"attachment-input\" and data-testid=\"attachment-input\". Leave every other accepted extension, HTML element, stylesheet link, and script tag unchanged.",
+      "brief": "Edit src/static/index.html. Add .epub and .mobi to the comma-separated accept attribute on the file input with id=\"attachment-input\" and data-testid=\"attachment-input\". Leave every other accepted extension, HTML element, stylesheet link, and script tag unchanged.",
       "contracts": [],
       "tests": [
+        "tests/test_ui_attachment_books.py::test_books_picker_preview_error_send_and_reload",
         "tests/test_ui_attachment_eml.py::test_eml_picker_preview_error_send_and_reload"
       ]
     }

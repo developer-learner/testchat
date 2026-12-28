@@ -1,0 +1,13 @@
+<<<<<<< SEARCH
+    try:
+        zf = zipfile.ZipFile(data)
+    except zipfile.BadZipFile:
+        raise ValueError("Malformed EPUB: not a valid ZIP archive")
+=======
+    import io
+
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile:
+        raise ValueError("Malformed EPUB: not a valid ZIP archive")
+>>>>>>> REPLACE

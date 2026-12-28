@@ -1,0 +1,379 @@
+
+### existing (src/services/epub_file.py)
+```
+"""EPUB extraction service.
+
+Extracts plain text from EPUB (ZIP-based) files using only the Python
+standard library and the ``html_to_text`` helper.  Domain errors are raised
+as ``ValueError``; mapping to a transport error (e.g. HTTPException) is left
+to the boundary layer.
+"""
+
+import logging
+import posixpath
+import urllib.parse
+import xml.etree.ElementTree as ET
+import zipfile
+from typing import Dict, List, Optional
+
+from src.services.html_text import html_to_text
+
+logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
+MAX_TEXT_BYTES: int = 1_000_000
+MAX_ENTRIES: int = 512
+MAX_EXPANDED: int = 24 * 1024 * 1024  # 24 MiB
+
+_IDPF_ALGO: str = "idpf.org/2008/embedding"
+_ADOBE_ALGO: str = "adobe.com/pdf/enc#RC"
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+def _local_tag(element: ET.Element) -> str:
+    """Return the local part of an XML tag, stripping any namespace prefix."""
+    tag: str = element.tag if isinstance(element.tag, str) else ""
+    return tag.split("}")[-1] if "}" in tag else tag
+
+
+def _is_encryption_exempt(encrypted_data: ET.Element) -> bool:
+    """Check whether an EncryptedData element uses an exempt font-obfuscation algorithm."""
+    for method in encrypted_data.iter():
+        if _local_tag(method) == "EncryptionMethod":
+            algo: str = method.get("Algorithm", "")
+            if _IDPF_ALGO in algo or _ADOBE_ALGO in algo:
+                return True
+    return False
+
+
+def _resolve_href(href: str, opf_dir: str) -> str:
+    """Strip fragment, URL-decode, resolve relative to OPF dir with POSIX normalisation."""
+    base: str = href.split("#")[0]
+    decoded: str = urllib.parse.unquote(base)
+    resolved: str = posixpath.normpath(posixpath.join(opf_dir, decoded))
+    if resolved.startswith("/") or resolved.startswith("\\") or ".." in resolved.split("/"):
+        raise ValueError(f"Unsafe manifest path: {href!r}")
+    return resolved
+
+
+def _decode_content(raw: bytes) -> str:
+    """Decode raw bytes as UTF-8, falling back to cp1252 then latin-1."""
+    try:
+        logger.debug("Decoding content as UTF-8")
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        logger.debug("UTF-8 decoding failed, trying cp1252")
+        try:
+            return raw.decode("cp1252")
+        except UnicodeDecodeError:
+            logger.debug("cp1252 decoding failed, trying latin-1")
+            return raw.decode("latin-1")
+
+
+# ---------------------------------------------------------------------------
+# Public API
+# ---------------------------------------------------------------------------
+def extract_epub(data: bytes, limit: int = MAX_TEXT_BYTES) -> str:
+    """Extract plain text from EPUB *data*.
+
+    Args:
+        data: Raw bytes of an EPUB file.
+        limit: Maximum number of UTF-8 bytes of extracted text allowed.
+
+    Returns:
+        Extracted plain text with non-empty chapters joined by blank lines.
+
+    Raises:
+        ValueError: If *data* is empty, the archive is malformed, copy-protected,
+            contains unsafe paths, exceeds size limits, yields no text, or the
+            extracted text would exceed *limit*.
+    """
+    if not data:
+        raise ValueError("Empty input data")
+
+    # --- Open and validate ZIP structure -----------------------------------
+    try:
+        zf = zipfile.ZipFile(data)
+    except zipfile.BadZipFile:
+        raise ValueError("Malformed EPUB: not a valid ZIP archive")
+
+    with zf:
+        infos: List[zipfile.ZipInfo] = zf.infolist()
+
+        if len(infos) > MAX_ENTRIES:
+            raise ValueError(
+                f"Archive has too many entries ({len(infos)}), maximum is {MAX_ENTRIES}"
+            )
+
+        total_uncompressed: int = sum(info.file_size for info in infos)
+        if total_uncompressed > MAX_EXPANDED:
+            raise ValueError(
+                f"Total uncompressed size ({total_uncompressed}) exceeds "
+                f"maximum ({MAX_EXPANDED})"
+            )
+
+        for info in infos:
+            if info.flag_bits & 0x1:
+                raise ValueError("Copy-protected EPUB: encrypted member detected")
+            name: str = info.filename
+            if name.startswith("/") or name.startswith("\\") or ".." in name.split("/"):
+                raise ValueError(f"Unsafe archive member path: {name!r}")
+
+        # --- Build lowercased member map ------------------------------------
+        member_map: Dict[str, str] = {
+            info.filename.lower(): info.filename for info in infos
+        }
+
+        # --- DRM / encryption checks ----------------------------------------
+        if "meta-inf/rights.xml" in member_map:
+            raise ValueError("Copy-protected EPUB: DRM rights metadata present")
+
+        if "meta-inf/encryption.xml" in member_map:
+            enc_raw: bytes = zf.read(member_map["meta-inf/encryption.xml"])
+            try:
+                enc_tree = ET.fromstring(enc_raw)
+            except ET.ParseError:
+                raise ValueError(
+                    "Copy-protected EPUB: unable to parse encryption metadata"
+                )
+            for elem in enc_tree.iter():
+                if _local_tag(elem) == "EncryptedData":
+                    if not _is_encryption_exempt(elem):
+                        raise ValueError(
+                            "Copy-protected EPUB: DRM encryption detected"
+                        )
+
+        # --- Read container.xml → rootfile full-path -------------------------
+        if "meta-inf/container.xml" not in member_map:
+            raise ValueError("Malformed EPUB: missing META-INF/container.xml")
+
+        container_raw: bytes = zf.read(member_map["meta-inf/container.xml"])
+        try:
+            container_tree = ET.fromstring(container_raw)
+        except ET.ParseError:
+            raise ValueError("Malformed EPUB: cannot parse container.xml")
+
+        rootfile_path: Optional[str] = None
+        for elem in container_tree.iter():
+            if _local_tag(elem) == "rootfile":
+                rootfile_path = elem.get("full-path")
+                break
+
+        if rootfile_path is None:
+            raise ValueError("Malformed EPUB: no rootfile element in container.xml")
+
+        # --- Parse OPF -------------------------------------------------------
+        if rootfile_path.lower() not in member_map:
+            raise ValueError(
+                f"Malformed EPUB: OPF file not found: {rootfile_path!r}"
+            )
+
+        opf_raw: bytes = zf.read(member_map[rootfile_path.lower()])
+        try:
+            opf_tree = ET.fromstring(opf_raw)
+        except ET.ParseError:
+            raise ValueError("Malformed EPUB: cannot parse OPF file")
+
+        opf_dir: str = posixpath.dirname(rootfile_path)
+
+        manifest_ids: Dict[str, str] = {}
+        spine_idrefs: List[str] = []
+
+        for elem in opf_tree.iter():
+            local: str = _local_tag(elem)
+            if local == "item":
+                item_id: Optional[str] = elem.get("id")
+                item_href: Optional[str] = elem.get("href")
+                if item_id is not None and item_href is not None:
+                    manifest_ids[item_id] = item_href
+            elif local == "itemref":
+                idref: Optional[str] = elem.get("idref")
+                if idref is not None:
+                    spine_idrefs.append(idref)
+
+        # --- Resolve chapter paths and collect text --------------------------
+        chapters: List[str] = []
+        total_utf8_bytes: int = 0
+
+        for idref in spine_idrefs:
+            if idref not in manifest_ids:
+                continue
+            href: str = manifest_ids[idref]
+            resolved: str = _resolve_href(href, opf_dir)
+            if resolved.lower() not in member_map:
+                continue
+
+            chapter_raw: bytes = zf.read(member_map[resolved.lower()])
+            html_content: str = _decode_content(chapter_raw)
+            text: str = html_to_text(html_content)
+
+            if not text:
+                continue
+
+            encoded_len: int = len(text.encode("utf-8"))
+            total_utf8_bytes += encoded_len
+            if total_utf8_bytes > limit:
+                raise ValueError(
+                    "The book holds more text than a message can carry. "
+                    "Please connect its folder instead."
+                )
+            chapters.append(text)
+
+        if not chapters:
+            raise ValueError("No text could be extracted from the EPUB")
+
+        return "\n\n".join(chapters)
+```
+
+### interface (src/services/html_text.py) — its interface; your brief uses it: call, import and reference it exactly as defined here, and do not edit it
+```
+def html_to_text(html: str) -> str
+```
+Create `src/services/epub_file.py` using only the Python standard library and `html_to_text` from `src.services.html_text`; no third-party libraries and no `Any` annotations. Export integer constants `MAX_TEXT_BYTES` (one million), `MAX_ENTRIES` (512), and `MAX_EXPANDED` (24 mebibytes), and `extract_epub` taking raw bytes and an optional integer `limit` defaulting to `MAX_TEXT_BYTES` and returning extracted plain text.
+
+Reject empty bytes with `ValueError`. Open the bytes in memory as a ZIP archive, raising `ValueError` for a malformed EPUB if unreadable. Reject archives with more than `MAX_ENTRIES` members, total uncompressed size over `MAX_EXPANDED`, any member with ZIP encryption bit 0 set (copy-protected), or any member path starting with a slash/backslash or containing a `..` segment.
+
+Map lowercased archive member names to original names. Raise a copy-protected (DRM) `ValueError` if `meta-inf/rights.xml` exists, or if `meta-inf/encryption.xml` exists and fails to parse or has any `EncryptedData` element (by local XML tag) lacking an `EncryptionMethod` whose `Algorithm` attribute contains IDPF (`idpf.org/2008/embedding`) or Adobe (`adobe.com/pdf/enc#RC`) font obfuscation.
+
+From `meta-inf/container.xml`, read the `full-path` attribute of the first `rootfile` element (by local XML tag); raise `ValueError` if absent. Parse that OPF XML to map manifest ids to `href` targets and collect spine `itemref` idrefs in reading order. For each target, strip any URL fragment, URL-decode it, resolve it relative to the OPF directory with POSIX normalization (rejecting leading slashes or `..`), and look up both the OPF path and resolved chapter paths in the lowercased member map. Match XML local tag names by stripping any namespace prefix rather than using `QName.localname`.
+
+Decode each found spine chapter as UTF-8 (logging debug before falling back to cp1252 or latin-1) and convert via `html_to_text`. Join non-empty chapters with blank lines; raise `ValueError` if empty or if UTF-8 bytes exceed `limit` (telling the user the book holds more text than a message can carry and to connect its folder instead). Never use a bare `pass` in an exception handler, and never re-wrap an existing `ValueError` as malformed EPUB.
+
+Write EXACTLY one file: src/services/epub_file.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+The previous attempt failed with: mapped tests failing: mypy:src/services/epub_file.py|tests/test_epub_file.py::test_epub_drm_damaged_bomb_traversal_and_oversized_rejected|tests/test_epub_file.py::test_epub_spine_order_headings_unicode_and_strips_scripts — src/services/epub_file.py:97: error: No overload variant of "ZipFile" matches argument type "bytes"  [call-overload]  Tests failing too: tests/test_epub_file.py::test_epub_drm_damaged_bomb_traversal_and_oversized_rejected|tests/test_epub_file.py::test_epub_spine_order_headings_unicode_and_strips_scripts — tests/test_epub_file.py::test_epub_drm_damaged_bomb_traversal_and_oversized_rejected: AttributeError: 'bytes' object has no attribute 'seek' [at src/services/epub_file.py:97] || tests/test_epub_file.py::test_epub_spine_order_headings_unicode_and_strips_scripts: AttributeError: 'bytes' object has no attribute 'seek' [at src/services/epub_file.py:97].
+
+That attempt changed the file like this (unified diff) — do not repeat a change that did not fix the failure:
+diff --git a/src/services/epub_file.py b/src/services/epub_file.py
+new file mode 100644
+index 0000000..1cf4c0e
+--- /dev/null
++++ b/src/services/epub_file.py
+@@ -0,0 +1,226 @@
++"""EPUB extraction service.
++
++Extracts plain text from EPUB (ZIP-based) files using only the Python
++standard library and the ``html_to_text`` helper.  Domain errors are raised
++as ``ValueError``; mapping to a transport error (e.g. HTTPException) is left
++to the boundary layer.
++"""
++
++import logging
++import posixpath
++import urllib.parse
++import xml.etree.ElementTree as ET
++import zipfile
++from typing import Dict, List, Optional
++
++from src.services.html_text import html_to_text
++
++logger = logging.getLogger(__name__)
++
++# ---------------------------------------------------------------------------
++# Constants
++# ---------------------------------------------------------------------------
++MAX_TEXT_BYTES: int = 1_000_000
++MAX_ENTRIES: int = 512
++MAX_EXPANDED: int = 24 * 1024 * 1024  # 24 MiB
++
++_IDPF_ALGO: str = "idpf.org/2008/embedding"
++_ADOBE_ALGO: str = "adobe.com/pdf/enc#RC"
++
++
++# ---------------------------------------------------------------------------
++# Helpers
++# ---------------------------------------------------------------------------
++def _local_tag(element: ET.Element) -> str:
++    """Return the local part of an XML tag, stripping any namespace prefix."""
++    tag: str = element.tag if isinstance(element.tag, str) else ""
++    return tag.split("}")[-1] if "}" in tag else tag
++
++
++def _is_encryption_exempt(encrypted_data: ET.Element) -> bool:
++    """Check whether an EncryptedData element uses an exempt font-obfuscation algorithm."""
++    for method in encrypted_data.iter():
++        if _local_tag(method) == "EncryptionMethod":
++            algo: str = method.get("Algorithm", "")
++            if _IDPF_ALGO in algo or _ADOBE_ALGO in algo:
++                return True
++    return False
++
++
++def _resolve_href(href: str, opf_dir: str) -> str:
++    """Strip fragment, URL-decode, resolve relative to OPF dir with POSIX normalisation."""
++    base: str = href.split("#")[0]
++    decoded: str = urllib.parse.unquote(base)
++    resolved: str = posixpath.normpath(posixpath.join(opf_dir, decoded))
++    if resolved.startswith("/") or resolved.startswith("\\") or ".." in resolved.split("/"):
++        raise ValueError(f"Unsafe manifest path: {href!r}")
++    return resolved
++
++
++def _decode_content(raw: bytes) -> str:
++    """Decode raw bytes as UTF-8, falling back to cp1252 then latin-1."""
++    try:
++        logger.debug("Decoding content as UTF-8")
++        return raw.decode("utf-8")
++    except UnicodeDecodeError:
++        logger.debug("UTF-8 decoding failed, trying cp1252")
++        try:
++            return raw.decode("cp1252")
++        except UnicodeDecodeError:
++            logger.debug("cp1252 decoding failed, trying latin-1")
++            return raw.decode("latin-1")
++
++
++# ---------------------------------------------------------------------------
++# Public API
++# ---------------------------------------------------------------------------
++def extract_epub(data: bytes, limit: int = MAX_TEXT_BYTES) -> str:
++    """Extract plain text from EPUB *data*.
++
++    Args:
++        data: Raw bytes of an EPUB file.
++        limit: Maximum number of UTF-8 bytes of extracted text allowed.
++
++    Returns:
++        Extracted plain text with non-empty chapters joined by blank lines.
++
++    Raises:
++        ValueError: If *data* is empty, the archive is malformed, copy-protected,
++            contains unsafe paths, exceeds size limits, yields no text, or the
++            extracted text would exceed *limit*.
++    """
++    if not data:
++        raise ValueError("Empty input data")
++
++    # --- Open and validate ZIP structure -----------------------------------
++    try:
++        zf = zipfile.ZipFile(data)
++    except zipfile.BadZipFile:
++        raise ValueError("Malformed EPUB: not a valid ZIP archive")
++
++    with zf:
++        infos: List[zipfile.ZipInfo] = zf.in Fix the cause, do not just retry the same content. NOTE: the file may already contain a previous attempt's partial work — its CURRENT content is the file block already in this message (you have no tools; do not try to read or open anything), so find the SMALLEST remaining delta that satisfies the brief, and emit only that; if the file already satisfies the brief, reply === NO CHANGES ===. Do not re-describe or re-apply work that is already present.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+This file already defines and wires: function _local_tag; function _is_encryption_exempt; function _resolve_href; function _decode_content; function extract_epub. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything in the reply — the brief says what must change; how the code does it is yours to write. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.

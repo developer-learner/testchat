@@ -1180,6 +1180,83 @@
         }
       }
     },
+    "169": {
+      "closing_report": "required",
+      "tasks": {
+        "T37": {
+          "accepted_by": {
+            "file_sha256": "213cb3c409f9e8416f5a4e417f40fc161c2e484de0f77ba04fe97aa019fdcf17",
+            "how": "ran",
+            "smoke": false,
+            "spec": 169,
+            "tests": 2
+          },
+          "file": "src/services/epub_file.py",
+          "file_sha256": "213cb3c409f9e8416f5a4e417f40fc161c2e484de0f77ba04fe97aa019fdcf17",
+          "fingerprint": "f778bc079f2c937827fd1d4ab643e554b8f31601f96873d58bb76fcccfc246c4"
+        },
+        "T38": {
+          "accepted_by": {
+            "file_sha256": "796e43b0a136205597c2b7ab0172d5d220401ee644b8abca83146d9d7644538b",
+            "how": "ran",
+            "smoke": false,
+            "spec": 169,
+            "tests": 2
+          },
+          "file": "src/services/mobi_file.py",
+          "file_sha256": "796e43b0a136205597c2b7ab0172d5d220401ee644b8abca83146d9d7644538b",
+          "fingerprint": "6e0b1cf5b716e355982de7ffb9206b8a04ed128019c8eaf8dd11a9d3e022c709"
+        },
+        "T39": {
+          "accepted_by": {
+            "file_sha256": "55f73df9838a0abd4a3d30b48613a0c922a0f9cf0edee4e8ec4beb0fc1086641",
+            "how": "ran",
+            "smoke": false,
+            "spec": 169,
+            "tests": 1
+          },
+          "file": "src/services/plain_text.py",
+          "file_sha256": "55f73df9838a0abd4a3d30b48613a0c922a0f9cf0edee4e8ec4beb0fc1086641",
+          "fingerprint": "2b7e0fec27776cbb469a3b66cfb1dd064ad874ab98dbdb2f984b824c372d2023"
+        },
+        "T40": {
+          "accepted_by": {
+            "file_sha256": "696f7713f8ece540b4f20d6ea492d76bb21b866f1b93eb8994966eb2e9d77c93",
+            "how": "ran",
+            "smoke": false,
+            "spec": 169,
+            "tests": 2
+          },
+          "file": "src/services/attachments.py",
+          "file_sha256": "696f7713f8ece540b4f20d6ea492d76bb21b866f1b93eb8994966eb2e9d77c93",
+          "fingerprint": "585f41cd0c748cc9970bbc373579a7bb7490212473c38823bbefc75a0acc332f"
+        },
+        "T41": {
+          "accepted_by": {
+            "file_sha256": "b2e2afe490d6286aea4284a310771f7c00b33ecd194dfffd29ebbefde73533fa",
+            "how": "ran",
+            "smoke": false,
+            "spec": 169,
+            "tests": 2
+          },
+          "file": "src/services/folder_text.py",
+          "file_sha256": "b2e2afe490d6286aea4284a310771f7c00b33ecd194dfffd29ebbefde73533fa",
+          "fingerprint": "513545ad1ffdaf816392a74cee7e438995c0e16fc6e7b7040f6d9321b65c2e16"
+        },
+        "T42": {
+          "accepted_by": {
+            "file_sha256": "3842dec18b3d081f286576494d32c16f7b85c9ec36474b8efdf7db3d914b48aa",
+            "how": "ran",
+            "smoke": false,
+            "spec": 169,
+            "tests": 2
+          },
+          "file": "src/static/index.html",
+          "file_sha256": "3842dec18b3d081f286576494d32c16f7b85c9ec36474b8efdf7db3d914b48aa",
+          "fingerprint": "60fd0d791ad1d5c4ade262f9b15e66273c0c4cb6e9c351040f8635ed53cbee2c"
+        }
+      }
+    },
     "77": {
       "tasks": {
         "T1": {
