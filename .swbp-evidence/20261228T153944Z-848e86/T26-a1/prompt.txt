@@ -1,0 +1,213 @@
+
+### existing (src/static/math.js)
+```
+(function () {
+  "use strict";
+
+  const cache = new Map();
+
+  function escapeHtml(str) {
+    return str
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function protect(text) {
+    text = text.replace(/[\u0002\u0003]/g, "");
+    const formulas = [];
+    let result = "";
+    let i = 0;
+    const len = text.length;
+
+    while (i < len) {
+      if ((i === 0 || text[i - 1] === "\n") && text.startsWith("```", i)) {
+        const afterOpen = i + 3;
+        let endIdx = -1;
+        for (let j = afterOpen; j < len; j++) {
+          if (text[j] === "\n") {
+            const nextLineStart = j + 1;
+            if (nextLineStart >= len) {
+              endIdx = len;
+              break;
+            }
+            if (text.startsWith("```", nextLineStart)) {
+              let k = nextLineStart + 3;
+              while (k < len && text[k] !== "\n") {
+                k++;
+              }
+              endIdx = k < len ? k : len;
+              break;
+            }
+          }
+        }
+        if (endIdx === -1) {
+          endIdx = len;
+        }
+        result += text.slice(i, endIdx);
+        i = endIdx;
+        continue;
+      }
+
+      if (text[i] === "`") {
+        let found = false;
+        for (let j = i + 1; j < len; j++) {
+          if (text[j] === "`") {
+            result += text.slice(i, j + 1);
+            i = j + 1;
+            found = true;
+            break;
+          }
+          if (text[j] === "\n") {
+            break;
+          }
+        }
+        if (!found) {
+          result += text[i];
+          i++;
+        }
+        continue;
+      }
+
+      if (text.startsWith("$$", i)) {
+        const closeIdx = text.indexOf("$$", i + 2);
+        if (closeIdx !== -1) {
+          const tex = text.slice(i + 2, closeIdx);
+          const source = text.slice(i, closeIdx + 2);
+          const idx = formulas.length;
+          formulas.push({ tex, display: true, source });
+          result += "\u0002" + idx + "\u0003";
+          i = closeIdx + 2;
+          continue;
+        }
+      }
+
+      if (text.startsWith("\\[", i)) {
+        const closeIdx = text.indexOf("\\]", i + 2);
+        if (closeIdx !== -1) {
+          const tex = text.slice(i + 2, closeIdx);
+          const source = text.slice(i, closeIdx + 2);
+          const idx = formulas.length;
+          formulas.push({ tex, display: true, source });
+          result += "\u0002" + idx + "\u0003";
+          i = closeIdx + 2;
+          continue;
+        }
+      }
+
+      if (text.startsWith("\\(", i)) {
+        const closeIdx = text.indexOf("\\)", i + 2);
+        if (closeIdx !== -1) {
+          const tex = text.slice(i + 2, closeIdx);
+          const source = text.slice(i, closeIdx + 2);
+          const idx = formulas.length;
+          formulas.push({ tex, display: false, source });
+          result += "\u0002" + idx + "\u0003";
+          i = closeIdx + 2;
+          continue;
+        }
+      }
+
+      if (
+        text[i] === "$" &&
+        (i === 0 || (text[i - 1] !== "\\" && text[i - 1] !== "$")) &&
+        i + 1 < len &&
+        text[i + 1] !== " " &&
+        text[i + 1] !== "$"
+      ) {
+        let found = false;
+        for (let j = i + 2; j < len; j++) {
+          if (text[j] === "\n") {
+            break;
+          }
+          if (
+            text[j] === "$" &&
+            (j === 0 || (text[j - 1] !== " " && text[j - 1] !== "\\")) &&
+            (j + 1 >= len || !/[0-9]/.test(text[j + 1]))
+          ) {
+            const tex = text.slice(i + 1, j);
+            const source = text.slice(i, j + 1);
+            const idx = formulas.length;
+            formulas.push({ tex, display: false, source });
+            result += "\u0002" + idx + "\u0003";
+            i = j + 1;
+            found = true;
+            break;
+          }
+        }
+        if (!found) {
+          result += text[i];
+          i++;
+        }
+        continue;
+      }
+
+      result += text[i];
+      i++;
+    }
+
+    return { text: result, formulas };
+  }
+
+  function render(html, formulas) {
+    return html.replace(/\u0002(\d+)\u0003/g, function (match, numStr) {
+      const index = parseInt(numStr, 10);
+      const formula = formulas[index];
+      if (!formula) {
+        return match;
+      }
+
+      const key = (formula.display ? "true" : "false") + "\u0000" + formula.tex;
+
+      if (cache.has(key)) {
+        return cache.get(key);
+      }
+
+      const katex = window.katex;
+      if (!katex) {
+        return escapeHtml(formula.source);
+      }
+
+      try {
+        const rendered = katex.renderToString(formula.tex, {
+          displayMode: formula.display,
+          throwOnError: true,
+        });
+        cache.set(key, rendered);
+        return rendered;
+      } catch (_e) {
+        return escapeHtml(formula.source);
+      }
+    });
+  }
+
+  window.MathText = { protect, render };
+})();
+```
+Edit src/static/math.js. Keep everything else in the file unchanged.
+
+In protect(text), when scanning forward from an opening single $ for a closing single $ on the same line, stop the inner loop as soon as you hit any unescaped $ (not preceded by a backslash): if that $ is a valid closer (not preceded by a space or backslash, and not followed by a digit), match the formula as before; otherwise break out of the inner loop immediately so the opening $ is left as plain text and scanning resumes right after it. That way a price like "$5" or "$5-$10" never skips past a later "$" to swallow an inline or display formula on the same line (such as "A $5 small pizza covers $\pi r^2$").
+
+Write EXACTLY one file: src/static/math.js — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this JavaScript file: ES modules — import only names the source file really exports and export what other files use; const/let, never var; no new dependencies or CDN scripts; no global variables beyond what the brief names; query each element by the exact id or data-* value the page and brief use, and handle a missing element instead of throwing at load (a load-time error breaks the whole page); never an empty catch or a swallowed promise rejection — show or rethrow the failure; no console.log left as application output.
+
+This file already defines and wires: function escapeHtml; function protect; function render. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.

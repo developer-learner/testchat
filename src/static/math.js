@@ -120,16 +120,20 @@
           }
           if (
             text[j] === "$" &&
-            (j === 0 || (text[j - 1] !== " " && text[j - 1] !== "\\")) &&
-            (j + 1 >= len || !/[0-9]/.test(text[j + 1]))
+            (j === 0 || (text[j - 1] !== "\\"))
           ) {
-            const tex = text.slice(i + 1, j);
-            const source = text.slice(i, j + 1);
-            const idx = formulas.length;
-            formulas.push({ tex, display: false, source });
-            result += "\u0002" + idx + "\u0003";
-            i = j + 1;
-            found = true;
+            if (
+              (j === 0 || (text[j - 1] !== " " && text[j - 1] !== "\\")) &&
+              (j + 1 >= len || !/[0-9]/.test(text[j + 1]))
+            ) {
+              const tex = text.slice(i + 1, j);
+              const source = text.slice(i, j + 1);
+              const idx = formulas.length;
+              formulas.push({ tex, display: false, source });
+              result += "\u0002" + idx + "\u0003";
+              i = j + 1;
+              found = true;
+            }
             break;
           }
         }
