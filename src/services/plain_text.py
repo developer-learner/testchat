@@ -8,7 +8,9 @@ EXTENSIONS = frozenset(
 )
 
 
-def decode(raw: bytes) -> str:
+def decode(raw: bytes, ext: str) -> str:
+    if ext not in EXTENSIONS:
+        raise ValueError(f"Unsupported file type '{ext}'")
     try:
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError as exc:

@@ -234,7 +234,7 @@ async function uploadFile(file, into) {
         return null;
     }
     if (file.size > MAX_SIZE) {
-        error(`${file.name} exceeds the 5 MiB limit`);
+        error(`${file.name} exceeds the ${MAX_SIZE / 1048576} MiB limit`);
         return null;
     }
 
@@ -261,17 +261,12 @@ async function uploadFile(file, into) {
         return null;
     }
 
-    let data;
     try {
-        data = await response.json();
+        return await response.json();   // the record that is saved with the message
     } catch (parseErr) {
         if (into === tray) error(`Invalid response for ${file.name}`);
         return null;
     }
-
-    const record = { name: data.name, size: data.size, text: data.text, data: data.data };
-    if (data.kind) Object.assign(record, { kind: data.kind, media_type: data.media_type });
-    return record;
 }
 
 async function handleFiles(fileList, into = tray) {

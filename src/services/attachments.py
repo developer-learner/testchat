@@ -33,7 +33,10 @@ _MAX_NAME_LENGTH: int = 180
 _MIN_SIZE: int = 1
 _MAX_SIZE: int = 5_242_880  # 5 MiB
 _MAX_TEXT_BYTES: int = 24_000
-TOO_MUCH_TEXT = "The file holds more text than a message can carry"
+TOO_MUCH_TEXT = (
+    "The file holds more text than a message can carry. Connect its folder "
+    "instead, and the model looks up what it needs."
+)
 
 _PDF_MAX_PAGES: int = 200
 _PDF_MAX_TOTAL_BYTES: int = 2_000_000
@@ -247,11 +250,11 @@ class Attachment(BaseModel):
         Printable basename, 1..180 characters. Slashes, backslashes, and
         all control characters are rejected.
     size : int
-        Expected decoded byte count, 1..5 242 880 (5 MiB).
+        Byte count of the original, at most _MAX_SIZE.
     data : str
         Standard base64-encoded content. Must decode to exactly *size* bytes.
     text : str
-        Non-blank extracted text, at most 24 000 UTF-8 bytes.
+        Extracted text, at most _MAX_TEXT_BYTES as UTF-8.
     """
 
     model_config = ConfigDict(strict=True)
@@ -282,7 +285,7 @@ class Attachment(BaseModel):
             )
         if v > _MAX_SIZE:
             raise ValueError(
-                f"Size must not exceed {_MAX_SIZE} bytes (5 MiB)"
+                f"Size must not exceed {_MAX_SIZE >> 20} MiB"
             )
         return v
 
@@ -343,7 +346,7 @@ def extract_file(name: str, raw: bytes) -> dict[str, str | int]:
 
     if len(raw) > _MAX_SIZE:
         raise ValueError(
-            f"File size ({len(raw)} bytes) exceeds the 5 MiB limit"
+            f"File size ({len(raw)} bytes) exceeds the {_MAX_SIZE >> 20} MiB limit"
         )
 
     _validate_basename(name)
@@ -366,10 +369,8 @@ def extract_file(name: str, raw: bytes) -> dict[str, str | int]:
         text_content = xlsx.extract_xlsx(raw)
     elif ext in vision.IMAGE_EXTENSIONS:
         kind, media_type, text_content = "image", vision.image_media_type(raw, ext), ""
-    elif ext in plain_text.EXTENSIONS:
-        text_content = _check_length(plain_text.decode(raw))
     else:
-        raise ValueError(f"Unsupported file type '{ext or name}'")
+        text_content = _check_length(plain_text.decode(raw, ext))
 
     if kind is None and not text_content.strip():
         raise ValueError("No extractable text found in file")
