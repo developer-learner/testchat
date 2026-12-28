@@ -402,7 +402,7 @@
         let recent = base.slice(-TC.HISTORY_LIMIT);
         if (recent.length < base.length && recent[0].role === 'assistant') recent = recent.slice(1);
         var bodyObj = { message: message, history: recent.map(function (m) { return { role: m.role, content: MD.stripThink(m.content) }; }) };
-        const pageIds = originalMessages
+        const pageIds = base
           .filter(function (m) { return m.role === 'assistant' && typeof m.pages === 'string'; })
           .map(function (m) { return m.pages; })
           .slice(-100);
