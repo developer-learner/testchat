@@ -19,7 +19,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator, model_validator
 
-from src.services import vision, xlsx
+from src.services import plain_text, vision, xlsx
 
 __all__: list[str] = ["Attachment", "extract_file"]
 
@@ -33,6 +33,10 @@ _MAX_NAME_LENGTH: int = 180
 _MIN_SIZE: int = 1
 _MAX_SIZE: int = 5_242_880  # 5 MiB
 _MAX_TEXT_BYTES: int = 24_000
+TOO_MUCH_TEXT = (
+    "The file holds more text than a message can carry. Connect its folder "
+    "instead, and the model looks up what it needs."
+)
 
 _PDF_MAX_PAGES: int = 200
 _PDF_MAX_TOTAL_BYTES: int = 2_000_000
@@ -42,16 +46,6 @@ _DOCX_MAX_EXPANDED: int = 24 * 1024 * 1024  # 24 MiB
 
 _RISKY_PATH_RE: re.Pattern[str] = re.compile(
     r"(^[/\\]|(^|/)\.\.(/|$)|\.\.)"
-)
-
-_TEXT_EXTENSIONS: frozenset[str] = frozenset({
-    ".txt", ".md", ".csv", ".py", ".js", ".ts",
-    ".c", ".h", ".cpp", ".java", ".swift",
-    ".json", ".html", ".css", ".rs", ".go",
-})
-
-_BINARY_CONTROL_RE: re.Pattern[str] = re.compile(
-    r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]"
 )
 
 
@@ -103,30 +97,9 @@ def _is_risky_path(path: str) -> bool:
     return ".." in parts
 
 
-def _extract_text_bytes(raw: bytes, ext: str) -> str:
-    """Extract text content from raw bytes for a plain-text extension."""
-    try:
-        text: str = raw.decode("utf-8-sig")
-    except UnicodeDecodeError as exc:
-        raise ValueError(
-            f"File is not valid UTF-8 text ({ext} files must be UTF-8 encoded)"
-        ) from exc
-
-    match = _BINARY_CONTROL_RE.search(text)
-    if match:
-        pos: int = match.start()
-        codepoint: int = ord(match.group())
-        raise ValueError(
-            f"Binary control character detected at position {pos} "
-            f"(U+{codepoint:04X}); file appears to be binary, not text"
-        )
-
-    encoded: bytes = text.encode("utf-8")
-    if len(encoded) > _MAX_TEXT_BYTES:
-        raise ValueError(
-            f"Text content exceeds {_MAX_TEXT_BYTES} bytes "
-            f"(got {len(encoded)} bytes)"
-        )
+def _check_length(text: str) -> str:
+    if len(text.encode("utf-8")) > _MAX_TEXT_BYTES:
+        raise ValueError(TOO_MUCH_TEXT)
     return text
 
 
@@ -172,29 +145,15 @@ def _extract_pdf(raw: bytes) -> str:
             ) from exc
 
         if not page_text or not page_text.strip():
-            raise ValueError(
-                f"Page {i + 1} contains no extractable text. "
-                "Scanned or image-based PDFs require OCR (optical character "
-                "recognition) which is not supported; please provide a "
-                "text-based PDF instead."
-            )
+            raise ValueError(f"Page {i + 1} has no readable text")
 
         encoded_page: bytes = page_text.encode("utf-8")
         total_bytes += len(encoded_page)
         if total_bytes > _PDF_MAX_TOTAL_BYTES:
-            raise ValueError(
-                f"Extracted PDF text exceeds {_PDF_MAX_TOTAL_BYTES} bytes "
-                f"cumulative limit"
-            )
+            raise ValueError(TOO_MUCH_TEXT)
         parts.append(page_text)
 
-    result: str = "\n".join(parts)
-    if len(result.encode("utf-8")) > _MAX_TEXT_BYTES:
-        raise ValueError(
-            f"Combined PDF text exceeds {_MAX_TEXT_BYTES} bytes "
-            f"(got {len(result.encode('utf-8'))} bytes)"
-        )
-    return result
+    return _check_length("\n".join(parts))
 
 
 def _extract_docx(raw: bytes, limit: int = _MAX_TEXT_BYTES) -> str:
@@ -273,10 +232,7 @@ def _extract_docx(raw: bytes, limit: int = _MAX_TEXT_BYTES) -> str:
 
     result: str = "\n".join(parts)
     if len(result.encode("utf-8")) > limit:
-        raise ValueError(
-            f"Extracted DOCX text exceeds {limit} bytes "
-            f"(got {len(result.encode('utf-8'))} bytes)"
-        )
+        raise ValueError(TOO_MUCH_TEXT)
     return result
 
 
@@ -294,11 +250,11 @@ class Attachment(BaseModel):
         Printable basename, 1..180 characters. Slashes, backslashes, and
         all control characters are rejected.
     size : int
-        Expected decoded byte count, 1..5 242 880 (5 MiB).
+        Byte count of the original, at most _MAX_SIZE.
     data : str
         Standard base64-encoded content. Must decode to exactly *size* bytes.
     text : str
-        Non-blank extracted text, at most 24 000 UTF-8 bytes.
+        Extracted text, at most _MAX_TEXT_BYTES as UTF-8.
     """
 
     model_config = ConfigDict(strict=True)
@@ -329,7 +285,7 @@ class Attachment(BaseModel):
             )
         if v > _MAX_SIZE:
             raise ValueError(
-                f"Size must not exceed {_MAX_SIZE} bytes (5 MiB)"
+                f"Size must not exceed {_MAX_SIZE >> 20} MiB"
             )
         return v
 
@@ -349,13 +305,7 @@ class Attachment(BaseModel):
     @classmethod
     def _check_text(cls, v: str) -> str:
         # Non-blank text is checked per kind in _check_kind (M2).
-        byte_len: int = len(v.encode("utf-8"))
-        if byte_len > _MAX_TEXT_BYTES:
-            raise ValueError(
-                f"Text exceeds {_MAX_TEXT_BYTES} bytes "
-                f"(got {byte_len} bytes)"
-            )
-        return v
+        return _check_length(v)
 
 
 # ---------------------------------------------------------------------------
@@ -396,26 +346,19 @@ def extract_file(name: str, raw: bytes) -> dict[str, str | int]:
 
     if len(raw) > _MAX_SIZE:
         raise ValueError(
-            f"File size ({len(raw)} bytes) exceeds maximum allowed "
-            f"({_MAX_SIZE} bytes / 5 MiB)"
+            f"File size ({len(raw)} bytes) exceeds the {_MAX_SIZE >> 20} MiB limit"
         )
 
     _validate_basename(name)
 
     dot_pos: int = name.rfind(".")
-    if dot_pos < 0:
-        raise ValueError(
-            f"Unsupported file type: '{name}' has no extension"
-        )
-
-    ext: str = name[dot_pos:].lower()
+    ext: str = name[dot_pos:].lower() if dot_pos >= 0 else ""
 
     # -- Dispatch by extension ---------------------------------------------
     kind: Literal["image", "scan"] | None = None
     media_type: str | None = None
-    if ext in _TEXT_EXTENSIONS:
-        text_content: str = _extract_text_bytes(raw, ext)
-    elif ext == ".pdf":
+    text_content: str
+    if ext == ".pdf":
         if vision.is_scanned_pdf(raw):
             kind, media_type, text_content = "scan", "application/pdf", ""
         else:
@@ -427,10 +370,7 @@ def extract_file(name: str, raw: bytes) -> dict[str, str | int]:
     elif ext in vision.IMAGE_EXTENSIONS:
         kind, media_type, text_content = "image", vision.image_media_type(raw, ext), ""
     else:
-        raise ValueError(
-            f"Unsupported file type '{ext}'. "
-            f"Supported extensions: {', '.join(sorted(_TEXT_EXTENSIONS | {'.pdf', '.docx', '.xlsx'} | set(vision.IMAGE_EXTENSIONS)))}"
-        )
+        text_content = _check_length(plain_text.decode(raw, ext))
 
     if kind is None and not text_content.strip():
         raise ValueError("No extractable text found in file")
