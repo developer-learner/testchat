@@ -133,6 +133,8 @@ def extract_mobi(data: bytes, limit: int = MAX_TEXT_BYTES) -> str:
             result = mobi.extract(book_path)
             output_dir, extracted_file = cast(Tuple[str, str], result)
             return _process_extracted_file(extracted_file, limit)
+        except ValueError:
+            raise
         except Exception as exc:
             error_msg = str(exc).lower()
             if "encrypt" in error_msg or "drm" in error_msg:
