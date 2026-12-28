@@ -93,8 +93,10 @@ def extract_epub(data: bytes, limit: int = MAX_TEXT_BYTES) -> str:
         raise ValueError("Empty input data")
 
     # --- Open and validate ZIP structure -----------------------------------
+    import io
+
     try:
-        zf = zipfile.ZipFile(data)
+        zf = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile:
         raise ValueError("Malformed EPUB: not a valid ZIP archive")
 
