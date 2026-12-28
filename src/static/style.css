@@ -417,15 +417,6 @@
       color: var(--accent);
     }
 
-    /* web search: as clear as its neighbours when off, faded only when
-       it is unavailable (no search key) */
-    :root:is([data-theme="matrix"], [data-theme="phosphor"]) #web-toggle {
-      opacity: 1;
-      filter: none;
-    }
-    :root:is([data-theme="matrix"], [data-theme="phosphor"]) #web-toggle:disabled {
-      opacity: 0.5;
-    }
     :root:is([data-theme="matrix"], [data-theme="phosphor"]) #web-toggle.active {
       box-shadow: 0 0 10px rgba(0, 255, 65, 0.35);
     }
@@ -1426,19 +1417,19 @@
       border-color: var(--accent);
     }
 
-    /* The thinking button in every theme: dim outline when off, solid when on.
-       The generic `.input-area button` fill outranked the rules above, so off
-       looked like on. :where() keeps the matrix/phosphor versions stronger. */
-    .input-area .think-toggle:where(#think-toggle),
-    .input-area .think-toggle:where(#think-toggle):hover {
+    /* Thinking and web search share one look: dim outline when off, solid when
+       on. `.input-area` is needed to outrank the generic button fill; matrix and
+       phosphor have their own stronger versions above. */
+    .input-area .think-toggle,
+    .input-area .think-toggle:is(:hover, :disabled) {
       background: transparent;
       color: var(--muted-text);
       border: 1px solid var(--input-border);
     }
-    .input-area .think-toggle:where(#think-toggle):hover {
+    .input-area .think-toggle:hover:enabled {
       border-color: var(--accent);
     }
-    .input-area .think-toggle:where(#think-toggle).on {
+    .input-area .think-toggle:is(.on, .active) {
       background: var(--accent);
       color: var(--accent-contrast);
       border-color: var(--accent);
@@ -1815,20 +1806,9 @@
       outline: 2px solid var(--accent-hover);
     }
 
-    /* M25 live-fix: web-toggle armed state + source links (spec locked the
-       behavior and testids; visuals were deferred out of the freeze) */
-    #web-toggle {
-      opacity: 0.45;
-      filter: grayscale(1);
-      transition: opacity 0.15s, filter 0.15s, box-shadow 0.15s;
-    }
-    #web-toggle.active {
-      opacity: 1;
-      filter: none;
-      box-shadow: 0 0 0 2px var(--accent-contrast), 0 0 0 4px var(--accent);
-    }
+    /* web search is unavailable (no search key) */
     #web-toggle:disabled {
-      opacity: 0.25;
+      opacity: 0.4;
       cursor: not-allowed;
     }
     .msg-sources {
