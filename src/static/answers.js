@@ -8,7 +8,7 @@
 // the shown one among them. Neither exists until there is a second answer.
 window.Answers = (function () {
   const TC = window.TC;
-  const FIELDS = ['content', 'ts', 'model', 'sources', 'steps', 'context', 'seconds', 'picture'];
+  const FIELDS = ['content', 'ts', 'model', 'sources', 'steps', 'context', 'seconds', 'picture', 'pages'];
 
   function el(id) { return document.getElementById(id); }
 

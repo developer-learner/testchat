@@ -1,0 +1,44 @@
+<<<<<<< SEARCH
+PictureId = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
+=======
+PictureId = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
+
+# The id of the kept web pages for a reply.
+PagesId = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+class Answer(BaseModel):
+    """Another answer to the same question, kept beside the one on show."""
+
+    content: str
+    ts: float = 0
+    model: str = ""
+    sources: list[SourceLink] | None = None
+    steps: list[str] | None = None
+    context: ContextUse | None = None
+    seconds: float | None = Field(default=None, ge=0)
+    picture: PictureId | None = None
+=======
+class Answer(BaseModel):
+    """Another answer to the same question, kept beside the one on show."""
+
+    content: str
+    ts: float = 0
+    model: str = ""
+    sources: list[SourceLink] | None = None
+    steps: list[str] | None = None
+    context: ContextUse | None = None
+    seconds: float | None = Field(default=None, ge=0)
+    picture: PictureId | None = None
+    pages: PagesId | None = None
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    picture: PictureId | None = None
+    # The answers not on show, oldest first, and where the shown one sits
+=======
+    picture: PictureId | None = None
+    pages: PagesId | None = None
+    # The answers not on show, oldest first, and where the shown one sits
+>>>>>>> REPLACE

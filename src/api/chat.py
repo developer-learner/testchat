@@ -17,7 +17,8 @@ import src.services.imaging as imaging_mod
 import src.services.llm as llm_mod
 import src.services.models as models_mod
 from src.api import pictures as pictures_api
-from src.services import folder_access, folder_chat, folder_prompt, kept_files, vision, web_research, websearch
+from src.services import folder_access, folder_chat, folder_prompt, kept_files, vision, web_research, websearch, web_pages
+from src.services.followup_prompt import build_followup_prompt
 from src.services.folder_write import Saver
 
 logger = logging.getLogger(__name__)
@@ -71,6 +72,7 @@ class ChatRequest(BaseModel):
     folder: StrictStr | None = None
     folder_write: bool = False  # the model may save new files in the folder
     chat: int | None = None  # recorded with each saved file
+    pages: list[str] = Field(default_factory=list, max_length=100)
 
     @field_validator("documents")
     @classmethod
@@ -212,11 +214,21 @@ def chat(request: ChatRequest) -> StreamingResponse:
                     {"n": i + 1, "title": s["title"], "url": s["url"]}
                     for i, s in enumerate(sources)
                 ]
-                payload = json.dumps({"sources": numbered, "queries": queries})
+                event_data: dict[str, object] = {"sources": numbered, "queries": queries}
+                try:
+                    pages_id = web_pages.keep(sources)
+                    event_data["pages"] = pages_id
+                except OSError:
+                    logger.warning("failed to keep web pages", exc_info=True)
+                payload = json.dumps(event_data)
                 yield f"event: sources\ndata: {payload}\n\n".encode()
                 prompt_message = websearch.build_prompt(prompt_message, sources)
             except websearch.WebSearchError:
                 yield b'event: sources\ndata: {"sources": [], "notice": "web search unavailable"}\n\n'
+        elif request.pages:
+            remembered = web_pages.load_recent(request.pages)
+            if remembered:
+                prompt_message = build_followup_prompt(prompt_message, remembered)
         try:
             kwargs: dict = {"model": request.model}
             if pinned_identity is not None:

@@ -1063,3 +1063,16 @@ AC-278: narrowed as AC-241.
 * **AC-387:** WHEN a page is found, Testchat SHALL give the model the found passage followed by the text of the page, up to 4000 characters in all.
 * **AC-388:** WHEN Testchat asks for a query, it SHALL tell the model to copy names, versions and numbers from the conversation exactly.
 * **AC-389:** WHEN the model answers from web pages, Testchat SHALL tell it today's date.
+
+## Remember web pages for follow-ups (v165)
+
+Outcome: Testchat keeps the text of web pages it fetched and gives them to the model on follow-up questions in that chat, without searching again or bloating `threads.json`. Agreed with the CEO on 2026-12-28.
+
+* **AC-390:** WHEN a web search finds pages, Testchat SHALL save those pages (`title`, `url`, `content`) in a JSON file beside the chats and include its 32-character hex id as `pages` in the `sources` event and on the saved reply, also when that reply breaks off, such that `threads.json` holds only the id while saving chats stays fast.
+* **AC-391:** IF saving the page file fails on disk, Testchat SHALL log a warning and still send the web-informed answer without a `pages` id, such that a disk error never stops a web search.
+* **AC-392:** WHILE a kept page file is older than a week and no chat or backup of the chats names its id, Testchat SHALL remove it at the next save; IF any of those chat files cannot be read, it SHALL remove nothing and still save the new pages, such that every page file still in use stays.
+* **AC-393:** WHEN a follow-up question is sent with web search off in a chat that has remembered pages, Testchat SHALL load them from the earlier replies' `pages` ids and give the model today's date and those pages before the question, without running a new web search or showing a new source-links block, and SHALL label each page with its search and its place in that search and ask for pages to be named by a link with their title, such that a page keeps its label after later searches and the user can open what an answer cites.
+* **AC-394:** WHEN a chat has remembered pages from several searches, Testchat SHALL give the model the latest search's pages first in their original order followed by earlier pages, each URL at most once (newest winning) and at most 12 pages in all, skipping any missing or invalid page file without error.
+* **AC-395:** WHEN a follow-up question is sent with web search on in a chat that already has remembered pages, Testchat SHALL run a fresh web search without putting remembered page text into the query requests, and save the newly found pages on the new reply.
+* **AC-396:** WHEN the page is reloaded, an earlier question is edited, a chat is continued from a reply in a new chat, or an answer is switched with "Ask again", Testchat SHALL keep and send only the `pages` ids belonging to the replies up to that point.
+* **AC-397:** WHEN a thread is saved and loaded through `/api/v1/threads`, Testchat SHALL round-trip optional 32-hex `pages` ids on replies and alternate answers, reject invalid `pages` values with 422, and load older chats without `pages` unchanged.

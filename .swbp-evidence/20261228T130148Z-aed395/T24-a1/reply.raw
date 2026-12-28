@@ -1,0 +1,5 @@
+<<<<<<< SEARCH
+  const FIELDS = ['content', 'ts', 'model', 'sources', 'steps', 'context', 'seconds', 'picture'];
+=======
+  const FIELDS = ['content', 'ts', 'model', 'sources', 'steps', 'context', 'seconds', 'picture', 'pages'];
+>>>>>>> REPLACE

@@ -402,6 +402,11 @@
         let recent = base.slice(-TC.HISTORY_LIMIT);
         if (recent.length < base.length && recent[0].role === 'assistant') recent = recent.slice(1);
         var bodyObj = { message: message, history: recent.map(function (m) { return { role: m.role, content: MD.stripThink(m.content) }; }) };
+        const pageIds = base
+          .filter(function (m) { return m.role === 'assistant' && typeof m.pages === 'string'; })
+          .map(function (m) { return m.pages; })
+          .slice(-100);
+        if (pageIds.length > 0) bodyObj.pages = pageIds;
         if (attachmentDocs.length > 0) {
           bodyObj.documents = attachmentDocs.map(function (d) { return { name: d.name, text: d.text }; });
         }
@@ -425,6 +430,7 @@
           showWebArmed();
         }
         var pendingSources = [];
+        var pendingPages = '';
         var pendingNotice = '';
         var contextUse;
         let picture;
@@ -488,6 +494,7 @@
               try {
                 var sd = JSON.parse(dataStr);
                 pendingSources = sd.sources || [];
+                pendingPages = typeof sd.pages === 'string' ? sd.pages : '';
                 pendingNotice = sd.notice || '';
               } catch (err) { /* sources JSON parse failure — ignore, sources stay empty */ }
             } else if (eventType === 'usage') {
@@ -523,6 +530,7 @@
               var now = Date.now() / 1000;
               var am = { role: 'assistant', content: replyText, ts: now, model: streamModel || '', steps, context: contextUse, seconds: (Date.now() - streamStartMs) / 1000, picture };
               if (pendingSources.length) am.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
+              if (pendingPages) am.pages = pendingPages;
               const doneAt = storeReply(am);
               if (pendingSources.length || pendingNotice) setTimeout(function () { Threads.addSources(replyBubble, pendingSources, pendingNotice); }, 0);
               renderReply(replyBubble, replyText);
@@ -558,6 +566,7 @@
                 if (pendingSources.length) {
                   errAssistant.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
                 }
+                if (pendingPages) errAssistant.pages = pendingPages;
                 const errAt = storeReply(errAssistant);
                 renderReply(replyBubble, replyText);
                 Threads.addBubbleChrome(replyBubble, errPartial, errNow, streamModel || '', errAt);
@@ -627,6 +636,7 @@
             if (pendingSources.length) {
               caughtMsg.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
             }
+            if (pendingPages) caughtMsg.pages = pendingPages;
             const caughtAt = storeReply(caughtMsg);
             renderReply(replyBubble, replyText);
             Threads.addBubbleChrome(replyBubble, caughtPartial, caughtNow, streamModel || '', caughtAt);

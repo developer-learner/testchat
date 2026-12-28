@@ -43,6 +43,9 @@ class ContextUse(BaseModel):
 # The name of a picture in the pictures folder.
 PictureId = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
 
+# The id of the kept web pages for a reply.
+PagesId = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
+
 
 class Answer(BaseModel):
     """Another answer to the same question, kept beside the one on show."""
@@ -55,6 +58,7 @@ class Answer(BaseModel):
     context: ContextUse | None = None
     seconds: float | None = Field(default=None, ge=0)
     picture: PictureId | None = None
+    pages: PagesId | None = None
 
 
 class CopiedFrom(BaseModel):
@@ -75,6 +79,7 @@ class HistoryEntry(BaseModel):
     context: ContextUse | None = None
     seconds: float | None = Field(default=None, ge=0)
     picture: PictureId | None = None
+    pages: PagesId | None = None
     # The answers not on show, oldest first, and where the shown one sits
     # among them.
     others: list[Answer] | None = None

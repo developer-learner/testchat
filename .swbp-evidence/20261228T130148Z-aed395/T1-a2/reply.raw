@@ -1,0 +1,11 @@
+<<<<<<< SEARCH
+        const pageIds = originalMessages
+          .filter(function (m) { return m.role === 'assistant' && typeof m.pages === 'string'; })
+          .map(function (m) { return m.pages; })
+          .slice(-100);
+=======
+        const pageIds = base
+          .filter(function (m) { return m.role === 'assistant' && typeof m.pages === 'string'; })
+          .map(function (m) { return m.pages; })
+          .slice(-100);
+>>>>>>> REPLACE

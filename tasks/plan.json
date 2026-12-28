@@ -1,81 +1,105 @@
 {
   "version": 1,
-  "erd_version": 164,
+  "erd_version": 165,
   "tasks": [
     {
-      "id": "T19",
-      "file": "src/services/websearch.py",
+      "id": "T22",
+      "file": "src/services/web_pages.py",
       "depends_on": [],
-      "brief": "Edit src/services/websearch.py. `search_web`, its two limits and one line of `build_prompt` change; `is_configured` and the error handling stay.\n\n- At most 8 results: `MAX_SOURCES` is 8 and is still sent as `max_results`.\n- The request also asks for the text of each page: `include_raw_content` with the value `\"text\"`.\n- The service then returns `raw_content` for each result: a string, or null when it has none.\n- A source keeps exactly the keys `title`, `url` and `content`. Its `content` is the result's `content`, and when `raw_content` is a non-empty string, a newline and that text after it. The whole is cut to `MAX_CONTENT_CHARS`, which is now 4000.\n- The text of `build_prompt` starts with the line `Today is YYYY-MM-DD.`, holding today's local date. The rest of its text stays as it is.\n\nCheck: `pytest tests/test_websearch_service.py`.",
-      "contracts": [],
+      "brief": "Create src/services/web_pages.py. It stores the web pages a search found, beside the chats, and loads them for follow-up questions. A page is a dict of strings with the keys title, url and content; plain dicts are agreed here, so no pydantic model. Two constants: UNUSED_DAYS is 7 and MAX_REMEMBERED_PAGES is 12.\n\nfolder() gives the folder web-pages next to the chats file. The chats file is named by the environment variable TESTCHAT_DATA, or data/threads.json without it. Read the variable on every call.\n\nkeep(pages) saves the list as one JSON file in that folder and returns its id: 32 random lowercase hex characters, also the file's name before .json. It makes the folder if needed, writes under a temporary name first and then renames, and calls forget_unused(). An empty list saves nothing and returns an empty string. Disk errors in saving go to the caller.\n\nforget_unused() removes page files older than UNUSED_DAYS that no chat uses. Work out the age in plain seconds. The chats files are everything beside the chats whose name starts with the chats file's name, backups included. Read each as plain text; do not take its contents apart. A page file is in use when its id stands anywhere in any of those texts. If one of them cannot be read, even because it is a folder, log a warning and remove nothing at all. Log every error you catch, also while clearing away a temporary file.\n\nload_recent(page_ids, limit) takes ids oldest search first; limit defaults to MAX_REMEMBERED_PAGES. It returns at most limit pages: the last id's pages first, in saved order, then those of the id before it. The same url comes once, from the newest search. Each page also gets two strings: search, the place of its id in page_ids, and page, its place in the saved list, both counted from 1. Skip an id that is not 32 hex characters, a missing file, and one that does not hold a JSON list.",
+      "contracts": [
+        "src.services.web_pages",
+        "src.services.web_pages:folder",
+        "src.services.web_pages:forget_unused",
+        "src.services.web_pages:keep",
+        "src.services.web_pages:load_recent"
+      ],
       "tests": [
-        "tests/test_websearch_service.py::test_page_text_follows_the_found_passage",
-        "tests/test_websearch_service.py::test_search_returns_at_most_eight_sources",
-        "tests/test_websearch_service.py::test_source_content_capped",
-        "tests/test_websearch_service.py::test_the_answer_knows_the_date"
+        "tests/test_web_pages.py::test_a_page_keeps_its_label_after_a_later_search",
+        "tests/test_web_pages.py::test_forget_unused_removes_old_unreferenced_pages_and_keeps_referenced",
+        "tests/test_web_pages.py::test_keep_and_load_recent_roundtrip",
+        "tests/test_web_pages.py::test_load_recent_orders_latest_first_dedupes_and_caps_at_twelve",
+        "tests/test_web_pages.py::test_load_recent_skips_missing_invalid_and_corrupt_ids",
+        "tests/test_web_pages.py::test_nothing_is_removed_while_a_chats_file_cannot_be_read"
       ]
     },
     {
-      "id": "T21",
-      "file": "src/services/search_queries.py",
+      "id": "T25",
+      "file": "src/services/followup_prompt.py",
       "depends_on": [
-        "T19"
+        "T22"
       ],
-      "brief": "Create src/services/search_queries.py: the wording of two requests to the model, and the reading of its replies. No network, no model call. Type hints, a docstring, small functions.\n\nA page is a plain `dict[str, str]` with `title`, `url`, `content`. A message is a `dict[str, str]` with `role` and `content`.\n\n- `first_request(question: str, conversation: list[dict[str, str]]) -> str` holds today's date as YYYY-MM-DD, the six most recent messages of `conversation` (it is oldest first) with the role of each and its content cut to 1000 characters, and the question. It asks for one or two short search queries for what the question means, with words such as \"yesterday\" or \"that one\" replaced by the date or name meant, each on its own line starting with `SEARCH:`, and nothing else.\n- `second_request(question: str, pages: list[dict[str, str]]) -> str` holds today's date, the question, and of each page the title and the first 500 characters of the content. It asks for the word `ENOUGH` if these pages answer the question, or else for one better query on a line starting with `SEARCH:`.\n- Both also tell the model to copy names, versions and numbers `exactly as written`, even when they look wrong, because newer things exist than it knows of.\n- `read_queries(reply: str, most: int) -> list[str]` returns the queries in a reply, in order. A query is what follows `SEARCH:` on a line, without surrounding spaces or quotation marks. Leave out empty ones, ones over 400 characters and repeats. Return at most `most`.\n\nCheck: `pytest tests/test_search_queries.py`.",
+      "brief": "Create src/services/followup_prompt.py with one function, build_followup_prompt(message, pages). It returns the text the model gets when a follow-up question comes in a chat where web pages were read before. message is the question. pages is a list of dicts of strings with the keys title, url, content, search and page.\n\nThe first line is: Today is, the local date as YYYY-MM-DD, and a full stop.\n\nThen come these instructions for the model, in clear words: the pages below were read earlier in this chat; a number like [3] in an earlier answer means page 3 of the search behind that answer; when using a page, name it by a Markdown link made of its title and address, never by a number in brackets; if the question is not about these pages, answer it without mentioning them.\n\nThen each page in the order given: one line with its label, like \"Search 2, page 3: Title\", made from search, page and title; the address on the next line; then the content, starting on its own line. Leave an empty line between pages.\n\nThe question comes last, unchanged.",
       "contracts": [
-        "src.services.search_queries",
-        "src.services.search_queries:first_request",
-        "src.services.search_queries:read_queries",
-        "src.services.search_queries:second_request"
+        "src.services.followup_prompt",
+        "src.services.followup_prompt:build_followup_prompt"
       ],
       "tests": [
-        "tests/test_search_queries.py::test_only_the_six_latest_messages_are_shown",
-        "tests/test_search_queries.py::test_queries_are_read_from_a_reply",
-        "tests/test_search_queries.py::test_the_first_request",
-        "tests/test_search_queries.py::test_the_second_request"
+        "tests/test_followup_prompt.py::test_build_followup_prompt_includes_date_pages_and_question_last"
       ]
     },
     {
-      "id": "T20",
-      "file": "src/services/web_research.py",
+      "id": "T23",
+      "file": "src/api/threads.py",
       "depends_on": [
-        "T21"
+        "T25"
       ],
-      "brief": "Create src/services/web_research.py: it turns a question into web pages for the model. Type hints, a docstring, small functions.\n\nOne public function:\n`research(question: str, conversation: list[dict[str, str]], ask: Callable[[str], str]) -> tuple[list[str], list[dict[str, str]]]`\nIt returns every query whose search worked, in the order searched, and the pages found. A page is a plain `dict[str, str]` with `title`, `url`, `content`; use that type everywhere, with no class. `ask(prompt)` returns the model's reply, or \"\" when that failed. It is called exactly twice.\n\nUse `first_request`, `second_request` and `read_queries` from src/services/search_queries.py, and `search_web(query)` from src/services/websearch.py, which returns a list of pages or raises `WebSearchError`.\n\nFirst look\n- Ask with `first_request` and read at most 2 queries. With none, the query is the question cut to 400 characters.\n- Search each. Skip one that raises WebSearchError; if all did, raise WebSearchError.\n- Mix the pages by rank: the first page of each query, then the second of each, and so on. Use each url once and stop at 8 pages. This limit is for the first look only.\n\nSecond look\n- Ask with `second_request` and those pages, and read at most 1 query. None means the pages are enough.\n- Search it only if the first look did not try it. A query that failed there counts as tried and is not searched again.\n- If this search fails, go on without it.\n- Go through its pages in order, leave out urls already used, and add the first 4 that remain after the others. So the result holds up to 12 pages: 8 and then 4 gives 12, 1 and then 4 gives 5.\n\nCheck: `pytest tests/test_web_research.py`. The `chat` tests come later.",
+      "brief": "Edit src/api/threads.py. A saved reply may carry pages, the id of its kept web pages, and so may each of its other answers. It is optional and follows the same rule as the picture id: 32 lowercase hex characters, anything else is refused with 422. A chat without it loads and saves as before. Everything else in the file stays unchanged.",
       "contracts": [
-        "src.services.web_research",
-        "src.services.web_research:research"
+        "schema:Answer"
       ],
       "tests": [
-        "tests/test_web_research.py::test_a_long_question_is_shortened_for_the_search",
-        "tests/test_web_research.py::test_a_second_look_adds_at_most_four_pages",
-        "tests/test_web_research.py::test_a_second_look_never_repeats_a_search",
-        "tests/test_web_research.py::test_a_second_look_when_the_pages_fall_short",
-        "tests/test_web_research.py::test_at_most_two_different_queries",
-        "tests/test_web_research.py::test_every_search_failing_is_reported",
-        "tests/test_web_research.py::test_one_failed_search_does_not_stop_the_others",
-        "tests/test_web_research.py::test_pages_of_both_queries_are_mixed_without_repeats",
-        "tests/test_web_research.py::test_queries_are_written_from_the_conversation",
-        "tests/test_web_research.py::test_without_a_usable_query_the_question_is_searched"
+        "tests/test_web_pages.py::test_threads_roundtrip_and_validate_pages_id"
       ]
     },
     {
       "id": "T12",
       "file": "src/api/chat.py",
       "depends_on": [
-        "T20"
+        "T22",
+        "T23",
+        "T25"
       ],
-      "brief": "Edit src/api/chat.py: use the new `research` function for web search. Everything else in the file stays.\n\nIn `event_generator`, under `if request.web:`, replace the call of `websearch.search_web(request.message)` by `web_research.research(question, conversation, ask)` from src/services/web_research.py. It returns `(queries, sources)`: a list of strings, and a list of `dict[str, str]` with `title`, `url`, `content` as before. It raises `websearch.WebSearchError` like before, so the notice for a failed search stays as it is.\n\n- `question` is `request.message`: the typed words, never `prompt_message`, which may hold documents.\n- `conversation` is `history_dicts`. When the request has documents, images or a folder, pass only its entries whose `role` is \"user\": earlier answers may repeat what is in the files.\n- `ask` is a small function in `event_generator` that takes a prompt string and returns the model's reply as one string. It calls `llm_mod.stream_reply` with that prompt as the message, no history, no images and no tools, but with the same `endpoint_override`, `model` and, when `pinned_identity` is set, `model_identity` as the answer itself. The stream yields tuples: join the second part of those whose first part is \"token\", ignore the others. If one has the first part \"error\", return \"\".\n- The `sources` event gets one more key, `queries`, holding the returned list. `sources` stays as it is, numbered from 1.\n\nThese requests send nothing else to the browser: no tokens, thoughts or counts.\n\nCheck: `pytest tests/test_web_research.py tests/test_websearch_api.py tests/test_folder_chat.py tests/test_context_use.py`.",
+      "brief": "Edit src/api/chat.py. Web pages found by a search are kept, and follow-up questions get them back. The module src.services.web_pages stores and loads the pages, and build_followup_prompt in src.services.followup_prompt does the wording. Everything else stays unchanged.\n\nThe chat request takes a new optional field pages: a list of at most 100 strings, empty by default. These are ids of kept pages from earlier replies, oldest first.\n\nWith web search on: once the research has found its sources, give those sources, complete with their page text, to web_pages.keep. The short numbered list in the sources event has no text, so it is not what is kept. web_pages.keep returns one text string, the id. Add that string as it is, not in a list, to the data of the sources event under the name pages. If keeping fails with an OSError, log a warning and go on: the event then has no pages entry and the answer still comes. Ids in the request are ignored when web search is on: neither the research nor the answer gets remembered pages.\n\nWith web search off and ids in the request, whether or not documents or a folder come along: load the pages with web_pages.load_recent. If there are any, the text for the model becomes what build_followup_prompt makes from the text prepared so far, documents and folder included, and those pages as load_recent returned them. If there are none, the text stays as it was. No sources event is sent in this case.",
       "contracts": [
+        "schema:ChatRequest",
         "schema:SSESources"
       ],
       "tests": [
-        "tests/test_context_use.py::test_count_with_folder_web_documents_and_history",
-        "tests/test_context_use.py::test_count_with_web_search_and_documents",
-        "tests/test_folder_chat.py::test_folder_with_web_documents_and_history",
+        "tests/test_web_pages.py::test_disk_error_while_keeping_pages_does_not_break_web_search",
+        "tests/test_web_pages.py::test_followup_with_missing_page_id_still_answers",
+        "tests/test_web_pages.py::test_followup_with_multiple_searches_caps_at_twelve_newest_first",
+        "tests/test_web_pages.py::test_new_web_search_does_not_leak_remembered_pages_into_queries",
+        "tests/test_web_pages.py::test_remembered_pages_come_along_with_a_folder_and_documents",
+        "tests/test_web_pages.py::test_web_search_keeps_pages_and_followup_sends_them_without_searching",
         "tests/test_web_research.py::test_a_follow_up_is_searched_by_its_meaning",
         "tests/test_web_research.py::test_a_model_that_cannot_write_queries_still_searches",
         "tests/test_web_research.py::test_files_and_answers_about_them_stay_out_of_the_queries"
+      ]
+    },
+    {
+      "id": "T24",
+      "file": "src/static/answers.js",
+      "depends_on": [
+        "T12"
+      ],
+      "brief": "Edit src/static/answers.js. A reply can now carry pages, the id of its kept web pages. It belongs to one answer, like the sources do: when the user switches between answers, it must move with the answer. Everything else in the file stays unchanged.",
+      "contracts": [],
+      "tests": []
+    },
+    {
+      "id": "T1",
+      "file": "src/static/app.js",
+      "depends_on": [
+        "T24"
+      ],
+      "brief": "Edit src/static/app.js. The data of the sources event can now have an entry named pages, beside sources and notice. Its value is one text string of 32 characters, the id of the web pages the server kept; it is not a list. Everything else in the file stays unchanged.\n\nRemember that id while the reply streams, just as the sources of that event are remembered, and start each question without one. Save that same string on the reply, also under the name pages, wherever the reply's sources are saved: when the reply is finished, when it ends in an error with part of the text kept, and when the connection breaks with part of the text kept. A reply without an id gets no pages entry.\n\nWhen a question is sent, collect the ids of the earlier replies in this chat that come before the question, oldest first: one string per reply that has one. Use all the earlier replies, not only the ones that fit in the history. Send the last 100 of them as pages in the chat request. Without any, leave pages out of the request.",
+      "contracts": [],
+      "tests": [
+        "tests/test_ui_web_pages.py::test_a_reply_that_breaks_off_keeps_its_pages",
+        "tests/test_ui_web_pages.py::test_ask_again_preserves_each_answers_pages",
+        "tests/test_ui_web_pages.py::test_edit_and_branch_only_remember_pages_up_to_that_point",
+        "tests/test_ui_web_pages.py::test_followup_and_reload_send_remembered_pages_to_model"
       ]
     }
   ]

@@ -1,0 +1,47 @@
+<<<<<<< SEARCH
+from src.services import folder_access, folder_chat, folder_prompt, kept_files, vision, web_research, websearch
+=======
+from src.services import folder_access, folder_chat, folder_prompt, kept_files, vision, web_research, websearch, web_pages
+from src.services.followup_prompt import build_followup_prompt
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    chat: int | None = None  # recorded with each saved file
+=======
+    chat: int | None = None  # recorded with each saved file
+    pages: list[str] = Field(default_factory=list, max_length=100)
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                numbered = [
+                    {"n": i + 1, "title": s["title"], "url": s["url"]}
+                    for i, s in enumerate(sources)
+                ]
+                payload = json.dumps({"sources": numbered, "queries": queries})
+                yield f"event: sources\ndata: {payload}\n\n".encode()
+                prompt_message = websearch.build_prompt(prompt_message, sources)
+            except websearch.WebSearchError:
+                yield b'event: sources\ndata: {"sources": [], "notice": "web search unavailable"}\n\n'
+        try:
+=======
+                numbered = [
+                    {"n": i + 1, "title": s["title"], "url": s["url"]}
+                    for i, s in enumerate(sources)
+                ]
+                event_data: dict[str, object] = {"sources": numbered, "queries": queries}
+                try:
+                    pages_id = web_pages.keep(sources)
+                    event_data["pages"] = pages_id
+                except OSError:
+                    logger.warning("failed to keep web pages", exc_info=True)
+                payload = json.dumps(event_data)
+                yield f"event: sources\ndata: {payload}\n\n".encode()
+                prompt_message = websearch.build_prompt(prompt_message, sources)
+            except websearch.WebSearchError:
+                yield b'event: sources\ndata: {"sources": [], "notice": "web search unavailable"}\n\n'
+        elif request.pages:
+            remembered = web_pages.load_recent(request.pages)
+            if remembered:
+                prompt_message = build_followup_prompt(prompt_message, remembered)
+        try:
+>>>>>>> REPLACE
