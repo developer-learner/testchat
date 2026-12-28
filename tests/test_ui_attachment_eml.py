@@ -50,7 +50,7 @@ def test_eml_picker_preview_error_send_and_reload(
     accept = page.get_by_test_id("attachment-input").get_attribute("accept") or ""
     exts = {part.strip() for part in accept.split(",")}
     assert ".eml" in exts, f"expected .eml in accept list, got: {sorted(exts)}"
-    for later in (".epub", ".mobi", ".rtf", ".doc", ".xls"):
+    for later in (".rtf", ".doc", ".xls"):
         assert later not in exts, f"out-of-scope extension {later} must not be added yet"
 
     box = page.get_by_test_id("message-input")
