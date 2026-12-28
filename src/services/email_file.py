@@ -150,7 +150,7 @@ def _walk_parts(
 
 
 def _handle_alternative(
-    subparts: list[object],
+    subparts: list,
     depth: int,
     counter: list[int],
     body_parts: list[str],
@@ -248,6 +248,12 @@ def extract_eml(raw: bytes, limit: int = MAX_TEXT_BYTES) -> str:
     _walk_parts(msg, 0, counter, body_parts, attachments)
 
     if not body_parts and not attachments:
+        raise ValueError(
+            "Email contains no extractable body text or attachments"
+        )
+
+    # Reject emails that have only whitespace-only body parts (headers-only-blank)
+    if not any(part.strip() for part in body_parts):
         raise ValueError(
             "Email contains no extractable body text or attachments"
         )
