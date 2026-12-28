@@ -1,0 +1,19 @@
+Create src/services/html_text.py using Python stdlib only (html.parser, re); no third-party deps, no Any. Define html_to_text(html: str) -> str.
+
+Subclass html.parser.HTMLParser (with convert_charrefs=True) to convert HTML into plain text without fetching any remote resources. Track a nesting depth counter for ignored tags (script, style, noscript, head, template, iframe) and discard all text while depth > 0. Ignore img tags completely (never emit src URLs or alt URLs). Emit a newline on block/break start or end tags (p, div, br, li, tr, h1 through h6, blockquote, hr, pre) and a space on td/th. Normalize CRLF/CR to LF, collapse runs of 3 or more newlines to 2, and strip leading/trailing whitespace. Keep all Unicode text (accents, Indian scripts, RTL) intact. No unused variables or swallowed errors.
+
+Write EXACTLY one file: src/services/html_text.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+Reply with ONLY this, nothing before or after it:
+=== FILE: src/services/html_text.py ===
+<the complete file content>
+=== END FILE ===
+Your reply's VERY FIRST line must be the === FILE: line — unless the brief
+cannot be done as written: then reply with exactly one line and nothing else,
+=== SPEC PROBLEM: <one sentence naming the problem> ===, which is always
+better than working around the brief and is never counted against you.
+Do not analyze,
+plan, or explain anything — every design decision is already made in the
+brief; transcribe it into working code immediately.
