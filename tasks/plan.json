@@ -1,20 +1,76 @@
 {
   "version": 1,
-  "erd_version": 167,
+  "erd_version": 168,
   "tasks": [
     {
-      "id": "T26",
-      "file": "src/static/math.js",
+      "id": "T32",
+      "file": "src/services/html_text.py",
       "depends_on": [],
-      "brief": "Edit src/static/math.js. Keep everything else in the file unchanged.\n\nIn protect(text), when scanning forward from an opening single $ for a closing single $ on the same line, stop the inner loop as soon as you hit any unescaped $ (not preceded by a backslash): if that $ is a valid closer (not preceded by a space or backslash, and not followed by a digit), match the formula as before; otherwise break out of the inner loop immediately so the opening $ is left as plain text and scanning resumes right after it. That way a price like \"$5\" or \"$5-$10\" never skips past a later \"$\" to swallow an inline or display formula on the same line (such as \"A $5 small pizza covers $\\pi r^2$\").",
+      "brief": "Create src/services/html_text.py using Python stdlib only (html.parser, re); no third-party deps, no Any. Define html_to_text(html: str) -> str.\n\nSubclass html.parser.HTMLParser (with convert_charrefs=True) to convert HTML into plain text without fetching any remote resources. Track a nesting depth counter for ignored tags (script, style, noscript, head, template, iframe) and discard all text while depth > 0. Ignore img tags completely (never emit src URLs or alt URLs). Emit a newline on block/break start or end tags (p, div, br, li, tr, h1 through h6, blockquote, hr, pre) and a space on td/th. Normalize CRLF/CR to LF, collapse runs of 3 or more newlines to 2, and strip leading/trailing whitespace. Keep all Unicode text (accents, Indian scripts, RTL) intact. No unused variables or swallowed errors.",
+      "contracts": [
+        "src.services.html_text",
+        "src.services.html_text:html_to_text"
+      ],
+      "tests": [
+        "tests/test_html_text.py::test_html_to_text_strips_scripts_styles_images_and_keeps_unicode"
+      ]
+    },
+    {
+      "id": "T33",
+      "file": "src/services/email_file.py",
+      "depends_on": [
+        "T32"
+      ],
+      "brief": "Create src/services/email_file.py using stdlib only (from email.parser import BytesParser, from email.policy import default, from email.message import Message, import logging) plus html_to_text from src.services.html_text; no third-party deps, no Pydantic, no Any. Define MAX_TEXT_BYTES: int = 1_000_000, MAX_PARTS: int = 512, and extract_eml(raw: bytes, limit: int = MAX_TEXT_BYTES) -> str.\n\nReject empty raw or null bytes with ValueError. Parse raw with BytesParser(policy=default).parsebytes(raw). Require at least one non-empty standard header (From, To, Cc, Date, Subject, Message-ID, MIME-Version); else raise ValueError.\n\nKeep present non-empty From, To, Cc, Date, Subject headers in order, collapsing line breaks to spaces, formatted \"Label: value\" per line.\n\nWalk MIME parts recursively up to depth 20 via part.get_payload() (check isinstance(..., list) for subparts); count every visited part and raise ValueError past MAX_PARTS. For non-multipart parts with disposition \"attachment\", or a filename and type not text/plain or text/html, append filename (or \"unnamed\") to attachments without decoding; ignore other non-text parts. For multipart/alternative, collect non-attachment text/plain subparts first and use only them if any give non-blank text (skipping text/html); else use text/html. Walk other multipart containers in order.\n\nFor each text leaf, call get_payload(decode=True) and check isinstance(payload, bytes); decode via part.get_content_charset() if set, logging debug before falling back on LookupError or UnicodeDecodeError to utf-8, cp1252, latin-1 (replace last), normalizing line endings to LF. Pass text/html through html_to_text.\n\nRaise ValueError if body and attachments are both empty (even with headers). Join headers, body parts, and optional \"Attachments: \" names with blank lines. Raise ValueError if UTF-8 bytes exceed limit (\"holds more text than a message can carry\").",
+      "contracts": [
+        "src.services.email_file",
+        "src.services.email_file:extract_eml"
+      ],
+      "tests": [
+        "tests/test_email_file.py::test_eml_damaged_empty_misnamed_and_oversized_rejected",
+        "tests/test_email_file.py::test_eml_headers_unicode_and_attachments_listed_without_opening",
+        "tests/test_email_file.py::test_eml_legacy_encoding_and_long_quoted_thread",
+        "tests/test_email_file.py::test_eml_multipart_alternative_extracts_text_once_and_html_only_strips_scripts"
+      ]
+    },
+    {
+      "id": "T34",
+      "file": "src/services/attachments.py",
+      "depends_on": [
+        "T33"
+      ],
+      "brief": "Edit src/services/attachments.py so attached .eml files use the shared email reader. Import email_file from src.services alongside plain_text, vision, and xlsx.\n\nIn extract_file(name: str, raw: bytes), dispatch ext == \".eml\" to email_file.extract_eml(raw) instead of falling through to plain_text.decode. Leave every other extension, validation check, Attachment model rule, and error message unchanged.",
       "contracts": [],
       "tests": [
-        "tests/test_math_text.py::test_a_broken_formula_shows_what_was_written[chromium]",
-        "tests/test_math_text.py::test_a_formula_cannot_add_links_or_page_code[chromium]",
-        "tests/test_math_text.py::test_a_price_before_a_formula_on_the_same_line_keeps_both[chromium]",
-        "tests/test_math_text.py::test_each_kind_of_formula_is_taken_out_in_order[chromium]",
-        "tests/test_math_text.py::test_katex_gets_the_raw_formula_once[chromium]",
-        "tests/test_math_text.py::test_prices_and_code_keep_their_dollar_signs[chromium]"
+        "tests/test_attachment_eml.py::test_eml_attachment_upload_and_rejections",
+        "tests/test_attachment_eml.py::test_eml_attachment_with_web_search_and_remembered_pages"
+      ]
+    },
+    {
+      "id": "T35",
+      "file": "src/services/folder_text.py",
+      "depends_on": [
+        "T33",
+        "T34"
+      ],
+      "brief": "Edit src/services/folder_text.py so .eml files in a connected folder use the shared email reader and document cache. Import email_file from src.services alongside attachments and xlsx.\n\nAdd \".eml\" to the cached document extensions tuple in read_text(path: Path). In _document_text(path: Path), when ext == \".eml\", return email_file.extract_eml(raw, MAX_TEXT_BYTES). Leave PDF, .docx, .xlsx, plain-text handling, cache limits, and error wrapping unchanged.",
+      "contracts": [],
+      "tests": [
+        "tests/test_folder_eml.py::test_folder_eml_works_with_remembered_pages",
+        "tests/test_folder_eml.py::test_folder_lists_searches_and_reads_eml_and_reports_damaged"
+      ]
+    },
+    {
+      "id": "T36",
+      "file": "src/static/index.html",
+      "depends_on": [
+        "T34",
+        "T35"
+      ],
+      "brief": "Edit src/static/index.html. Add .eml to the comma-separated accept attribute on the file input with id=\"attachment-input\" and data-testid=\"attachment-input\". Leave every other accepted extension, HTML element, stylesheet link, and script tag unchanged.",
+      "contracts": [],
+      "tests": [
+        "tests/test_ui_attachment_eml.py::test_eml_picker_preview_error_send_and_reload"
       ]
     }
   ]
