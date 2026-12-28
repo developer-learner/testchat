@@ -1,0 +1,44 @@
+{
+  "changed_contract_ids": [
+    "src.services.email_file",
+    "src.services.email_file:extract_eml",
+    "src.services.html_text",
+    "src.services.html_text:html_to_text"
+  ],
+  "changed_tests": [
+    "tests/test_attachment_eml.py::test_eml_attachment_upload_and_rejections",
+    "tests/test_attachment_eml.py::test_eml_attachment_with_web_search_and_remembered_pages",
+    "tests/test_email_file.py::test_eml_damaged_empty_misnamed_and_oversized_rejected",
+    "tests/test_email_file.py::test_eml_headers_unicode_and_attachments_listed_without_opening",
+    "tests/test_email_file.py::test_eml_legacy_encoding_and_long_quoted_thread",
+    "tests/test_email_file.py::test_eml_multipart_alternative_extracts_text_once_and_html_only_strips_scripts",
+    "tests/test_folder_eml.py::test_folder_eml_works_with_remembered_pages",
+    "tests/test_folder_eml.py::test_folder_lists_searches_and_reads_eml_and_reports_damaged",
+    "tests/test_html_text.py::test_html_to_text_strips_scripts_styles_images_and_keeps_unicode",
+    "tests/test_ui_attachment_eml.py::test_eml_picker_preview_error_send_and_reload"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/services/html_text.py",
+    "src/services/email_file.py",
+    "src/services/attachments.py",
+    "src/services/folder_text.py",
+    "src/static/index.html"
+  ],
+  "inventory_files": [
+    "src/services/html_text.py",
+    "src/services/email_file.py",
+    "src/services/attachments.py",
+    "src/services/folder_text.py",
+    "src/static/index.html"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": {},
+    "prototype_refs": {},
+    "modules": {}
+  }
+}
