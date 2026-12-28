@@ -148,7 +148,9 @@
         text = text.replace(/【(\d+)[†‡]?[^】]*】/g, '[$1]');
         var html = MD.renderThink(text);
         var visible = html.replace(/<span class=\"think-content\"[^>]*>[\s\S]*?<\/span>/g, '').replace(/<[^>]+>/g, '').trim();
-        bubble.innerHTML = visible === '' ? 'thinking...' : html;
+        // Nothing but reasoning so far: keep the placeholder, with the reasoning
+        // under it, so the thinking button shows it while it arrives.
+        bubble.innerHTML = visible === '' ? 'thinking...' + html : html;
         bubble.dataset.raw = MD.stripThink(text);
         if (live) appendStreamCursor(bubble);
       }
@@ -860,11 +862,16 @@
         }
       });
 
+      function applyThinking(on) {
+        TC.showThinking = on;
+        thinkToggle.classList.toggle('on', on);
+        container.classList.toggle('show-thinking', on);
+      }
       thinkToggle.addEventListener('click', function () {
-        TC.showThinking = !TC.showThinking;
-        thinkToggle.classList.toggle('on');
-        container.classList.toggle('show-thinking');
+        applyThinking(!TC.showThinking);
+        try { localStorage.setItem('testchat-thinking', TC.showThinking ? 'on' : 'off'); } catch (e) { /* private mode */ }
       });
+      try { applyThinking(localStorage.getItem('testchat-thinking') === 'on'); } catch (e) { /* private mode */ }
 
       newThreadBtn.addEventListener('click', function () {
         Threads.createThread();
