@@ -1,0 +1,32 @@
+{
+  "changed_contract_ids": [
+    "ui:rain-toggle"
+  ],
+  "changed_tests": [
+    "tests/test_ui_states.py::test_every_switch_stands_out_when_on_in_every_theme[chromium]",
+    "tests/test_ui_states.py::test_the_chosen_row_stands_out_in_every_theme[chromium]"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [],
+  "inventory_files": [
+    "src/static/app.js",
+    "src/static/index.html",
+    "src/static/style.css"
+  ],
+  "file_rules": {
+    "smoke_checks": {
+      "src/static/app.js": "grep -q 'aria-pressed' src/static/app.js",
+      "src/static/index.html": "grep -q 'aria-pressed' src/static/index.html"
+    },
+    "no_edit_files": [
+      "src/static/app.js",
+      "src/static/index.html",
+      "src/static/style.css"
+    ],
+    "prototype_refs": {},
+    "modules": {}
+  }
+}

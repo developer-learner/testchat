@@ -1019,3 +1019,10 @@ Outcome: thinking text shows while it arrives, the button remembers its setting,
 * **AC-366:** WHILE a model is thinking and has not yet answered, WHEN the thinking button is on, Testchat SHALL show the thinking text below the "thinking..." placeholder as it arrives, such that pressing the button shows or hides it at once.
 * **AC-367:** WHEN the page is reloaded, Testchat SHALL keep the thinking button as the user last left it, such that it is also the same in every chat, and it is off until first pressed.
 * **AC-368:** WHILE the thinking button is off, Testchat SHALL show it as an outline without a fill, and WHILE it is on SHALL show it filled, such that the two are told apart in every theme, with the pointer on the button or away from it.
+
+## Every state stands out (v163)
+
+Outcome: on, off and chosen are told apart by eye in all ten themes. Requested by the CEO on 2026-12-28 as a universal rule.
+
+* **AC-369:** WHEN a switch is turned on, Testchat SHALL make it stand out from its surroundings clearly more than when it is off, such that on and off are told apart by eye in every theme, and SHALL state on or off in `aria-pressed`.
+* **AC-370:** WHILE a row is the chosen one, in the chat list or in quick jump, Testchat SHALL give it a background that differs visibly from the other rows, such that it is found at a glance in every theme.
