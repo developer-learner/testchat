@@ -4,6 +4,7 @@ Surface gate (INV-4): src.main:app and src.services.web_research. A request to
 the model that asks for queries is recognised by the word "SEARCH:" in it.
 """
 import json
+import re
 from datetime import date
 
 import pytest
@@ -149,9 +150,10 @@ def test_every_search_failing_is_reported(web):
 
 
 @pytest.fixture
-def chat(monkeypatch, httpserver: HTTPServer, web):
+def chat(monkeypatch, httpserver: HTTPServer, web, tmp_path):
     """chat(first, second, **body) sends a question. Returns its events, the
     requests that asked for queries, and the other requests."""
+    monkeypatch.setenv("TESTCHAT_DATA", str(tmp_path / "threads.json"))
     monkeypatch.setenv("LLM_ENDPOINT", httpserver.url_for("/v1/chat/completions"))
     monkeypatch.setenv("LLM_MODEL", "test-model")
     monkeypatch.setenv("LLM_SYSTEM_PROMPT", "")
@@ -189,10 +191,13 @@ TALK = [{"role": "user", "content": "Is Python 3.15 out?"}, {"role": "assistant"
 
 
 def test_a_follow_up_is_searched_by_its_meaning(chat, web):
-    """AC-380, AC-385."""
+    """AC-380, AC-385, AC-390."""
     web.pages = {"Python 3.15 release": [1, 2]}
     events, asked, answered = chat("SEARCH: Python 3.15 release", "ENOUGH", history=TALK)
-    assert events == [
+    src_data = dict(events[0][1])
+    pages_id = src_data.pop("pages", "")
+    assert re.fullmatch(r"[0-9a-f]{32}", pages_id), f"expected 32-hex pages id, got {pages_id!r}"
+    assert [(events[0][0], src_data)] + events[1:] == [
         ("sources", {"queries": ["Python 3.15 release"], "sources": [
             {"n": 1, "title": "Page 1", "url": "https://example.org/1"},
             {"n": 2, "title": "Page 2", "url": "https://example.org/2"}]}),
