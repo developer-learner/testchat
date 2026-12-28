@@ -1,52 +1,28 @@
 {
   "version": 1,
-  "erd_version": 161,
+  "erd_version": 162,
   "tasks": [
     {
-      "id": "T22",
-      "file": "src/services/folder_prompt.py",
+      "id": "T1",
+      "file": "src/static/app.js",
       "depends_on": [],
-      "brief": "Reply with exactly these 1 SEARCH/REPLACE blocks for src/services/folder_prompt.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n    \"You cannot save files here. If the user asks for one, tell them to press \u201cRead only\u201d beside \"\n=======\n    \"You cannot save files here. If the user asks for one, tell them to press the padlock beside \"\n>>>>>>> REPLACE\n```",
+      "brief": "No source edits (no_edit file). This task owns the acceptance signal that thinking text shows while it arrives and that the button keeps its setting.",
       "contracts": [],
       "tests": [
-        "tests/test_folder_write.py::test_nothing_is_saved_until_the_user_allows_it[setting0]",
-        "tests/test_folder_write.py::test_nothing_is_saved_until_the_user_allows_it[setting1]"
+        "tests/test_ui_thinking.py::test_choice_survives_reload_and_new_chats[chromium]",
+        "tests/test_ui_thinking.py::test_thinking_shows_while_it_arrives[chromium]"
       ]
     },
     {
-      "id": "T24",
-      "file": "src/static/folder.css",
+      "id": "T2",
+      "file": "src/static/style.css",
       "depends_on": [
-        "T22"
+        "T1"
       ],
-      "brief": "Reply with exactly these 2 SEARCH/REPLACE blocks for src/static/folder.css, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n.folder-chip { display: inline-flex; align-items: center; gap: 0.4em; box-sizing: border-box; max-width: calc(100% - 3rem); margin: 0.5rem max(1.5rem, calc((100% - 52rem) / 2)); padding: 0.2em 0.4em 0.2em 0.8em; border: 1px solid var(--input-border); border-radius: var(--row-radius); background: var(--panel); color: var(--muted-text); font-size: 0.85em; }\n=======\n.folder-chip { display: inline-flex; align-items: center; gap: 0.4em; box-sizing: border-box; max-width: calc(100% - 3rem); margin: 0.5rem max(1.5rem, calc((100% - 52rem) / 2)); padding: 0.2em 0.4em; border: 1px solid var(--input-border); border-radius: var(--row-radius); background: var(--panel); color: var(--muted-text); font-size: 0.85em; }\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n/* A word, not an icon: it says what the model may do here. */\n.folder-chip .folder-write { flex: none; padding: 0.1em 0.7em; border: 1px solid var(--input-border); border-radius: 1em; }\n.folder-chip .folder-write[aria-pressed=\"true\"] { border-color: var(--accent); color: var(--accent); }\n@container (min-width: 78rem) {\n=======\n/* A padlock while the model may only read, a pencil on a lit tag once it may save. */\n.folder-chip .folder-write { display: grid; place-items: center; flex: none; padding: 0; }\n.folder-open, .can-save .folder-locked { display: none; }\n.can-save .folder-open { display: block; }\n.folder-chip.can-save { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); box-shadow: 0 0 0 1px var(--accent); color: var(--text); }\n.can-save .folder-write { color: var(--accent); }\n@container (min-width: 68rem) {\n>>>>>>> REPLACE\n```",
-      "contracts": [],
-      "tests": []
-    },
-    {
-      "id": "T15",
-      "file": "src/static/index.html",
-      "depends_on": [
-        "T24"
-      ],
-      "brief": "Reply with exactly these 1 SEARCH/REPLACE blocks for src/static/index.html, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n        <span class=\"folder-chip\" data-testid=\"folder-chip\"><svg class=\"bar-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 18V6.5A1.5 1.5 0 0 1 4.5 5h4.6l2.2 2.5h8.2A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z\"/></svg><span id=\"folder-name\"></span><button type=\"button\" class=\"folder-write\" id=\"folder-write\" data-testid=\"folder-write\" aria-pressed=\"false\">Read only</button><button type=\"button\" id=\"folder-remove\" data-testid=\"folder-remove\" title=\"Stop reading this folder\" aria-label=\"Stop reading this folder\">\u00d7</button></span>\n=======\n        <span class=\"folder-chip\" data-testid=\"folder-chip\"><button type=\"button\" class=\"folder-write\" id=\"folder-write\" data-testid=\"folder-write\" aria-label=\"Let the model save new files\" aria-pressed=\"false\"><svg class=\"bar-icon folder-locked\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"5\" y=\"10.5\" width=\"14\" height=\"9.5\" rx=\"2\"/><path d=\"M8 10.5V8a4 4 0 0 1 8 0v2.5\"/></svg><svg class=\"bar-icon folder-open\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4.5 19.5l1-4L16 5a1.9 1.9 0 0 1 3 3L8.5 18.5z\"/><path d=\"M13.8 7.2l3 3\"/></svg></button><span id=\"folder-name\"></span><button type=\"button\" id=\"folder-remove\" data-testid=\"folder-remove\" title=\"Stop reading this folder\" aria-label=\"Stop reading this folder\">\u00d7</button></span>\n>>>>>>> REPLACE\n```",
-      "contracts": [
-        "ui:folder-write"
-      ],
-      "tests": []
-    },
-    {
-      "id": "T25",
-      "file": "src/static/folder.js",
-      "depends_on": [
-        "T15"
-      ],
-      "brief": "Reply with exactly these 2 SEARCH/REPLACE blocks for src/static/folder.js, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n  const name = document.getElementById('folder-name');\n=======\n  const name = document.getElementById('folder-name');\n  const chip = document.querySelector('.folder-chip');\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    write.textContent = canSave ? 'Can save' : 'Read only';\n=======\n    chip.classList.toggle('can-save', canSave);\n>>>>>>> REPLACE\n```",
+      "brief": "No source edits (no_edit file). This task owns the acceptance signal that off is an outline and on is filled in every theme.",
       "contracts": [],
       "tests": [
-        "tests/test_ui_folder_write.py::test_a_chat_starts_read_only_and_remembers_the_permission[chromium]",
-        "tests/test_ui_folder_write.py::test_the_folder_tag_stands_out_while_the_model_may_save[chromium]",
-        "tests/test_ui_folder_write.py::test_the_permission_is_for_one_folder_in_one_chat[chromium]"
+        "tests/test_ui_thinking.py::test_off_is_an_outline_and_on_is_filled_in_every_theme[chromium]"
       ]
     }
   ]
