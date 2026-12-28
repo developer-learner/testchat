@@ -1,0 +1,275 @@
+
+### existing (src/static/markdown.js)
+```
+window.MD = (function () {
+  function renderInline(escaped) {
+    // Code spans are extracted to placeholders first so the bold/em/link
+    // passes cannot reformat their contents (`a**b**c` must stay literal).
+    var codes = [];
+    var out = escaped.replace(/`([^`\n]+)`/g, function (m, body) {
+      codes.push('<code>' + body + '</code>');
+      return '\u0000' + (codes.length - 1) + '\u0000';
+    });
+    out = out
+      .replace(/\*\*([^*\n][^*]*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[\s(])\*([^*\s][^*\n]*?)\*(?=[\s.,;:!?)]|$)/g, '$1<em>$2</em>')
+      .replace(/\[([^\]]+)\]\((https?:[^)\s"]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    return out.replace(/\u0000(\d+)\u0000/g, function (m, i) { return codes[i]; });
+  }
+
+  function renderListItems(items) {
+    var out = '';
+    var open = [];
+    for (var k = 0; k < items.length; k++) {
+      var it = items[k];
+      var tag = it.ord ? 'ol' : 'ul';
+      var depth = it.lvl + 1;
+      while (open.length > depth) { out += '</' + open.pop() + '>'; }
+      if (open.length === depth && open[open.length - 1] !== tag && it.lvl === 0) {
+        out += '</' + open.pop() + '>';
+      }
+      while (open.length < depth) { out += '<' + tag + '>'; open.push(tag); }
+      out += (it.ord && it.num ? '<li value="' + it.num + '">' : '<li>') + renderInline(it.text) + '</li>';
+    }
+    while (open.length) { out += '</' + open.pop() + '>'; }
+    return out;
+  }
+
+  function tableCells(line) {
+    return line.trim().replace(/^\|/, '').replace(/(^|[^\\])\|$/, '$1').split(/(?<!\\)\|/)
+      .map(function (c) { return c.trim().replace(/\\\|/g, '|'); });
+  }
+
+  // The line under a table's headings, like |---|:---:|. Returns each column's
+  // alignment, or null when these two lines do not start a table.
+  function tableColumns(head, rule) {
+    if (!rule || head.indexOf('|') === -1 || !/^[\s|:-]+$/.test(rule) || rule.indexOf('|') === -1) return null;
+    var marks = tableCells(rule);
+    if (marks.length !== tableCells(head).length || !marks.every(function (c) { return /^:?-+:?$/.test(c); })) return null;
+    return marks.map(function (c) {
+      return c.slice(-1) !== ':' ? '' : c.charAt(0) === ':' ? ' class="mid"' : ' class="end"';
+    });
+  }
+
+  function renderRow(tag, line, columns) {
+    var cells = tableCells(line);
+    return '<tr>' + columns.map(function (at, c) {
+      return '<' + tag + at + '>' + renderInline(cells[c] || '') + '</' + tag + '>';
+    }).join('') + '</tr>';
+  }
+
+  function renderBlocks(escaped) {
+    var lines = escaped.split('\n');
+    var out = '';
+    var para = [];
+    var i, m;
+
+    function flushPara() {
+      if (para.length) {
+        out += '<p>' + para.join('<br>') + '</p>';
+        para = [];
+      }
+    }
+
+    for (i = 0; i < lines.length; i++) {
+      var line = lines[i];
+
+      if (/^```/.test(line)) {
+        flushPara();
+        var code = [];
+        i++;
+        while (i < lines.length && !/^```/.test(lines[i])) { code.push(lines[i]); i++; }
+        out += '<div class="code-block"><button type="button" class="copy-btn">copy</button><pre><code>' + code.join('\n') + '</code></pre></div>';
+        continue;
+      }
+
+      m = tableColumns(line, lines[i + 1]);
+      if (m) {
+        flushPara();
+        out += '<div class="md-table"><table data-testid="reply-table"><thead>' + renderRow('th', line, m) + '</thead><tbody>';
+        for (i += 2; i < lines.length && lines[i].indexOf('|') !== -1; i++) out += renderRow('td', lines[i], m);
+        i--;
+        out += '</tbody></table></div>';
+        continue;
+      }
+
+      m = line.match(/^(#{1,6})\s+(.*)$/);
+      if (m) {
+        flushPara();
+        out += '<div class="md-h md-h' + m[1].length + '">' + renderInline(m[2]) + '</div>';
+        continue;
+      }
+
+      if (/^\s*([-*_])\s*\1\s*\1[\s\-*_]*$/.test(line)) {
+        flushPara();
+        out += '<hr>';
+        continue;
+      }
+
+      if (/^&gt;\s?/.test(line)) {
+        flushPara();
+        var quote = [];
+        while (i < lines.length && /^&gt;\s?/.test(lines[i])) {
+          quote.push(renderInline(lines[i].replace(/^&gt;\s?/, '')));
+          i++;
+        }
+        i--;
+        out += '<blockquote>' + quote.join('<br>') + '</blockquote>';
+        continue;
+      }
+
+      m = line.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
+      if (m) {
+        flushPara();
+        var items = [];
+        while (i < lines.length) {
+          if (lines[i].trim() === '' && i + 1 < lines.length &&
+              /^(\s*)([-*+]|\d+[.)])\s+/.test(lines[i + 1])) {
+            i++;
+            continue;
+          }
+          var lm = lines[i].match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
+          if (!lm) break;
+          items.push({
+            lvl: lm[1].length >= 2 ? 1 : 0,
+            ord: /\d/.test(lm[2].charAt(0)),
+            num: parseInt(lm[2], 10) || 0,
+            text: lm[3]
+          });
+          i++;
+        }
+        i--;
+        out += renderListItems(items);
+        continue;
+      }
+
+      if (line.trim() === '') {
+        flushPara();
+        continue;
+      }
+      para.push(renderInline(line));
+    }
+    flushPara();
+    return out;
+  }
+
+  function stripThink(text) {
+    var OPEN_TAG = '<' + 'think>';
+    var CLOSE_TAG = '</' + 'think>';
+    var escapedOpen = OPEN_TAG.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    var escapedClose = CLOSE_TAG.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    var pattern = escapedOpen + '.*?' + escapedClose;
+    text = text.replace(new RegExp(pattern, 'gs'), '');
+    var pattern2 = escapedOpen + '.+$';
+    text = text.replace(new RegExp(pattern2, 's'), '');
+    return text;
+  }
+
+  function renderThink(text) {
+    text = text.replace(/<\/think>\s*<think>/g, '');
+    var html = '';
+    var parts = text.split(/(<think>|<\/think>)/);
+    var inThink = false;
+    for (var i = 0; i < parts.length; i++) {
+      var part = parts[i];
+      if (part === '<think>') { inThink = true; continue; }
+      if (part === '</think>') { inThink = false; continue; }
+      // Quotes too: a code span inside a link URL lands in the href attribute,
+      // where a bare quote would let a reply add its own event handlers.
+      var escaped = part.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      if (inThink) {
+        html += '<span class="think-content" data-testid="think-content">' + escaped.replace(/^\s+|\s+$/g, '') + '</span>';
+      } else {
+        var visiblePart = escaped.replace(/^\s+|\s+$/g, '');
+        if (visiblePart !== '') {
+          html += '<div class="md">' + renderBlocks(visiblePart) + '</div>';
+        }
+      }
+    }
+    return html;
+  }
+
+  return {
+    inline: renderInline,
+    blocks: renderBlocks,
+    listItems: renderListItems,
+    stripThink: stripThink,
+    renderThink: renderThink
+  };
+})();
+
+```
+
+### interface (src/static/code-colours.js) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+const cache = new Map();
+
+function paint(code, info) {
+  if (cache.size >= 300) {
+    cache.clear();
+  }
+
+  const language = info.split(/\s+/)[0].toLowerCase();
+
+  if (!language) {
+    return code;
+  }
+
+  const cacheKey = JSON.stringify([language, code]);
+  if (cache.has(cacheKey)) {
+    return cache.get(cacheKey);
+  }
+
+  let result = code;
+
+  try {
+    const hljs = window.hljs;
+    if (hljs && typeof hljs.getLanguage === 'function' && hljs.getLanguage(language)) {
+      const text = code
+        .replace(/&quot;/g, '"')
+        .replace(/&gt;/g, '>')
+        .replace(/&lt;/g, '<')
+        .replace(/&amp;/g, '&');
+
+      if (typeof hljs.highlight === 'function') {
+        result = hljs.highlight(text, { language: language, ignoreIllegals: true }).value;
+      }
+    }
+  } catch (e) {
+    result = code;
+  }
+
+  cache.set(cacheKey, result);
+  return result;
+}
+
+window.CodeColours = { paint };
+```
+Edit src/static/markdown.js so replies show maths and coloured code. window.MathText comes from src/static/math.js and window.CodeColours from src/static/code-colours.js. Either may be missing: look each up at the moment of rendering, and when one is missing, do that part as before. Everything else in the file stays unchanged.
+
+In renderBlocks, a fenced code block keeps the text after ``` on its opening line, trimmed, as info. What goes between its <code> tags becomes window.CodeColours.paint(the joined lines, info) instead of the joined lines.
+
+In renderThink, for each part outside thinking: before escaping, if window.MathText exists, call window.MathText.protect(part) and go on with its text. After renderBlocks has made that part's HTML, pass the HTML and the formulas to window.MathText.render and use what it returns. Thinking parts stay exactly as they are.
+
+Write EXACTLY one file: src/static/markdown.js — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this JavaScript file: ES modules — import only names the source file really exports and export what other files use; const/let, never var; no new dependencies or CDN scripts; no global variables beyond what the brief names; query each element by the exact id or data-* value the page and brief use, and handle a missing element instead of throwing at load (a load-time error breaks the whole page); never an empty catch or a swallowed promise rejection — show or rethrow the failure; no console.log left as application output.
+
+This file already defines and wires: function renderInline; function renderListItems; function tableCells; function tableColumns; function renderRow; function renderBlocks; function flushPara; function stripThink; function renderThink. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.

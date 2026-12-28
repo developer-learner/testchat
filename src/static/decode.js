@@ -13,7 +13,7 @@
   var GLYPHS = 'ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾗﾘﾜ0123456789';
   var DURATION = 320;          // ms a new character scrambles before settling
   var SWAP_MS = 55;            // how often a scrambling glyph changes
-  var SKIP = '.think-content, .stream-cursor, .bubble-actions, button';
+  var SKIP = '.think-content, .stream-cursor, .bubble-actions, button, .katex';
 
   var container = document.getElementById('chat-container');
   if (!container || typeof MutationObserver === 'undefined') return;

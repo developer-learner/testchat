@@ -1,0 +1,5 @@
+<<<<<<< SEARCH
+  var SKIP = '.think-content, .stream-cursor, .bubble-actions, button';
+=======
+  var SKIP = '.think-content, .stream-cursor, .bubble-actions, button, .katex';
+>>>>>>> REPLACE

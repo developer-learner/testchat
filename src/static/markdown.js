@@ -73,10 +73,15 @@ window.MD = (function () {
 
       if (/^```/.test(line)) {
         flushPara();
-        var code = [];
+        const info = line.slice(3).trim();
+        const code = [];
         i++;
         while (i < lines.length && !/^```/.test(lines[i])) { code.push(lines[i]); i++; }
-        out += '<div class="code-block"><button type="button" class="copy-btn">copy</button><pre><code>' + code.join('\n') + '</code></pre></div>';
+        let painted = code.join('\n');
+        if (window.CodeColours) {
+          painted = window.CodeColours.paint(painted, info);
+        }
+        out += '<div class="code-block"><button type="button" class="copy-btn">copy</button><pre><code>' + painted + '</code></pre></div>';
         continue;
       }
 
@@ -169,17 +174,28 @@ window.MD = (function () {
     var inThink = false;
     for (var i = 0; i < parts.length; i++) {
       var part = parts[i];
-      if (part === '<think>') { inThink = true; continue; }
-      if (part === '</think>') { inThink = false; continue; }
+      if (part === '<' + 'think>') { inThink = true; continue; }
+      if (part === '</' + 'think>') { inThink = false; continue; }
+      let formulas = null;
+      let source = part;
+      if (!inThink && window.MathText) {
+        const protected_ = window.MathText.protect(part);
+        source = protected_.text;
+        formulas = protected_.formulas;
+      }
       // Quotes too: a code span inside a link URL lands in the href attribute,
       // where a bare quote would let a reply add its own event handlers.
-      var escaped = part.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      var escaped = source.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       if (inThink) {
         html += '<span class="think-content" data-testid="think-content">' + escaped.replace(/^\s+|\s+$/g, '') + '</span>';
       } else {
         var visiblePart = escaped.replace(/^\s+|\s+$/g, '');
         if (visiblePart !== '') {
-          html += '<div class="md">' + renderBlocks(visiblePart) + '</div>';
+          let rendered = renderBlocks(visiblePart);
+          if (formulas && window.MathText) {
+            rendered = window.MathText.render(rendered, formulas);
+          }
+          html += '<div class="md">' + rendered + '</div>';
         }
       }
     }

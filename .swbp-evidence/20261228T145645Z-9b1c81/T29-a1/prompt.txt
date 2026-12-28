@@ -1,0 +1,162 @@
+
+### existing (src/static/decode.js)
+```
+// Decode-in effect for streaming replies (matrix theme, 3D vivid look only).
+//
+// While a reply streams, app.js re-renders the whole bubble every ~30 ms.
+// This module watches for those renders on the live bubble (the one holding
+// a .stream-cursor), remembers when each visible character first appeared,
+// and shows a cycling matrix glyph in its place for DURATION ms before it
+// settles to the real character. Only the display is touched: the stored
+// reply (bubble.dataset.raw, used for copy/persist) is never changed, and
+// once streaming ends the final render is left exactly as app.js wrote it.
+(function () {
+  'use strict';
+
+  var GLYPHS = 'ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾗﾘﾜ0123456789';
+  var DURATION = 320;          // ms a new character scrambles before settling
+  var SWAP_MS = 55;            // how often a scrambling glyph changes
+  var SKIP = '.think-content, .stream-cursor, .bubble-actions, button';
+
+  var container = document.getElementById('chat-container');
+  if (!container || typeof MutationObserver === 'undefined') return;
+
+  var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var arrivals = new WeakMap();   // bubble → [arrival ms per visible char index]
+  var active = [];                // live glyph spans still scrambling
+  var rafId = null;
+  var lastSwap = 0;
+
+  function enabled() {
+    var root = document.documentElement;
+    return !reducedMotion && root.getAttribute('data-theme') === 'matrix' &&
+      root.getAttribute('data-rain-text') === 'bright';
+  }
+
+  function randGlyph() { return GLYPHS.charAt(Math.floor(Math.random() * GLYPHS.length)); }
+
+  function textNodes(bubble) {
+    var out = [];
+    var walker = document.createTreeWalker(bubble, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        return n.parentElement && n.parentElement.closest(SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    while (walker.nextNode()) out.push(walker.currentNode);
+    return out;
+  }
+
+  // Rebuild scramble spans for the characters of this render that are still
+  // within DURATION of their first appearance.
+  function decorate(bubble, now) {
+    var nodes = textNodes(bubble);
+    // the "thinking..." placeholder is not reply text: start the clock fresh
+    if (nodes.length === 1 && !bubble.querySelector('p, li, pre, code, h1, h2, h3') &&
+        nodes[0].nodeValue.trim() === 'thinking...') {
+      arrivals.set(bubble, []);
+      return;
+    }
+    var times = arrivals.get(bubble) || [];
+    arrivals.set(bubble, times);
+    var idx = 0;
+    for (var n = 0; n < nodes.length; n++) {
+      var node = nodes[n];
+      var s = node.nodeValue;
+      var start = idx;
+      var fresh = -1;
+      for (var i = 0; i < s.length; i++, idx++) {
+        if (times[idx] === undefined) times[idx] = now;
+        if (fresh === -1 && now - times[idx] < DURATION) fresh = i;
+      }
+      if (fresh === -1) continue;
+      var frag = document.createDocumentFragment();
+      if (fresh > 0) frag.appendChild(document.createTextNode(s.slice(0, fresh)));
+      for (var j = fresh; j < s.length; j++) {
+        var ch = s.charAt(j);
+        var age = now - times[start + j];
+        if (age >= DURATION || /\s/.test(ch)) {
+          frag.appendChild(document.createTextNode(ch));
+          continue;
+        }
+        var span = document.createElement('span');
+        span.className = 'decode-glyph';
+        span.textContent = randGlyph();
+        span._real = ch;
+        span._until = times[start + j] + DURATION;
+        frag.appendChild(span);
+        active.push(span);
+      }
+      node.parentNode.replaceChild(frag, node);
+    }
+  }
+
+  function tick(ts) {
+    rafId = null;
+    if (!active.length) return;
+    if (ts - lastSwap >= SWAP_MS) {
+      lastSwap = ts;
+      var now = performance.now();
+      observer.disconnect();
+      var keep = [];
+      for (var i = 0; i < active.length; i++) {
+        var sp = active[i];
+        if (!sp.isConnected) continue;            // wiped by the next render
+        if (now >= sp._until) {
+          sp.textContent = sp._real;
+          sp.className = 'decode-done';
+        } else {
+          sp.textContent = randGlyph();
+          keep.push(sp);
+        }
+      }
+      active = keep;
+      watch();
+    }
+    if (active.length) rafId = requestAnimationFrame(tick);
+  }
+
+  function onMutations() {
+    if (!enabled()) return;
+    var cursors = container.querySelectorAll('.chat-bubble .stream-cursor');
+    if (!cursors.length) return;
+    var now = performance.now();
+    observer.disconnect();
+    active = [];
+    for (var i = 0; i < cursors.length; i++) {
+      var bubble = cursors[i].closest('.chat-bubble');
+      if (bubble) decorate(bubble, now);
+    }
+    watch();
+    if (active.length && rafId === null) rafId = requestAnimationFrame(tick);
+  }
+
+  var observer = new MutationObserver(onMutations);
+  function watch() { observer.observe(container, { childList: true, subtree: true }); }
+  watch();
+})();
+
+```
+Edit src/static/decode.js. The Matrix decode effect must leave typeset maths alone: text inside an element with the class katex is never scrambled. Add .katex to the selectors in SKIP. Everything else in the file stays unchanged.
+
+Write EXACTLY one file: src/static/decode.js — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this JavaScript file: ES modules — import only names the source file really exports and export what other files use; const/let, never var; no new dependencies or CDN scripts; no global variables beyond what the brief names; query each element by the exact id or data-* value the page and brief use, and handle a missing element instead of throwing at load (a load-time error breaks the whole page); never an empty catch or a swallowed promise rejection — show or rethrow the failure; no console.log left as application output.
+
+This file already defines and wires: function enabled; function randGlyph; function textNodes; function decorate; function tick; function onMutations; function watch. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything — every design decision is already made in the brief. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.

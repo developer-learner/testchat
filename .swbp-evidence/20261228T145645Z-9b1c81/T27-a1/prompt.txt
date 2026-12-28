@@ -1,0 +1,23 @@
+Create src/static/code-colours.js, a plain script (no import or export) that sets window.CodeColours = { paint }. highlight.js is already in the app as src/static/vendor/highlight/highlight.min.js. Use it only as window.hljs, looked up on each call.
+
+paint(code, info) returns the HTML that goes inside a code block's <code>. code is the block's text, already HTML-escaped as &amp; &lt; &gt; &quot;. info is the text after the opening ``` and may be empty. The language is the first word of info, lowercased.
+
+If window.hljs exists and window.hljs.getLanguage(language) gives a language: turn the four entities back into & < > " (&amp; last) and return window.hljs.highlight(that text, { language: language, ignoreIllegals: true }).value. In every other case, and if highlighting throws, return code unchanged. Never put info itself into the result.
+
+Keep one module-level Map outside paint, keyed by language and code, and empty it when it holds 300 entries.
+
+Write EXACTLY one file: src/static/code-colours.js — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this JavaScript file: ES modules — import only names the source file really exports and export what other files use; const/let, never var; no new dependencies or CDN scripts; no global variables beyond what the brief names; query each element by the exact id or data-* value the page and brief use, and handle a missing element instead of throwing at load (a load-time error breaks the whole page); never an empty catch or a swallowed promise rejection — show or rethrow the failure; no console.log left as application output.
+
+Reply with ONLY this, nothing before or after it:
+=== FILE: src/static/code-colours.js ===
+<the complete file content>
+=== END FILE ===
+Your reply's VERY FIRST line must be the === FILE: line — unless the brief
+cannot be done as written: then reply with exactly one line and nothing else,
+=== SPEC PROBLEM: <one sentence naming the problem> ===, which is always
+better than working around the brief and is never counted against you.
+Do not analyze,
+plan, or explain anything — every design decision is already made in the
+brief; transcribe it into working code immediately.

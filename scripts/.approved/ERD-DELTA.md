@@ -1,17 +1,16 @@
-# ERD-DELTA v165 — Remember web pages for follow-ups
+# ERD-DELTA v166 — Code colouring and maths
 
-`web_pages.py` saves each search's fetched pages (`title`, `url`, `content`) as a JSON file in `data/web-pages/<id>.json` (beside `threads.json`, matching `kept_files.py`), cleans up unused files older than 7 days and loads up to 12 distinct remembered pages newest-search-first, each labelled with its search and place. `followup_prompt.py` words the follow-up request. `chat.py` saves search pages, includes `pages` in the `sources` SSE event, and injects remembered pages when `web` is false and `pages` ids are sent. `threads.py`, `answers.js`, and `app.js` persist, switch, and send those `pages` ids on follow-up turns.
+Replies show formulas as typeset maths (KaTeX) and code in colour (highlight.js), offline and in every theme. Both libraries are already stored unchanged in `src/static/vendor/` (third-party files, not built here). `math.js` takes formulas out of a reply before it is escaped and typesets them afterwards; `code-colours.js` colours fenced code by its language; `markdown.js` calls both when they are there, so `app.js`, `threads.js` and `answers.js` need no change and copy, search and saved chats keep the original text. `decode.js` skips maths, `code-math.css` takes its colours from the theme variables, and `index.html` loads it all from the app's own files.
 
 ## Changed acceptance criteria
 
-- AC-390: WHEN a web search finds pages, Testchat SHALL save those pages (`title`, `url`, `content`) in a JSON file beside the chats and include its 32-character hex id as `pages` in the `sources` event and on the saved reply, also when that reply breaks off, such that `threads.json` holds only the id while saving chats stays fast.
-- AC-391: IF saving the page file fails on disk, Testchat SHALL log a warning and still send the web-informed answer without a `pages` id, such that a disk error never stops a web search.
-- AC-392: WHILE a kept page file is older than a week and no chat or backup of the chats names its id, Testchat SHALL remove it at the next save; IF any of those chat files cannot be read, it SHALL remove nothing and still save the new pages, such that every page file still in use stays.
-- AC-393: WHEN a follow-up question is sent with web search off in a chat that has remembered pages, Testchat SHALL load them from the earlier replies' `pages` ids and give the model today's date and those pages before the question, without running a new web search or showing a new source-links block, and SHALL label each page with its search and its place in that search and ask for pages to be named by a link with their title, such that a page keeps its label after later searches and the user can open what an answer cites.
-- AC-394: WHEN a chat has remembered pages from several searches, Testchat SHALL give the model the latest search's pages first in their original order followed by earlier pages, each URL at most once (newest winning) and at most 12 pages in all, skipping any missing or invalid page file without error.
-- AC-395: WHEN a follow-up question is sent with web search on in a chat that already has remembered pages, Testchat SHALL run a fresh web search without putting remembered page text into the query requests, and save the newly found pages on the new reply.
-- AC-396: WHEN the page is reloaded, an earlier question is edited, a chat is continued from a reply in a new chat, or an answer is switched with "Ask again", Testchat SHALL keep and send only the `pages` ids belonging to the replies up to that point.
-- AC-397: WHEN a thread is saved and loaded through `/api/v1/threads`, Testchat SHALL round-trip optional 32-hex `pages` ids on replies and alternate answers, reject invalid `pages` values with 422, and load older chats without `pages` unchanged.
+- AC-398: WHEN a reply contains a formula between `\(` and `\)` or single `$` signs (inline), or between `\[` and `\]` or `$$` (display), also over several lines and inside lists, tables and bold text, Testchat SHALL show it as typeset maths made by KaTeX, which receives the formula's own characters (`_`, `*`, `<`, `&`, `|` included) unchanged, such that formulas read as maths.
+- AC-399: Testchat SHALL leave as plain text a `$` preceded by a backslash, an opening `$` followed by a space, a closing `$` preceded by a space or followed by a digit, and every `$` inside code, such that amounts like "$5 and $10" and code stay as written.
+- AC-400: IF a formula cannot be typeset, or KaTeX or highlight.js is not there, Testchat SHALL show what was written as plain text, delimiters included, and SHALL never let a formula or a code block's language name add links, ids, tags or page code.
+- AC-401: WHEN a fenced code block names a language that highlight.js knows (aliases included), Testchat SHALL colour the code with colours taken from the current theme's own variables; an unknown, empty or odd language name SHALL leave the code plain, and the code's text and its copy button stay the same.
+- AC-402: Testchat SHALL show maths and coloured code alike while a reply streams, after a reload, for "Ask again" answers and in the compare view; an unfinished formula or code block SHALL show its text without an error; copying SHALL give the original text, the chat search SHALL still find it, saved chats SHALL stay unchanged, thinking text SHALL stay unformatted, and each formula SHALL be typeset once, such that long replies stream smoothly.
+- AC-403: Testchat SHALL load KaTeX, its fonts and highlight.js only from its own files, such that maths and code colouring work without internet.
+- AC-404: WHILE a formula or code block is wider than its reply, it SHALL scroll inside its own box, also at 390 pixels wide, and the Matrix theme's decode effect SHALL leave typeset maths alone.
 
 ## Superseded acceptance criteria
 
@@ -19,97 +18,95 @@
 
 ## Changed files
 
-- `src/services/web_pages.py` — NEW
-- `src/services/followup_prompt.py` — NEW
-- `src/api/threads.py` — EDIT
-- `src/api/chat.py` — EDIT
-- `src/static/answers.js` — EDIT
-- `src/static/app.js` — EDIT
+- `src/static/math.js` — NEW
+- `src/static/code-colours.js` — NEW
+- `src/static/markdown.js` — EDIT
+- `src/static/decode.js` — EDIT
+- `src/static/code-math.css` — NEW
+- `src/static/index.html` — EDIT
 
 ## Test-to-file mapping
 
-* `tests/test_web_pages.py::test_keep_and_load_recent_roundtrip` -> `src/services/web_pages.py`
-* `tests/test_web_pages.py::test_load_recent_orders_latest_first_dedupes_and_caps_at_twelve` -> `src/services/web_pages.py`
-* `tests/test_web_pages.py::test_load_recent_skips_missing_invalid_and_corrupt_ids` -> `src/services/web_pages.py`
-* `tests/test_web_pages.py::test_forget_unused_removes_old_unreferenced_pages_and_keeps_referenced` -> `src/services/web_pages.py`
-* `tests/test_web_pages.py::test_nothing_is_removed_while_a_chats_file_cannot_be_read` -> `src/services/web_pages.py`
-* `tests/test_web_pages.py::test_a_page_keeps_its_label_after_a_later_search` -> `src/services/web_pages.py`
-* `tests/test_followup_prompt.py::test_build_followup_prompt_includes_date_pages_and_question_last` -> `src/services/followup_prompt.py`
-* `tests/test_web_pages.py::test_threads_roundtrip_and_validate_pages_id` -> `src/api/threads.py`
-* `tests/test_web_pages.py::test_web_search_keeps_pages_and_followup_sends_them_without_searching` -> `src/api/chat.py`
-* `tests/test_web_pages.py::test_followup_with_multiple_searches_caps_at_twelve_newest_first` -> `src/api/chat.py`
-* `tests/test_web_pages.py::test_followup_with_missing_page_id_still_answers` -> `src/api/chat.py`
-* `tests/test_web_pages.py::test_new_web_search_does_not_leak_remembered_pages_into_queries` -> `src/api/chat.py`
-* `tests/test_web_pages.py::test_remembered_pages_come_along_with_a_folder_and_documents` -> `src/api/chat.py`
-* `tests/test_web_pages.py::test_disk_error_while_keeping_pages_does_not_break_web_search` -> `src/api/chat.py`
-* `tests/test_web_research.py::test_a_follow_up_is_searched_by_its_meaning` -> `src/api/chat.py`
-* `tests/test_web_research.py::test_a_model_that_cannot_write_queries_still_searches` -> `src/api/chat.py`
-* `tests/test_web_research.py::test_files_and_answers_about_them_stay_out_of_the_queries` -> `src/api/chat.py`
-* `tests/test_ui_web_pages.py::test_followup_and_reload_send_remembered_pages_to_model` -> `src/static/app.js`
-* `tests/test_ui_web_pages.py::test_edit_and_branch_only_remember_pages_up_to_that_point` -> `src/static/app.js`
-* `tests/test_ui_web_pages.py::test_ask_again_preserves_each_answers_pages` -> `src/static/app.js`
-* `tests/test_ui_web_pages.py::test_a_reply_that_breaks_off_keeps_its_pages` -> `src/static/app.js`
+* `tests/test_math_text.py::test_prices_and_code_keep_their_dollar_signs` -> `src/static/math.js`
+* `tests/test_math_text.py::test_each_kind_of_formula_is_taken_out_in_order` -> `src/static/math.js`
+* `tests/test_math_text.py::test_katex_gets_the_raw_formula_once` -> `src/static/math.js`
+* `tests/test_math_text.py::test_a_broken_formula_shows_what_was_written` -> `src/static/math.js`
+* `tests/test_math_text.py::test_a_formula_cannot_add_links_or_page_code` -> `src/static/math.js`
+* `tests/test_code_colours.py::test_known_languages_are_coloured` -> `src/static/code-colours.js`
+* `tests/test_code_colours.py::test_unknown_or_odd_language_names_leave_code_plain` -> `src/static/code-colours.js`
+* `tests/test_markdown_maths.py::test_formulas_inside_lists_tables_and_bold` -> `src/static/markdown.js`
+* `tests/test_markdown_maths.py::test_display_maths_over_several_lines` -> `src/static/markdown.js`
+* `tests/test_markdown_maths.py::test_code_blocks_are_coloured_and_keep_dollar_signs` -> `src/static/markdown.js`
+* `tests/test_markdown_maths.py::test_replies_still_show_when_the_helpers_are_absent` -> `src/static/markdown.js`
+* `tests/test_markdown_maths.py::test_thinking_text_is_left_as_it_is` -> `src/static/markdown.js`
+* `tests/test_matrix_decode_maths.py::test_matrix_text_effect_leaves_formulas_alone` -> `src/static/decode.js`
+* `tests/test_ui_code_and_maths.py::test_a_reply_shows_maths_and_coloured_code_offline` -> `src/static/index.html`
+* `tests/test_ui_code_and_maths.py::test_saved_chats_reload_answers_and_compare_look_the_same` -> `src/static/index.html`
+* `tests/test_ui_code_and_maths.py::test_half_arrived_formulas_and_code_show_their_text` -> `src/static/index.html`
+* `tests/test_ui_code_and_maths.py::test_wide_formulas_and_code_scroll_inside_the_bubble_on_a_phone` -> `src/static/index.html`
 
 ## Task DAG
 
-Task order: T22 (src/services/web_pages.py) -> T25 (src/services/followup_prompt.py) -> T23 (src/api/threads.py) -> T12 (src/api/chat.py) -> T24 (src/static/answers.js) -> T1 (src/static/app.js)
+Task order: T26 (src/static/math.js) -> T27 (src/static/code-colours.js) -> T28 (src/static/markdown.js) -> T29 (src/static/decode.js) -> T30 (src/static/code-math.css) -> T31 (src/static/index.html)
 
-`src/services/followup_prompt.py` depends on `src/services/web_pages.py`
-`src/api/threads.py` depends on `src/services/followup_prompt.py`
-`src/api/chat.py` depends on `src/api/threads.py`
-`src/api/chat.py` depends on `src/services/web_pages.py`
-`src/api/chat.py` depends on `src/services/followup_prompt.py`
-`src/static/answers.js` depends on `src/api/chat.py`
-`src/static/app.js` depends on `src/static/answers.js`
+`src/static/code-colours.js` depends on `src/static/math.js`
+`src/static/markdown.js` depends on `src/static/math.js`
+`src/static/markdown.js` depends on `src/static/code-colours.js`
+`src/static/decode.js` depends on `src/static/markdown.js`
+`src/static/code-math.css` depends on `src/static/decode.js`
+`src/static/index.html` depends on `src/static/math.js`
+`src/static/index.html` depends on `src/static/code-colours.js`
+`src/static/index.html` depends on `src/static/markdown.js`
+`src/static/index.html` depends on `src/static/code-math.css`
 
 ## Coder briefs (verbatim)
 
-### T22 — src/services/web_pages.py (new)
+### T26 — src/static/math.js (new)
 
-Create src/services/web_pages.py. It stores the web pages a search found, beside the chats, and loads them for follow-up questions. A page is a dict of strings with the keys title, url and content; plain dicts are agreed here, so no pydantic model. Two constants: UNUSED_DAYS is 7 and MAX_REMEMBERED_PAGES is 12.
+Create src/static/math.js, a plain script (no import or export) that sets window.MathText = { protect, render }. KaTeX is already in the app as src/static/vendor/katex/katex.min.js. Use it only as window.katex, looked up on each render call; never copy it at load time.
 
-folder() gives the folder web-pages next to the chats file. The chats file is named by the environment variable TESTCHAT_DATA, or data/threads.json without it. Read the variable on every call.
+protect(text) finds formulas in raw reply text and returns { text, formulas }. First strip \u0002 and \u0003. Walk the string with one character index from 0 to length (never split by line, so multiple formulas on one line and multi-line formulas both work). At the start of a line (index 0 or right after \n), if ``` appears, copy unchanged until the end of the next line starting with ``` (or end of text). Copy inline code (`...` within one line, closing ` before \n) unchanged. Elsewhere, match from the current index to the nearest closing delimiter: $$...$$ or \[...\] (display: true) or \(...\) (display: false), all allowed to span lines; or $...$ (display: false) within one line, where the opening $ is not preceded by \ or $ and not followed by a space or $, and the closing $ is not preceded by a space or \ and not followed by a digit. Replace each match with \u0002 + index + \u0003 and push { tex, display, source } (tex is the unchanged inner text, source includes delimiters).
 
-keep(pages) saves the list as one JSON file in that folder and returns its id: 32 random lowercase hex characters, also the file's name before .json. It makes the folder if needed, writes under a temporary name first and then renames, and calls forget_unused(). An empty list saves nothing and returns an empty string. Disk errors in saving go to the caller.
+Keep one module-level Map outside render, keyed by display + "\u0000" + tex, so repeated render calls typeset each formula once. render(html, formulas) replaces each \u0002<n>\u0003 using window.katex.renderToString(tex, { displayMode: display, throwOnError: true }) and caches the HTML. If window.katex is missing or throws, return source with & < > " escaped as HTML entities and do not cache it.
 
-forget_unused() removes page files older than UNUSED_DAYS that no chat uses. Work out the age in plain seconds. The chats files are everything beside the chats whose name starts with the chats file's name, backups included. Read each as plain text; do not take its contents apart. A page file is in use when its id stands anywhere in any of those texts. If one of them cannot be read, even because it is a folder, log a warning and remove nothing at all. Log every error you catch, also while clearing away a temporary file.
+### T27 — src/static/code-colours.js (new)
 
-load_recent(page_ids, limit) takes ids oldest search first; limit defaults to MAX_REMEMBERED_PAGES. It returns at most limit pages: the last id's pages first, in saved order, then those of the id before it. The same url comes once, from the newest search. Each page also gets two strings: search, the place of its id in page_ids, and page, its place in the saved list, both counted from 1. Skip an id that is not 32 hex characters, a missing file, and one that does not hold a JSON list.
+Create src/static/code-colours.js, a plain script (no import or export) that sets window.CodeColours = { paint }. highlight.js is already in the app as src/static/vendor/highlight/highlight.min.js. Use it only as window.hljs, looked up on each call.
 
-### T25 — src/services/followup_prompt.py (new)
+paint(code, info) returns the HTML that goes inside a code block's <code>. code is the block's text, already HTML-escaped as &amp; &lt; &gt; &quot;. info is the text after the opening ``` and may be empty. The language is the first word of info, lowercased.
 
-Create src/services/followup_prompt.py with one function, build_followup_prompt(message, pages). It returns the text the model gets when a follow-up question comes in a chat where web pages were read before. message is the question. pages is a list of dicts of strings with the keys title, url, content, search and page.
+If window.hljs exists and window.hljs.getLanguage(language) gives a language: turn the four entities back into & < > " (&amp; last) and return window.hljs.highlight(that text, { language: language, ignoreIllegals: true }).value. In every other case, and if highlighting throws, return code unchanged. Never put info itself into the result.
 
-The first line is: Today is, the local date as YYYY-MM-DD, and a full stop.
+Keep one module-level Map outside paint, keyed by language and code, and empty it when it holds 300 entries.
 
-Then come these instructions for the model, in clear words: the pages below were read earlier in this chat; a number like [3] in an earlier answer means page 3 of the search behind that answer; when using a page, name it by a Markdown link made of its title and address, never by a number in brackets; if the question is not about these pages, answer it without mentioning them.
+### T28 — src/static/markdown.js (replaces)
 
-Then each page in the order given: one line with its label, like "Search 2, page 3: Title", made from search, page and title; the address on the next line; then the content, starting on its own line. Leave an empty line between pages.
+Edit src/static/markdown.js so replies show maths and coloured code. window.MathText comes from src/static/math.js and window.CodeColours from src/static/code-colours.js. Either may be missing: look each up at the moment of rendering, and when one is missing, do that part as before. Everything else in the file stays unchanged.
 
-The question comes last, unchanged.
+In renderBlocks, a fenced code block keeps the text after ``` on its opening line, trimmed, as info. What goes between its <code> tags becomes window.CodeColours.paint(the joined lines, info) instead of the joined lines.
 
-### T23 — src/api/threads.py (replaces)
+In renderThink, for each part outside thinking: before escaping, if window.MathText exists, call window.MathText.protect(part) and go on with its text. After renderBlocks has made that part's HTML, pass the HTML and the formulas to window.MathText.render and use what it returns. Thinking parts stay exactly as they are.
 
-Edit src/api/threads.py. A saved reply may carry pages, the id of its kept web pages, and so may each of its other answers. It is optional and follows the same rule as the picture id: 32 lowercase hex characters, anything else is refused with 422. A chat without it loads and saves as before. Everything else in the file stays unchanged.
+### T29 — src/static/decode.js (replaces)
 
-### T12 — src/api/chat.py (replaces)
+Edit src/static/decode.js. The Matrix decode effect must leave typeset maths alone: text inside an element with the class katex is never scrambled. Add .katex to the selectors in SKIP. Everything else in the file stays unchanged.
 
-Edit src/api/chat.py. Web pages found by a search are kept, and follow-up questions get them back. The module src.services.web_pages stores and loads the pages, and build_followup_prompt in src.services.followup_prompt does the wording. Everything else stays unchanged.
+### T30 — src/static/code-math.css (new)
 
-The chat request takes a new optional field pages: a list of at most 100 strings, empty by default. These are ids of kept pages from earlier replies, oldest first.
+Create src/static/code-math.css, the styles for coloured code and maths in replies. Use only colour variables that style.css defines for every theme: --text, --accent, --accent-hover, --danger, --think-color and --muted-text. No fixed colour values, so every theme keeps its own look.
 
-With web search on: once the research has found its sources, give those sources, complete with their page text, to web_pages.keep. The short numbered list in the sources event has no text, so it is not what is kept. web_pages.keep returns one text string, the id. Add that string as it is, not in a list, to the data of the sources event under the name pages. If keeping fails with an OSError, log a warning and go on: the event then has no pages entry and the answer still comes. Ids in the request are ignored when web search is on: neither the research nor the answer gets remembered pages.
+Code, for highlight.js classes inside .code-block code:
+- .hljs-keyword, .hljs-built_in, .hljs-literal, .hljs-type, .hljs-selector-tag: color var(--accent).
+- .hljs-string, .hljs-regexp, .hljs-addition: color var(--danger).
+- .hljs-number, .hljs-symbol, .hljs-variable, .hljs-template-variable: color var(--accent-hover).
+- .hljs-comment, .hljs-quote, .hljs-deletion: color var(--think-color), italic.
+- .hljs-title, .hljs-section: color var(--text), font-weight 600.
+- .hljs-attr, .hljs-attribute, .hljs-meta, .hljs-params, .hljs-property: color var(--muted-text).
 
-With web search off and ids in the request, whether or not documents or a folder come along: load the pages with web_pages.load_recent. If there are any, the text for the model becomes what build_followup_prompt makes from the text prepared so far, documents and folder included, and those pages as load_recent returned them. If there are none, the text stays as it was. No sources event is sent in this case.
+Maths, inside .chat-bubble:
+- .katex: font-size 1.08em; color inherit.
+- .katex-display: display block, max-width 100%, overflow-x auto, overflow-y hidden, margin 0.5em 0, padding 0.15em 0.
 
-### T24 — src/static/answers.js (replaces)
+### T31 — src/static/index.html (replaces)
 
-Edit src/static/answers.js. A reply can now carry pages, the id of its kept web pages. It belongs to one answer, like the sources do: when the user switches between answers, it must move with the answer. Everything else in the file stays unchanged.
-
-### T1 — src/static/app.js (replaces)
-
-Edit src/static/app.js. The data of the sources event can now have an entry named pages, beside sources and notice. Its value is one text string of 32 characters, the id of the web pages the server kept; it is not a list. Everything else in the file stays unchanged.
-
-Remember that id while the reply streams, just as the sources of that event are remembered, and start each question without one. Save that same string on the reply, also under the name pages, wherever the reply's sources are saved: when the reply is finished, when it ends in an error with part of the text kept, and when the connection breaks with part of the text kept. A reply without an id gets no pages entry.
-
-When a question is sent, collect the ids of the earlier replies in this chat that come before the question, oldest first: one string per reply that has one. Use all the earlier replies, not only the ones that fit in the history. Send the last 100 of them as pages in the chat request. Without any, leave pages out of the request.
+Edit src/static/index.html. In <head>, after the last stylesheet link, add a stylesheet link to /static/vendor/katex/katex.min.css and then one to /static/code-math.css. Before the script tag for /static/markdown.js, add four script tags in this order: /static/vendor/katex/katex.min.js, /static/vendor/highlight/highlight.min.js, /static/math.js, /static/code-colours.js. Make them plain script tags like the others: no defer, async or type. Everything else in the file stays unchanged.
