@@ -90,7 +90,7 @@ function label(file) {
         const thumb = document.createElement('img');
         thumb.className = 'attachment-saved-thumb';
         thumb.alt = file.name;
-        thumb.src = `data:${file.media_type};base64,${file.data}`;
+        thumb.src = pictureUrl(file);
         thumb.style.display = 'block';
         thumb.style.maxWidth = '200px';
         thumb.style.maxHeight = '200px';
@@ -116,6 +116,10 @@ function label(file) {
 const INLINE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'application/pdf']);
 const VIEWABLE_TEXT = /\.(txt|md|csv|py|js|ts|c|h|cpp|java|swift|json|html|css|rs|go)$/i;
 
+function pictureUrl(file) {
+    return `data:${file.media_type};base64,${file.data}`;
+}
+
 function attachmentType(file) {
     if (INLINE_TYPES.has(file.media_type)) return file.media_type;
     if (/\.pdf$/i.test(file.name)) return 'application/pdf';
@@ -124,10 +128,12 @@ function attachmentType(file) {
     return 'application/octet-stream';
 }
 
-function openAttachment(file) {
-    const raw = atob(file.data);
-    const bytes = new Uint8Array(raw.length);
-    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+async function bytesOf(file) {
+    return Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0));
+}
+
+async function openAttachment(file) {
+    const bytes = await bytesOf(file);
     const type = attachmentType(file);
     const url = URL.createObjectURL(new Blob([bytes], { type }));
     if (type === 'application/octet-stream') {
@@ -196,7 +202,7 @@ function render() {
             const thumb = document.createElement('img');
             thumb.setAttribute('data-testid', 'attachment-thumb');
             thumb.alt = '';
-            thumb.src = `data:${rec.media_type};base64,${rec.data}`;
+            thumb.src = pictureUrl(rec);
             thumb.style.height = '1.5em';
             chip.appendChild(thumb);
         }
