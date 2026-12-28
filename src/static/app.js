@@ -23,9 +23,8 @@
       var newThreadBtn = document.getElementById('new-thread-btn');
       var activeModelSource = document.getElementById('active-model-source');
 
-      const MAX_DOC_BYTES = 24000;
       const MAX_MESSAGE_CHARS = 32000;   // the most the server takes (D-166)
-      const MAX_ATTACHMENTS = 4;
+      const MAX_ATTACHMENTS = 10;
       let attachmentsBusy = false;
 
       function readPendingAttachments() {
@@ -49,13 +48,6 @@
           .filter(function (m) { return m.role === 'user' && Array.isArray(m.attachments) && m.attachments.length > 0; })
           .map(function (m) { return m.attachments; });
         return window.Attachments.documentsFor(thread.messages, pending || []);
-      }
-
-      function aggregateDocBytes(docs) {
-        const enc = new TextEncoder();
-        let total = 0;
-        for (let i = 0; i < docs.length; i++) total += enc.encode(docs[i].text).length;
-        return total;
       }
 
       function addAttachmentLabels(bubble, pending) {
@@ -274,9 +266,9 @@
           return;
         }
         const attachmentDocs = collectAttachmentDocs({ messages: base }, pending);
-        if (aggregateDocBytes(attachmentDocs) > MAX_DOC_BYTES) {
-          if (isEdit || again) composerError('Use a smaller file or start a new conversation');
-          else appendBubble('Use a smaller file or start a new conversation', 'error');
+        const room = window.FileRoom.share(attachmentDocs);
+        if (room > 1) {
+          composerError(window.FileRoom.tooMuch(room));
           return;
         }
         // Every check has passed: only now may an edit touch the thread. Saves
