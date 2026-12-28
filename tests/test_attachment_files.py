@@ -81,9 +81,9 @@ def test_unreadable_files():
     scanned.write(locked)
     for name, raw in [
         ("scan.pdf", image_only.getvalue()), ("private.pdf", locked.getvalue()),
-        ("one.txt", b"\x00bad"), ("q.py", b"\xff"), ("bad.pdf", b"abc"),
+        ("one.txt", b"\x00bad"), ("q.py", b"\xfe\x81\xfd"), ("bad.pdf", b"abc"),
         ("one.docx", b"no"), ("../x.txt", b"hello"), ("run.exe", b"abc"),
-        ("blank.txt", b"  "), ("huge.md", b"x" * 24001),
+        ("blank.txt", b"  "), ("huge.md", b"x" * 1_000_001),
     ]:
         with pytest.raises(ValueError, match=".+"):
             extract_file(name, raw)
@@ -99,7 +99,7 @@ def test_upload_bytes():
 def test_rejected_upload():
     """AC-229."""
     for name, raw, status in [
-        ("x.docx", b"bad", 422), ("x.exe", b"abc", 422), ("big.txt", b"x" * 5242881, 413)
+        ("x.docx", b"bad", 422), ("x.exe", b"abc", 422), ("big.txt", b"x" * (25 * 1024 * 1024 + 1), 413)
     ]:
         response = CLIENT.post("/api/v1/attachments", params={"name": name}, content=raw)
         assert response.status_code == status

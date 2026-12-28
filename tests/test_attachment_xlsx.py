@@ -103,8 +103,8 @@ def test_xlsx_upload_and_rejections():
     with pytest.raises(ValueError, match="too many entries"):
         extract_file("many.xlsx", many_zip.getvalue())
 
-    huge_raw = _make_xlsx({"Big": [["x" * 200] for _ in range(150)]})
-    with pytest.raises(ValueError, match="24000"):
+    huge_raw = _make_xlsx({"Big": [["x" * 1000] for _ in range(1001)]})
+    with pytest.raises(ValueError, match="more text than"):
         extract_file("huge.xlsx", huge_raw)
 
 

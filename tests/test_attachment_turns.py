@@ -55,7 +55,7 @@ def test_document_in_user_turn_only(monkeypatch, httpserver):
 def test_budget_rejects_before_inference(monkeypatch, httpserver):
     """AC-233."""
     monkeypatch.setenv("LLM_ENDPOINT", httpserver.url_for("/v1/chat/completions"))
-    items = [{"name": "a.txt", "text": "x" * 12001}] * 2
+    items = [{"name": "a.txt", "text": "x" * 500_001}] * 2
     response = CLIENT.post("/api/v1/chat", json={"message": "read", "documents": items})
     assert response.status_code == 422
     assert not httpserver.log
