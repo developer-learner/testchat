@@ -19,7 +19,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
-from src.services import email_file, plain_text, vision, xlsx
+from src.services import email_file, epub_file, mobi_file, plain_text, vision, xlsx
 
 __all__: list[str] = ["Attachment", "extract_file"]
 
@@ -378,6 +378,10 @@ def extract_file(name: str, raw: bytes) -> dict[str, str | int]:
         text_content = xlsx.extract_xlsx(raw)
     elif ext == ".eml":
         text_content = email_file.extract_eml(raw)
+    elif ext == ".epub":
+        text_content = epub_file.extract_epub(raw)
+    elif ext == ".mobi":
+        text_content = mobi_file.extract_mobi(raw)
     elif ext in vision.IMAGE_EXTENSIONS:
         kind, media_type, text_content = "image", vision.image_media_type(raw, ext), ""
     else:

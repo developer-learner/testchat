@@ -1,0 +1,19 @@
+<<<<<<< SEARCH
+from src.services import email_file, plain_text, vision, xlsx
+=======
+from src.services import email_file, epub_file, mobi_file, plain_text, vision, xlsx
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    elif ext == ".eml":
+        text_content = email_file.extract_eml(raw)
+    elif ext in vision.IMAGE_EXTENSIONS:
+=======
+    elif ext == ".eml":
+        text_content = email_file.extract_eml(raw)
+    elif ext == ".epub":
+        text_content = epub_file.extract_epub(raw)
+    elif ext == ".mobi":
+        text_content = mobi_file.extract_mobi(raw)
+    elif ext in vision.IMAGE_EXTENSIONS:
+>>>>>>> REPLACE
