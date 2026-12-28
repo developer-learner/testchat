@@ -26,8 +26,8 @@ panel.message = 'Add files to your message, or a folder this chat can read';
 $.NSApp.activateIgnoringOtherApps(true);
 JSON.stringify(panel.runModal == 1 ? ObjC.deepUnwrap(panel.URLs.valueForKey('path')) : []);
 """
-MAX_FILES = 4
-MAX_FILE_BYTES = 5 * 1024 * 1024
+MAX_FILES = 10
+MAX_FILE_BYTES = 25 * 1024 * 1024
 
 
 class FolderPath(BaseModel):
@@ -76,7 +76,7 @@ def pick_files_or_folder() -> dict:
     try:
         for p in files:
             if p.stat().st_size > MAX_FILE_BYTES:
-                raise HTTPException(status_code=422, detail=f"{p.name} exceeds the 5 MiB limit")
+                raise HTTPException(status_code=422, detail=f"{p.name} exceeds the 25 MiB limit")
         chosen = [{"name": p.name, "data": base64.b64encode(p.read_bytes()).decode()} for p in files]
     except OSError as exc:
         raise HTTPException(status_code=422, detail="macOS would not let Testchat read that file.") from exc
