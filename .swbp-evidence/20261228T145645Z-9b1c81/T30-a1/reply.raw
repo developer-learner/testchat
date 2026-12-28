@@ -1,0 +1,61 @@
+=== FILE: src/static/code-math.css ===
+/* Syntax highlighting — highlight.js classes inside .code-block code */
+
+.code-block code .hljs-keyword,
+.code-block code .hljs-built_in,
+.code-block code .hljs-literal,
+.code-block code .hljs-type,
+.code-block code .hljs-selector-tag {
+  color: var(--accent);
+}
+
+.code-block code .hljs-string,
+.code-block code .hljs-regexp,
+.code-block code .hljs-addition {
+  color: var(--danger);
+}
+
+.code-block code .hljs-number,
+.code-block code .hljs-symbol,
+.code-block code .hljs-variable,
+.code-block code .hljs-template-variable {
+  color: var(--accent-hover);
+}
+
+.code-block code .hljs-comment,
+.code-block code .hljs-quote,
+.code-block code .hljs-deletion {
+  color: var(--think-color);
+  font-style: italic;
+}
+
+.code-block code .hljs-title,
+.code-block code .hljs-section {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.code-block code .hljs-attr,
+.code-block code .hljs-attribute,
+.code-block code .hljs-meta,
+.code-block code .hljs-params,
+.code-block code .hljs-property {
+  color: var(--muted-text);
+}
+
+/* Maths — KaTeX inside chat bubbles */
+
+.chat-bubble .katex {
+  font-size: 1.08em;
+  color: inherit;
+}
+
+.chat-bubble .katex-display {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin: 0.5em 0;
+  padding: 0.15em 0;
+}
+=== END FILE ===
