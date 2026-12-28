@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium  # type: ignore[import-untyped]
 
-from src.services import attachments, xlsx
+from src.services import attachments, email_file, xlsx
 
 MAX_FILE_BYTES = 50 * 1024 * 1024
 MAX_TEXT_BYTES = 20 * 1024 * 1024
@@ -47,6 +47,8 @@ def _document_text(path: Path) -> str:
             return _pdf_text(raw)
         if ext == ".docx":
             return attachments._extract_docx(raw, MAX_TEXT_BYTES)
+        if ext == ".eml":
+            return email_file.extract_eml(raw, MAX_TEXT_BYTES)
         return xlsx.extract_xlsx(raw, MAX_TEXT_BYTES)
     except Exception as exc:
         raise ValueError(f"could not be opened: {exc}") from exc
@@ -57,7 +59,7 @@ def read_text(path: Path) -> str:
     info = path.stat()
     if info.st_size > MAX_FILE_BYTES:
         raise ValueError("larger than 50 MB")
-    if path.suffix.lower() not in (".pdf", ".docx", ".xlsx"):
+    if path.suffix.lower() not in (".pdf", ".docx", ".xlsx", ".eml"):
         return _plain_text(path.read_bytes())
     key = str(path)
     with _lock:

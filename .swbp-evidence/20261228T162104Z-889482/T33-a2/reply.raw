@@ -1,0 +1,25 @@
+<<<<<<< SEARCH
+def _handle_alternative(
+    subparts: list[object],
+=======
+def _handle_alternative(
+    subparts: list,
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    if not body_parts and not attachments:
+        raise ValueError(
+            "Email contains no extractable body text or attachments"
+        )
+=======
+    if not body_parts and not attachments:
+        raise ValueError(
+            "Email contains no extractable body text or attachments"
+        )
+
+    # Reject emails that have only whitespace-only body parts (headers-only-blank)
+    if not any(part.strip() for part in body_parts):
+        raise ValueError(
+            "Email contains no extractable body text or attachments"
+        )
+>>>>>>> REPLACE

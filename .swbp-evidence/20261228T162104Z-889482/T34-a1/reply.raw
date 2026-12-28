@@ -1,0 +1,17 @@
+<<<<<<< SEARCH
+from src.services import plain_text, vision, xlsx
+=======
+from src.services import email_file, plain_text, vision, xlsx
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    elif ext == ".xlsx":
+        text_content = xlsx.extract_xlsx(raw)
+    elif ext in vision.IMAGE_EXTENSIONS:
+=======
+    elif ext == ".xlsx":
+        text_content = xlsx.extract_xlsx(raw)
+    elif ext == ".eml":
+        text_content = email_file.extract_eml(raw)
+    elif ext in vision.IMAGE_EXTENSIONS:
+>>>>>>> REPLACE

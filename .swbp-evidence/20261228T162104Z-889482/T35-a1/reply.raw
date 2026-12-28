@@ -1,0 +1,23 @@
+<<<<<<< SEARCH
+from src.services import attachments, xlsx
+=======
+from src.services import attachments, email_file, xlsx
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        if ext == ".docx":
+            return attachments._extract_docx(raw, MAX_TEXT_BYTES)
+        return xlsx.extract_xlsx(raw, MAX_TEXT_BYTES)
+=======
+        if ext == ".docx":
+            return attachments._extract_docx(raw, MAX_TEXT_BYTES)
+        if ext == ".eml":
+            return email_file.extract_eml(raw, MAX_TEXT_BYTES)
+        return xlsx.extract_xlsx(raw, MAX_TEXT_BYTES)
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+    if path.suffix.lower() not in (".pdf", ".docx", ".xlsx"):
+=======
+    if path.suffix.lower() not in (".pdf", ".docx", ".xlsx", ".eml"):
+>>>>>>> REPLACE
