@@ -1423,6 +1423,24 @@
       border-color: var(--accent);
     }
 
+    /* The thinking button in every theme: outline when off, filled when on.
+       The generic `.input-area button` fill outranked the rules above, so off
+       looked like on. :where() keeps the matrix/phosphor versions stronger. */
+    .input-area .think-toggle:where(#think-toggle),
+    .input-area .think-toggle:where(#think-toggle):hover {
+      background: transparent;
+      color: var(--muted-text);
+      border: 1px solid var(--input-border);
+    }
+    .input-area .think-toggle:where(#think-toggle):hover {
+      border-color: var(--accent);
+    }
+    .input-area .think-toggle:where(#think-toggle).on {
+      background: var(--toggle-on-bg);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
     /* high-contrast dark-room theme — near-black backgrounds, vibrant
        saturated amber accent (roughly 2× the chroma of the previous
        palette for matrix-like punch), system font. */
