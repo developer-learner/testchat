@@ -1,205 +1,81 @@
 {
   "version": 1,
-  "erd_version": 163,
+  "erd_version": 164,
   "tasks": [
     {
-      "id": "T3",
-      "file": "src/services/plain_text.py",
+      "id": "T19",
+      "file": "src/services/websearch.py",
       "depends_on": [],
-      "brief": "Reply with exactly these 4 SEARCH/REPLACE blocks for src/services/plain_text.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n\"\"\"Text of a plain-text file.\"\"\"\n=======\n\"\"\"Text of any plain-text file, whatever its extension or encoding.\"\"\"\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n_CONTROL = re.compile(r\"[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]\")\nEXTENSIONS = frozenset(\n    \".txt .md .csv .py .js .ts .c .h .cpp .java .swift .json .html .css .rs .go\".split()\n)\n=======\n# Not plain text, or text only to a program. Named so the refusal is clear.\nNOT_TEXT = frozenset(\n    \".7z .app .avi .bin .bmp .dll .dmg .doc .epub .exe .gif .gz .iso .key .mobi .mov .mp3 .mp4 \"\n    \".numbers .odt .pages .pkg .ppt .pptx .rar .rtf .svgz .tar .tif .tiff .wav .xls .xlsb .zip\".split()\n)\n_CONTROL = re.compile(r\"[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]\")\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    if ext not in EXTENSIONS:\n        raise ValueError(f\"Unsupported file type '{ext}'\")\n    try:\n        text = raw.decode(\"utf-8-sig\")\n    except UnicodeDecodeError as exc:\n        raise ValueError(\"The file is not UTF-8 text\") from exc\n=======\n    \"\"\"UTF-8, UTF-16 with its mark, or the older Windows encoding.\"\"\"\n    if ext in NOT_TEXT:\n        raise ValueError(\n            f\"Unsupported file type '{ext}'. Use PDF, Word (.docx), Excel (.xlsx), \"\n            \"pictures or any plain-text file.\"\n        )\n    if raw[:2] in (b\"\\xff\\xfe\", b\"\\xfe\\xff\"):\n        try:\n            text = raw.decode(\"utf-16\")\n        except UnicodeDecodeError as exc:\n            raise ValueError(\"The file is damaged: it is not readable text\") from exc\n    else:\n        try:\n            text = raw.decode(\"utf-8-sig\")\n        except UnicodeDecodeError:\n            text = _older(raw)\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    return text\n=======\n    return text\n\n\ndef _older(raw: bytes) -> str:\n    \"\"\"Exports of older Excel and Windows programs: mostly plain letters.\"\"\"\n    if sum(b > 127 for b in raw) > 0.3 * len(raw):\n        raise ValueError(\"The file is not text in an encoding Testchat knows\")\n    try:\n        return raw.decode(\"cp1252\")\n    except UnicodeDecodeError:\n        return raw.decode(\"latin-1\")\n>>>>>>> REPLACE\n```",
+      "brief": "Edit src/services/websearch.py. `search_web`, its two limits and one line of `build_prompt` change; `is_configured` and the error handling stay.\n\n- At most 8 results: `MAX_SOURCES` is 8 and is still sent as `max_results`.\n- The request also asks for the text of each page: `include_raw_content` with the value `\"text\"`.\n- The service then returns `raw_content` for each result: a string, or null when it has none.\n- A source keeps exactly the keys `title`, `url` and `content`. Its `content` is the result's `content`, and when `raw_content` is a non-empty string, a newline and that text after it. The whole is cut to `MAX_CONTENT_CHARS`, which is now 4000.\n- The text of `build_prompt` starts with the line `Today is YYYY-MM-DD.`, holding today's local date. The rest of its text stays as it is.\n\nCheck: `pytest tests/test_websearch_service.py`.",
       "contracts": [],
       "tests": [
-        "tests/test_room_files.py::test_any_plain_text_is_read",
-        "tests/test_room_files.py::test_files_that_are_not_text_are_refused",
-        "tests/test_room_files.py::test_older_text_encodings_are_read"
+        "tests/test_websearch_service.py::test_page_text_follows_the_found_passage",
+        "tests/test_websearch_service.py::test_search_returns_at_most_eight_sources",
+        "tests/test_websearch_service.py::test_source_content_capped",
+        "tests/test_websearch_service.py::test_the_answer_knows_the_date"
       ]
     },
     {
-      "id": "T4",
-      "file": "src/services/xlsx.py",
+      "id": "T21",
+      "file": "src/services/search_queries.py",
       "depends_on": [
-        "T3"
+        "T19"
       ],
-      "brief": "Reply with exactly these 2 SEARCH/REPLACE blocks for src/services/xlsx.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\nMAX_TEXT_BYTES = 24_000\n=======\nMAX_TEXT_BYTES = 1_000_000\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n                    raise ValueError(f\"Extracted XLSX text exceeds {limit} bytes\")\n=======\n                    raise ValueError(\n                        \"The workbook holds more text than a message can carry. Connect its \"\n                        \"folder instead, and the model looks up what it needs.\"\n                    )\n>>>>>>> REPLACE\n```",
-      "contracts": [],
-      "tests": []
-    },
-    {
-      "id": "T5",
-      "file": "src/services/vision.py",
-      "depends_on": [
-        "T4"
-      ],
-      "brief": "Reply with exactly these 5 SEARCH/REPLACE blocks for src/services/vision.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\nimport pypdfium2 as pdfium  # type: ignore[import-untyped]\n=======\nimport pillow_heif  # type: ignore[import-untyped]\nimport pypdfium2 as pdfium  # type: ignore[import-untyped]\n>>>>>>> REPLACE\n<<<<<<< SEARCH\nfrom PIL import Image\n=======\nfrom PIL import Image, ImageOps\n>>>>>>> REPLACE\n<<<<<<< SEARCH\nNO_VISION_MESSAGE = (\n=======\nHEIC_EXTENSIONS = (\".heic\", \".heif\")  # iPhone photos\nNO_VISION_MESSAGE = (\n>>>>>>> REPLACE\n<<<<<<< SEARCH\ndef is_scanned_pdf(raw: bytes) -> bool:\n=======\ndef heic_to_jpeg(raw: bytes) -> bytes:\n    \"\"\"Browsers and models cannot open HEIC.\"\"\"\n    try:\n        photo = pillow_heif.open_heif(io.BytesIO(raw)).to_pillow()\n        out = io.BytesIO()\n        ImageOps.exif_transpose(photo).convert(\"RGB\").save(out, \"JPEG\", quality=90)\n    except Exception as exc:\n        raise ValueError(\"File is not a readable HEIC photo\") from exc\n    return out.getvalue()\n\n\ndef is_scanned_pdf(raw: bytes) -> bool:\n    \"\"\"True when the model must look at the pages; False when their text will do.\"\"\"\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    if len(pages) > 20:\n        raise ValueError(f\"Scanned PDF has {len(pages)} pages; maximum is 20\")\n    for i, page in enumerate(pages):\n        if page in textless and not list(page.get_objects(filter=(pdfium.raw.FPDF_PAGEOBJ_IMAGE,))):\n            raise ValueError(f\"Page {i + 1} is blank\")\n    return True\n=======\n    pictured = [p for p in textless if list(p.get_objects(filter=(pdfium.raw.FPDF_PAGEOBJ_IMAGE,)))]\n    if not pictured:\n        if len(textless) == len(pages):\n            raise ValueError(\"The PDF is blank\")\n        return False\n    if len(pages) <= 20:\n        return True\n    if len(textless) * 2 <= len(pages):\n        return False  # a long document with some picture pages\n    raise ValueError(f\"Scanned PDF has {len(pages)} pages; maximum is 20\")\n>>>>>>> REPLACE\n```",
-      "contracts": [],
-      "tests": []
-    },
-    {
-      "id": "T6",
-      "file": "src/services/kept_files.py",
-      "depends_on": [
-        "T5"
-      ],
-      "brief": "Create src/services/kept_files.py with exactly this content. Write nothing else.\n\n```python\n\"\"\"Originals of larger attached files, kept beside the chats and not inside\nthem: every save writes all chats, so a big file in one would slow each save.\"\"\"\n\nimport os\nimport re\nimport time\nimport uuid\nfrom pathlib import Path\n\nAPART = 1024 * 1024  # larger files are kept here, smaller ones in the chat\nUNUSED_DAYS = 7\n\n\ndef _chats() -> Path:\n    return Path(os.environ.get(\"TESTCHAT_DATA\", \"data/threads.json\"))\n\n\ndef folder() -> Path:\n    return _chats().parent / \"files\"\n\n\ndef find(file_id: str) -> Path | None:\n    if not re.fullmatch(r\"[0-9a-f]{32}\", file_id):\n        return None\n    path = folder() / file_id\n    return path if path.is_file() else None\n\n\ndef keep(raw: bytes) -> str:\n    \"\"\"Store a file and return its id.\"\"\"\n    folder().mkdir(parents=True, exist_ok=True)\n    forget_unused()\n    file_id = uuid.uuid4().hex\n    path = folder() / file_id\n    part = path.with_suffix(\".part\")\n    part.write_bytes(raw)\n    os.replace(part, path)\n    return file_id\n\n\ndef forget_unused() -> None:\n    \"\"\"Remove files that no chat names any more, nor any backup of the chats.\"\"\"\n    old = time.time() - UNUSED_DAYS * 86400\n    unsure = [p for p in folder().iterdir() if p.stat().st_mtime < old]\n    if not unsure:\n        return\n    chats = _chats()\n    named = \"\".join(p.read_text(\"utf-8\", \"replace\") for p in chats.parent.glob(chats.name + \"*\"))\n    for path in unsure:\n        if path.stem not in named:\n            path.unlink()\n\n\ndef media_type(raw: bytes) -> str:\n    \"\"\"What a browser may show; anything else is only handed over.\"\"\"\n    if raw[:5] == b\"%PDF-\":\n        return \"application/pdf\"\n    if raw[:8] == b\"\\x89PNG\\r\\n\\x1a\\n\":\n        return \"image/png\"\n    if raw[:3] == b\"\\xff\\xd8\\xff\":\n        return \"image/jpeg\"\n    if raw[:4] == b\"RIFF\" and raw[8:12] == b\"WEBP\":\n        return \"image/webp\"\n    return \"application/octet-stream\"\n```",
-      "contracts": [],
-      "tests": []
-    },
-    {
-      "id": "T7",
-      "file": "src/services/llm.py",
-      "depends_on": [
-        "T6"
-      ],
-      "brief": "Reply with exactly these 1 SEARCH/REPLACE blocks for src/services/llm.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n    LLM_TIMEOUT_SECONDS = float(os.environ.get(\"LLM_TIMEOUT_SECONDS\", \"120\"))\n=======\n    LLM_TIMEOUT_SECONDS = float(os.environ.get(\"LLM_TIMEOUT_SECONDS\", \"600\"))\n>>>>>>> REPLACE\n```",
-      "contracts": [],
-      "tests": []
-    },
-    {
-      "id": "T8",
-      "file": "src/services/imaging.py",
-      "depends_on": [
-        "T7"
-      ],
-      "brief": "Reply with exactly these 3 SEARCH/REPLACE blocks for src/services/imaging.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\nfrom src.services import vision\n=======\nfrom src.services import kept_files, vision\n>>>>>>> REPLACE\n<<<<<<< SEARCH\ndef prepare_images(model: str | None, refs: list[dict[str, str]]) -> list[tuple[str, str]]:\n=======\ndef _original(ref: dict[str, str]) -> bytes:\n    if not ref.get(\"file\"):\n        return base64.b64decode(ref[\"data\"], validate=True)\n    path = kept_files.find(ref[\"file\"])\n    if path is None:\n        raise ValueError(\"the kept file is gone\")\n    return path.read_bytes()\n\n\ndef prepare_images(model: str | None, refs: list[dict[str, str]]) -> list[tuple[str, str]]:\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n            raw = base64.b64decode(ref[\"data\"], validate=True)\n=======\n            raw = _original(ref)\n>>>>>>> REPLACE\n```",
-      "contracts": [],
-      "tests": []
-    },
-    {
-      "id": "T9",
-      "file": "src/services/attachments.py",
-      "depends_on": [
-        "T8"
-      ],
-      "brief": "Reply with exactly these 9 SEARCH/REPLACE blocks for src/services/attachments.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\nfrom pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator, model_validator\n=======\nfrom pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n_MAX_SIZE: int = 5_242_880  # 5 MiB\n_MAX_TEXT_BYTES: int = 24_000\n=======\n_MAX_SIZE: int = 25 << 20  # 25 MiB\n_MAX_TEXT_BYTES: int = 1_000_000\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n_PDF_MAX_PAGES: int = 200\n=======\n_PDF_MAX_PAGES: int = 2000\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n            raise ValueError(f\"Page {i + 1} has no readable text\")\n=======\n            page_text = f\"[Page {i + 1} has no readable text]\"\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    text : str\n=======\n    file : str\n        Instead of *data*: the id of an original kept beside the chats.\n    text : str\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    data: str\n=======\n    data: str | None = None\n    file: str | None = Field(default=None, pattern=r\"^[0-9a-f]{32}$\")\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n        return self\n=======\n        if (self.data is None) == (self.file is None):\n            raise ValueError(\"An attachment has either its data or a kept file\")\n        return self\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    def _check_data(cls, v: str, info: ValidationInfo) -> str:\n=======\n    def _check_data(cls, v: str | None, info: ValidationInfo) -> str | None:\n        if v is None:\n            return v\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    text_content: str\n=======\n    if ext in vision.HEIC_EXTENSIONS:\n        name, raw, ext = name[:dot_pos] + \".jpg\", vision.heic_to_jpeg(raw), \".jpg\"\n    text_content: str\n>>>>>>> REPLACE\n```",
+      "brief": "Create src/services/search_queries.py: the wording of two requests to the model, and the reading of its replies. No network, no model call. Type hints, a docstring, small functions.\n\nA page is a plain `dict[str, str]` with `title`, `url`, `content`. A message is a `dict[str, str]` with `role` and `content`.\n\n- `first_request(question: str, conversation: list[dict[str, str]]) -> str` holds today's date as YYYY-MM-DD, the six most recent messages of `conversation` (it is oldest first) with the role of each and its content cut to 1000 characters, and the question. It asks for one or two short search queries for what the question means, with words such as \"yesterday\" or \"that one\" replaced by the date or name meant, each on its own line starting with `SEARCH:`, and nothing else.\n- `second_request(question: str, pages: list[dict[str, str]]) -> str` holds today's date, the question, and of each page the title and the first 500 characters of the content. It asks for the word `ENOUGH` if these pages answer the question, or else for one better query on a line starting with `SEARCH:`.\n- Both also tell the model to copy names, versions and numbers `exactly as written`, even when they look wrong, because newer things exist than it knows of.\n- `read_queries(reply: str, most: int) -> list[str]` returns the queries in a reply, in order. A query is what follows `SEARCH:` on a line, without surrounding spaces or quotation marks. Leave out empty ones, ones over 400 characters and repeats. Return at most `most`.\n\nCheck: `pytest tests/test_search_queries.py`.",
       "contracts": [
-        "schema:Attachment"
+        "src.services.search_queries",
+        "src.services.search_queries:first_request",
+        "src.services.search_queries:read_queries",
+        "src.services.search_queries:second_request"
       ],
       "tests": [
-        "tests/test_attachment_files.py::test_unreadable_files",
-        "tests/test_attachment_xlsx.py::test_xlsx_upload_and_rejections",
-        "tests/test_room_files.py::test_iphone_photo_becomes_a_jpeg",
-        "tests/test_room_files.py::test_pdf_with_some_pages_without_text_is_read"
+        "tests/test_search_queries.py::test_only_the_six_latest_messages_are_shown",
+        "tests/test_search_queries.py::test_queries_are_read_from_a_reply",
+        "tests/test_search_queries.py::test_the_first_request",
+        "tests/test_search_queries.py::test_the_second_request"
       ]
     },
     {
-      "id": "T10",
-      "file": "src/api/folders.py",
+      "id": "T20",
+      "file": "src/services/web_research.py",
       "depends_on": [
-        "T9"
+        "T21"
       ],
-      "brief": "Reply with exactly these 2 SEARCH/REPLACE blocks for src/api/folders.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\nMAX_FILES = 4\nMAX_FILE_BYTES = 5 * 1024 * 1024\n=======\nMAX_FILES = 10\nMAX_FILE_BYTES = 25 * 1024 * 1024\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n                raise HTTPException(status_code=422, detail=f\"{p.name} exceeds the 5 MiB limit\")\n=======\n                raise HTTPException(status_code=422, detail=f\"{p.name} exceeds the 25 MiB limit\")\n>>>>>>> REPLACE\n```",
-      "contracts": [],
-      "tests": [
-        "tests/test_folder_pick.py::test_choices_that_cannot_be_used_say_why"
-      ]
-    },
-    {
-      "id": "T11",
-      "file": "src/api/threads.py",
-      "depends_on": [
-        "T10"
+      "brief": "Create src/services/web_research.py: it turns a question into web pages for the model. Type hints, a docstring, small functions.\n\nOne public function:\n`research(question: str, conversation: list[dict[str, str]], ask: Callable[[str], str]) -> tuple[list[str], list[dict[str, str]]]`\nIt returns every query whose search worked, in the order searched, and the pages found. A page is a plain `dict[str, str]` with `title`, `url`, `content`; use that type everywhere, with no class. `ask(prompt)` returns the model's reply, or \"\" when that failed. It is called exactly twice.\n\nUse `first_request`, `second_request` and `read_queries` from src/services/search_queries.py, and `search_web(query)` from src/services/websearch.py, which returns a list of pages or raises `WebSearchError`.\n\nFirst look\n- Ask with `first_request` and read at most 2 queries. With none, the query is the question cut to 400 characters.\n- Search each. Skip one that raises WebSearchError; if all did, raise WebSearchError.\n- Mix the pages by rank: the first page of each query, then the second of each, and so on. Use each url once and stop at 8 pages. This limit is for the first look only.\n\nSecond look\n- Ask with `second_request` and those pages, and read at most 1 query. None means the pages are enough.\n- Search it only if the first look did not try it. A query that failed there counts as tried and is not searched again.\n- If this search fails, go on without it.\n- Go through its pages in order, leave out urls already used, and add the first 4 that remain after the others. So the result holds up to 12 pages: 8 and then 4 gives 12, 1 and then 4 gives 5.\n\nCheck: `pytest tests/test_web_research.py`. The `chat` tests come later.",
+      "contracts": [
+        "src.services.web_research",
+        "src.services.web_research:research"
       ],
-      "brief": "Reply with exactly these 2 SEARCH/REPLACE blocks for src/api/threads.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n    \"\"\"Allow at most four attachments, and only on user messages.\"\"\"\n=======\n    \"\"\"Allow at most ten attachments, and only on user messages.\"\"\"\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    if len(attachments) > 4:\n        raise ValueError(\"At most four attachments per message\")\n=======\n    if len(attachments) > 10:\n        raise ValueError(\"At most ten attachments per message\")\n>>>>>>> REPLACE\n```",
-      "contracts": [],
       "tests": [
-        "tests/test_room_files.py::test_ten_files_per_message"
+        "tests/test_web_research.py::test_a_long_question_is_shortened_for_the_search",
+        "tests/test_web_research.py::test_a_second_look_adds_at_most_four_pages",
+        "tests/test_web_research.py::test_a_second_look_never_repeats_a_search",
+        "tests/test_web_research.py::test_a_second_look_when_the_pages_fall_short",
+        "tests/test_web_research.py::test_at_most_two_different_queries",
+        "tests/test_web_research.py::test_every_search_failing_is_reported",
+        "tests/test_web_research.py::test_one_failed_search_does_not_stop_the_others",
+        "tests/test_web_research.py::test_pages_of_both_queries_are_mixed_without_repeats",
+        "tests/test_web_research.py::test_queries_are_written_from_the_conversation",
+        "tests/test_web_research.py::test_without_a_usable_query_the_question_is_searched"
       ]
     },
     {
       "id": "T12",
       "file": "src/api/chat.py",
       "depends_on": [
-        "T11"
+        "T20"
       ],
-      "brief": "Reply with exactly these 8 SEARCH/REPLACE blocks for src/api/chat.py, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\nimport json\n=======\nimport base64\nimport json\n>>>>>>> REPLACE\n<<<<<<< SEARCH\nfrom fastapi import APIRouter, HTTPException, Query, Request\n=======\nfrom fastapi import APIRouter, HTTPException, Query, Request, Response\n>>>>>>> REPLACE\n<<<<<<< SEARCH\nfrom src.services import folder_access, folder_chat, folder_prompt, vision, websearch\n=======\nfrom src.services import folder_access, folder_chat, folder_prompt, kept_files, vision, websearch\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n_MAX_ATTACHMENT_BYTES: int = 5_242_880\n_MAX_DOCUMENT_TEXT_BYTES: int = 24_000\n=======\n_MAX_ATTACHMENT_BYTES: int = 25 * 1024 * 1024\n_MAX_DOCUMENT_TEXT_BYTES: int = 1_000_000\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    data: StrictStr\n=======\n    data: StrictStr = \"\"\n    file: StrictStr = \"\"  # instead of data: the id of a kept original\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n        return attachments_mod.extract_file(name, raw)\n=======\n        record = attachments_mod.extract_file(name, raw)\n        if int(record[\"size\"]) > kept_files.APART:\n            record[\"file\"] = kept_files.keep(base64.b64decode(str(record.pop(\"data\"))))\n        return record\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n                detail=f\"attachment exceeds maximum size of {_MAX_ATTACHMENT_BYTES} bytes\",\n=======\n                detail=\"attachment exceeds the 25 MiB limit\",\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    return result\n=======\n    return result\n\n\n\n@router.get(\"/api/v1/files/{file_id}\")\ndef get_kept_file(file_id: str) -> Response:\n    \"\"\"The original of a larger attachment.\"\"\"\n    path = kept_files.find(file_id)\n    if path is None:\n        raise HTTPException(status_code=404, detail=\"file not found\")\n    raw = path.read_bytes()\n    return Response(raw, media_type=kept_files.media_type(raw), headers={\"X-Content-Type-Options\": \"nosniff\"})\n>>>>>>> REPLACE\n```",
+      "brief": "Edit src/api/chat.py: use the new `research` function for web search. Everything else in the file stays.\n\nIn `event_generator`, under `if request.web:`, replace the call of `websearch.search_web(request.message)` by `web_research.research(question, conversation, ask)` from src/services/web_research.py. It returns `(queries, sources)`: a list of strings, and a list of `dict[str, str]` with `title`, `url`, `content` as before. It raises `websearch.WebSearchError` like before, so the notice for a failed search stays as it is.\n\n- `question` is `request.message`: the typed words, never `prompt_message`, which may hold documents.\n- `conversation` is `history_dicts`. When the request has documents, images or a folder, pass only its entries whose `role` is \"user\": earlier answers may repeat what is in the files.\n- `ask` is a small function in `event_generator` that takes a prompt string and returns the model's reply as one string. It calls `llm_mod.stream_reply` with that prompt as the message, no history, no images and no tools, but with the same `endpoint_override`, `model` and, when `pinned_identity` is set, `model_identity` as the answer itself. The stream yields tuples: join the second part of those whose first part is \"token\", ignore the others. If one has the first part \"error\", return \"\".\n- The `sources` event gets one more key, `queries`, holding the returned list. `sources` stays as it is, numbered from 1.\n\nThese requests send nothing else to the browser: no tokens, thoughts or counts.\n\nCheck: `pytest tests/test_web_research.py tests/test_websearch_api.py tests/test_folder_chat.py tests/test_context_use.py`.",
       "contracts": [
-        "route:GET /api/v1/files/{file_id}"
+        "schema:SSESources"
       ],
       "tests": [
-        "tests/test_attachment_files.py::test_rejected_upload",
-        "tests/test_attachment_turns.py::test_budget_rejects_before_inference",
-        "tests/test_room_files.py::test_a_kept_file_that_is_missing_or_unnamed_is_refused",
-        "tests/test_room_files.py::test_big_original_is_kept_beside_the_chats",
-        "tests/test_room_files.py::test_kept_files_no_chat_names_are_removed_after_a_week",
-        "tests/test_room_files.py::test_long_text_and_big_files_are_taken"
-      ]
-    },
-    {
-      "id": "T13",
-      "file": "src/static/context-use.js",
-      "depends_on": [
-        "T12"
-      ],
-      "brief": "Reply with exactly these 2 SEARCH/REPLACE blocks for src/static/context-use.js, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n  function refresh() {\n=======\n  function refresh() {\n    if (window.FileRoom) window.FileRoom.show();   // the room depends on the model\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n  return { refresh: refresh, loadSizes: loadSizes };\n=======\n  function sizeOf(id) { return sizes[id]; }\n\n  return { refresh: refresh, loadSizes: loadSizes, sizeOf: sizeOf };\n>>>>>>> REPLACE\n```",
-      "contracts": [],
-      "tests": []
-    },
-    {
-      "id": "T14",
-      "file": "src/static/file-room.css",
-      "depends_on": [
-        "T13"
-      ],
-      "brief": "Create src/static/file-room.css with exactly this content. Write nothing else.\n\n```css\n/* How much room the waiting files take, in the column of the message box. */\n.file-room { display: flex; align-items: center; gap: 0.6em; box-sizing: border-box; max-width: calc(100% - 3rem); margin: 0.3rem max(1.5rem, calc((100% - 52rem) / 2)); color: var(--muted-text); font-size: 0.8em; }\n.file-room[hidden] { display: none; }\n.file-room-track { flex: none; width: 6rem; height: 0.4em; overflow: hidden; border: 1px solid var(--input-border); border-radius: 1em; background: var(--panel); }\n.file-room-track > span { display: block; height: 100%; background: var(--accent); }\n.file-room.full { color: var(--text); font-weight: 600; }\n.file-room.full .file-room-track { border-color: var(--danger, #d33); }\n.file-room.full .file-room-track > span { background: var(--danger, #d33); }\n```",
-      "contracts": [],
-      "tests": []
-    },
-    {
-      "id": "T15",
-      "file": "src/static/file-room.js",
-      "depends_on": [
-        "T14"
-      ],
-      "brief": "Create src/static/file-room.js with exactly this content. Write nothing else.\n\n```javascript\n// How much of the model's memory the open chat's files take: at most half.\n// Tokens are estimated: figures cost one each.\nwindow.FileRoom = (function () {\n  const TC = window.TC;\n  const UNKNOWN = 32768;      // for a model that does not say\n  const MOST_BYTES = 1000000; // the most text the server takes\n  const line = document.getElementById('file-room');\n  const bar = document.getElementById('file-room-bar');\n  const words = document.getElementById('file-room-text');\n  const modelSelect = document.getElementById('model-select');\n  let pending = [];           // text files waiting to be sent\n  const counted = new Map();  // text -> { tokens, bytes }\n\n  function count(text) {\n    let c = counted.get(text);\n    if (!c) {\n      const spaces = (text.match(/ /g) || []).length;\n      const letters = (text.match(/\\p{Script=Latin}/gu) || []).length;\n      c = { tokens: letters / 4 + (text.length - letters - spaces), bytes: new TextEncoder().encode(text).length };\n      counted.set(text, c);\n    }\n    return c;\n  }\n\n  // 1 means full. docs: [{ name, text }]\n  function share(docs) {\n    let tokens = 0;\n    let bytes = 0;\n    docs.forEach(function (d) { const c = count(d.text); tokens += c.tokens; bytes += c.bytes; });\n    const memory = window.ContextUse.sizeOf(modelSelect.value) || UNKNOWN;\n    return Math.max(tokens / (memory / 2), bytes / MOST_BYTES);\n  }\n\n  function percent(s) {\n    return s > 0 && s < 0.01 ? 'under 1%' : (s > 1 ? Math.ceil(s * 100) : Math.floor(s * 100)) + '%';\n  }\n\n  function tooMuch(s) {\n    return 'The files need ' + percent(s) + ' of this chat\\u2019s room for files. Remove one, start a new chat, or connect their folder instead.';\n  }\n\n  // Shown while text files wait. Without a list: the same, for the model now picked.\n  function show(waiting) {\n    if (waiting) pending = waiting.filter(function (f) { return !f.kind; });\n    line.hidden = !pending.length;\n    if (line.hidden) return;\n    const t = TC.threads.find(function (x) { return x.id === TC.activeThreadId; });\n    const s = share(window.Attachments.documentsFor(t ? t.messages : [], pending));\n    line.classList.toggle('full', s > 1);\n    bar.style.width = Math.min(100, s * 100) + '%';\n    words.textContent = s > 1 ? tooMuch(s) : 'Files use ' + percent(s) + ' of this chat\\u2019s room for files';\n  }\n\n  return { share: share, tooMuch: tooMuch, show: show };\n})();\n```",
-      "contracts": [],
-      "tests": []
-    },
-    {
-      "id": "T16",
-      "file": "src/static/paste.js",
-      "depends_on": [
-        "T15"
-      ],
-      "brief": "Create src/static/paste.js with exactly this content. Write nothing else.\n\n```javascript\n// Pasting into the message box: copied pictures and files are attached. Copied\n// text stays text, also when the program it came from (Word, Excel) put a\n// picture of it on the clipboard as well.\ndocument.getElementById('chat-form').addEventListener('paste', function (event) {\n  const files = Array.from(event.clipboardData.files);\n  const text = event.clipboardData.getData('text/plain').trim();\n  if (!files.length || (text && !files.some(function (f) { return text.includes(f.name); }))) return;\n  event.preventDefault();\n  window.Attachments.add(files.map(function (f) {\n    if (!/^image\\.\\w+$/.test(f.name)) return f;   // a screenshot has no name of its own\n    const time = new Date().toTimeString().slice(0, 8).replace(/:/g, '.');\n    return new File([f], 'Pasted ' + time + f.name.slice(5), { type: f.type });\n  }));\n});\n```",
-      "contracts": [],
-      "tests": []
-    },
-    {
-      "id": "T17",
-      "file": "src/static/index.html",
-      "depends_on": [
-        "T16"
-      ],
-      "brief": "Reply with exactly these 4 SEARCH/REPLACE blocks for src/static/index.html, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n  <link rel=\"stylesheet\" href=\"/static/folder.css\">\n=======\n  <link rel=\"stylesheet\" href=\"/static/folder.css\">\n  <link rel=\"stylesheet\" href=\"/static/file-room.css\">\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n      <div id=\"attachment-error\" role=\"alert\" data-testid=\"attachment-error\"></div>\n=======\n      <div class=\"file-room\" id=\"file-room\" data-testid=\"file-room\" hidden><span class=\"file-room-track\" aria-hidden=\"true\"><span id=\"file-room-bar\"></span></span><span id=\"file-room-text\"></span></div>\n      <div id=\"attachment-error\" role=\"alert\" data-testid=\"attachment-error\"></div>\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n        <input type=\"file\" id=\"attachment-input\" data-testid=\"attachment-input\" multiple accept=\".txt,.md,.csv,.pdf,.docx,.xlsx,.py,.js,.ts,.c,.h,.cpp,.java,.swift,.json,.html,.css,.rs,.go,.png,.jpg,.jpeg,.webp\" hidden>\n=======\n        <input type=\"file\" id=\"attachment-input\" data-testid=\"attachment-input\" multiple accept=\".txt,.md,.csv,.pdf,.docx,.xlsx,.py,.js,.ts,.c,.h,.cpp,.java,.swift,.json,.html,.css,.rs,.go,.png,.jpg,.jpeg,.webp,.heic,.heif,.log,.xml,.yaml,.yml,.toml,.ini,.tsv,.jsonl,.sql,.sh,.jsx,.tsx,.php,.rb,.kt,.srt,.tex,text/*\" hidden>\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n  <script src=\"/static/chrome.js\"></script>\n=======\n  <script src=\"/static/file-room.js\"></script>\n  <script src=\"/static/paste.js\"></script>\n  <script src=\"/static/chrome.js\"></script>\n>>>>>>> REPLACE\n```",
-      "contracts": [
-        "ui:file-room"
-      ],
-      "tests": []
-    },
-    {
-      "id": "T1",
-      "file": "src/static/app.js",
-      "depends_on": [
-        "T17"
-      ],
-      "brief": "Reply with exactly these 4 SEARCH/REPLACE blocks for src/static/app.js, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\n      const MAX_DOC_BYTES = 24000;\n      const MAX_MESSAGE_CHARS = 32000;   // the most the server takes (D-166)\n=======\n      const MAX_MESSAGE_CHARS = 32000;   // the most the server takes (D-166)\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n      const MAX_ATTACHMENTS = 4;\n=======\n      const MAX_ATTACHMENTS = 10;\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n      }\n\n      function aggregateDocBytes(docs) {\n        const enc = new TextEncoder();\n        let total = 0;\n        for (let i = 0; i < docs.length; i++) total += enc.encode(docs[i].text).length;\n        return total;\n      }\n=======\n      }\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n        if (aggregateDocBytes(attachmentDocs) > MAX_DOC_BYTES) {\n          if (isEdit || again) composerError('Use a smaller file or start a new conversation');\n          else appendBubble('Use a smaller file or start a new conversation', 'error');\n=======\n        const room = window.FileRoom.share(attachmentDocs);\n        if (room > 1) {\n          composerError(window.FileRoom.tooMuch(room));\n>>>>>>> REPLACE\n```",
-      "contracts": [],
-      "tests": []
-    },
-    {
-      "id": "T18",
-      "file": "src/static/attachments.js",
-      "depends_on": [
-        "T1"
-      ],
-      "brief": "Reply with exactly these 9 SEARCH/REPLACE blocks for src/static/attachments.js, copied exactly, in order. Change nothing else.\n\n```\n<<<<<<< SEARCH\nconst MAX_SIZE = 5 * 1024 * 1024;\nconst MAX_PER_MESSAGE = 4;\n=======\nconst MAX_SIZE = 25 * 1024 * 1024;\nconst MAX_PER_MESSAGE = 10;\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    if (!file.data) {\n=======\n    if (!file.data && !file.file) {\n>>>>>>> REPLACE\n<<<<<<< SEARCH\nconst INLINE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'application/pdf']);\nconst VIEWABLE_TEXT = /\\.(txt|md|csv|py|js|ts|c|h|cpp|java|swift|json|html|css|rs|go)$/i;\n=======\nconst INLINE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'application/pdf']);\n>>>>>>> REPLACE\n<<<<<<< SEARCH\nfunction pictureUrl(file) {\n=======\n// Larger originals are kept by the server and named by id.\nfunction pictureUrl(file) {\n    if (file.file) return `/api/v1/files/${file.file}`;\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    if (VIEWABLE_TEXT.test(file.name)) return 'text/plain;charset=utf-8';\n    return 'application/octet-stream';\n=======\n    return /\\.(docx|xlsx)$/i.test(file.name) ? 'application/octet-stream' : 'text/plain;charset=utf-8';\n>>>>>>> REPLACE\n<<<<<<< SEARCH\nasync function bytesOf(file) {\n=======\nasync function bytesOf(file) {\n    if (file.file) return (await fetch(pictureUrl(file))).arrayBuffer();\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    return all.filter((a) => a.kind).map((a) => ({ name: a.name, media_type: a.media_type, data: a.data }));\n=======\n    return all.filter((a) => a.kind).map((a) => ({\n        name: a.name, media_type: a.media_type, ...(a.file ? { file: a.file } : { data: a.data }),\n    }));\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n    if (!list) return;\n=======\n    if (!list) return;\n    window.FileRoom.show(tray.records);\n>>>>>>> REPLACE\n<<<<<<< SEARCH\nwindow.Attachments = { read, reset, restore, label, documentsFor, imagesFor, error, errorBusy, sync, drop, move, waiting };\n=======\nwindow.Attachments = { add: handleFiles, read, reset, restore, label, documentsFor, imagesFor, error, errorBusy, sync, drop, move, waiting };\n>>>>>>> REPLACE\n```",
-      "contracts": [],
-      "tests": [
-        "tests/test_ui_room.py::test_big_picture_is_sent_shown_and_kept[chromium]",
-        "tests/test_ui_room.py::test_copied_text_with_a_picture_of_it_stays_text[chromium]",
-        "tests/test_ui_room.py::test_meter_shows_the_share_and_follows_the_model[chromium]",
-        "tests/test_ui_room.py::test_pasted_screenshot_is_attached[chromium]",
-        "tests/test_ui_room.py::test_too_much_text_is_stopped_before_sending[chromium]"
+        "tests/test_context_use.py::test_count_with_folder_web_documents_and_history",
+        "tests/test_context_use.py::test_count_with_web_search_and_documents",
+        "tests/test_folder_chat.py::test_folder_with_web_documents_and_history",
+        "tests/test_web_research.py::test_a_follow_up_is_searched_by_its_meaning",
+        "tests/test_web_research.py::test_a_model_that_cannot_write_queries_still_searches",
+        "tests/test_web_research.py::test_files_and_answers_about_them_stay_out_of_the_queries"
       ]
     }
   ]
