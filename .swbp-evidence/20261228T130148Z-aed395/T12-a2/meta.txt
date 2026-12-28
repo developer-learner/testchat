@@ -1,0 +1,12 @@
+model=local/qwen4-35b-a3b
+call_id=chatcmpl-f4ffb2a29c83e9e2c590ba2ba62230c9
+role=coder
+outcome=ok
+finish_reason=stop
+latency_ms=1920
+prompt_ms=398.8
+ttft_ms=
+prompt_tokens=6292
+completion_tokens=500
+total_tokens=6792
+ts=2026-12-28T13:02:35Z
