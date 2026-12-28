@@ -1,0 +1,124 @@
+
+### interface (src/services/html_text.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+"""Convert HTML to plain text using only Python stdlib."""
+
+from __future__ import annotations
+
+import re
+from html.parser import HTMLParser
+
+_IGNORED_TAGS: frozenset[str] = frozenset(
+    {"script", "style", "noscript", "head", "template", "iframe"}
+)
+
+_BLOCK_BREAK_TAGS: frozenset[str] = frozenset(
+    {
+        "p",
+        "div",
+        "br",
+        "li",
+        "tr",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "blockquote",
+        "hr",
+        "pre",
+    }
+)
+
+_CELL_TAGS: frozenset[str] = frozenset({"td", "th"})
+
+_VOID_BLOCK_TAGS: frozenset[str] = frozenset({"br", "hr"})
+
+
+class _HtmlTextExtractor(HTMLParser):
+    """Subclass of HTMLParser that extracts visible plain text from HTML."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._parts: list[str] = []
+        self._ignored_depth: int = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in _IGNORED_TAGS:
+            self._ignored_depth += 1
+            return
+        if self._ignored_depth > 0:
+            return
+        if tag == "img":
+            return
+        if tag in _BLOCK_BREAK_TAGS:
+            self._parts.append("\n")
+        elif tag in _CELL_TAGS:
+            self._parts.append(" ")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in _IGNORED_TAGS:
+            self._ignored_depth = max(0, self._ignored_depth - 1)
+            return
+        if self._ignored_depth > 0:
+            return
+        if tag == "img":
+            return
+        if tag in _BLOCK_BREAK_TAGS and tag not in _VOID_BLOCK_TAGS:
+            self._parts.append("\n")
+
+    def handle_data(self, data: str) -> None:
+        if self._ignored_depth > 0:
+            return
+        self._parts.append(data)
+
+
+def html_to_text(html: str) -> str:
+    """Convert an HTML string to plain text.
+
+    Strips script/style/noscript/head/template/iframe content, ignores img
+    tags entirely, emits newlines for block-level elements and spaces for
+    table cells, normalises line endings, collapses excessive blank lines,
+    and strips leading/trailing whitespace.  All Unicode text is preserved.
+    """
+    extractor = _HtmlTextExtractor()
+    extractor.feed(html)
+    raw = "".join(extractor._parts)
+
+    # Normalise CRLF and lone CR to LF.
+    text = raw.replace("\r\n", "\n").replace("\r", "\n")
+
+    # Collapse runs of three or more newlines down to two.
+    text = re.sub(r"\n{3,}", "\n\n", text)
+
+    # Strip leading and trailing whitespace.
+    return text.strip()
+```
+Create src/services/email_file.py using stdlib only (from email.parser import BytesParser, from email.policy import default, from email.message import Message, import logging) plus html_to_text from src.services.html_text; no third-party deps, no Pydantic, no Any. Define MAX_TEXT_BYTES: int = 1_000_000, MAX_PARTS: int = 512, and extract_eml(raw: bytes, limit: int = MAX_TEXT_BYTES) -> str.
+
+Reject empty raw or null bytes with ValueError. Parse raw with BytesParser(policy=default).parsebytes(raw). Require at least one non-empty standard header (From, To, Cc, Date, Subject, Message-ID, MIME-Version); else raise ValueError.
+
+Keep present non-empty From, To, Cc, Date, Subject headers in order, collapsing line breaks to spaces, formatted "Label: value" per line.
+
+Walk MIME parts recursively up to depth 20 via part.get_payload() (check isinstance(..., list) for subparts); count every visited part and raise ValueError past MAX_PARTS. For non-multipart parts with disposition "attachment", or a filename and type not text/plain or text/html, append filename (or "unnamed") to attachments without decoding; ignore other non-text parts. For multipart/alternative, collect non-attachment text/plain subparts first and use only them if any give non-blank text (skipping text/html); else use text/html. Walk other multipart containers in order.
+
+For each text leaf, call get_payload(decode=True) and check isinstance(payload, bytes); decode via part.get_content_charset() if set, logging debug before falling back on LookupError or UnicodeDecodeError to utf-8, cp1252, latin-1 (replace last), normalizing line endings to LF. Pass text/html through html_to_text.
+
+Raise ValueError if body and attachments are both empty (even with headers). Join headers, body parts, and optional "Attachments: " names with blank lines. Raise ValueError if UTF-8 bytes exceed limit ("holds more text than a message can carry").
+
+Write EXACTLY one file: src/services/email_file.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+Reply with ONLY this, nothing before or after it:
+=== FILE: src/services/email_file.py ===
+<the complete file content>
+=== END FILE ===
+Your reply's VERY FIRST line must be the === FILE: line — unless the brief
+cannot be done as written: then reply with exactly one line and nothing else,
+=== SPEC PROBLEM: <one sentence naming the problem> ===, which is always
+better than working around the brief and is never counted against you.
+Do not analyze,
+plan, or explain anything — every design decision is already made in the
+brief; transcribe it into working code immediately.
