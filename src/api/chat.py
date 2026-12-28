@@ -17,7 +17,7 @@ import src.services.imaging as imaging_mod
 import src.services.llm as llm_mod
 import src.services.models as models_mod
 from src.api import pictures as pictures_api
-from src.services import folder_access, folder_chat, folder_prompt, kept_files, vision, websearch
+from src.services import folder_access, folder_chat, folder_prompt, kept_files, vision, web_research, websearch
 from src.services.folder_write import Saver
 
 logger = logging.getLogger(__name__)
@@ -187,13 +187,32 @@ def chat(request: ChatRequest) -> StreamingResponse:
         if folder_root is not None:
             prompt_message = folder_prompt.intro(folder_root, request.folder_write) + prompt_message
         if request.web:
+            def _ask(prompt: str) -> str:
+                parts: list[str] = []
+                ask_kwargs: dict[str, Any] = {"model": request.model}
+                if pinned_identity is not None:
+                    ask_kwargs["model_identity"] = pinned_identity
+                for item in llm_mod.stream_reply(
+                    prompt, [], endpoint_override, **ask_kwargs
+                ):
+                    if item[0] == "token":
+                        parts.append(item[1])
+                    elif item[0] == "error":
+                        return ""
+                return "".join(parts)
+
+            conversation = history_dicts
+            if request.documents or request.images or request.folder:
+                conversation = [e for e in history_dicts if e["role"] == "user"]
             try:
-                sources = websearch.search_web(request.message)
+                queries, sources = web_research.research(
+                    request.message, conversation, _ask
+                )
                 numbered = [
                     {"n": i + 1, "title": s["title"], "url": s["url"]}
                     for i, s in enumerate(sources)
                 ]
-                payload = json.dumps({"sources": numbered})
+                payload = json.dumps({"sources": numbered, "queries": queries})
                 yield f"event: sources\ndata: {payload}\n\n".encode()
                 prompt_message = websearch.build_prompt(prompt_message, sources)
             except websearch.WebSearchError:

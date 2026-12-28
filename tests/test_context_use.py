@@ -53,7 +53,10 @@ def vortex(monkeypatch, httpserver: HTTPServer):
         requests: list[dict] = []
 
         def reply(request) -> Response:
-            requests.append(json.loads(request.data))
+            sent = json.loads(request.data)
+            if "SEARCH:" in str(sent["messages"][-1]["content"]):  # asks what to search the web for
+                return Response(_answer({"prompt_tokens": 9, "completion_tokens": 1}), content_type="text/event-stream")
+            requests.append(sent)
             return Response(replies[len(requests) - 1], content_type="text/event-stream")
 
         httpserver.expect_request("/v1/chat/completions", method="POST").respond_with_handler(reply)

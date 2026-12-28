@@ -1,0 +1,88 @@
+{
+  "changed_contract_ids": [
+    "schema:SSESources",
+    "src.services.search_queries",
+    "src.services.search_queries:first_request",
+    "src.services.search_queries:read_queries",
+    "src.services.search_queries:second_request",
+    "src.services.web_research",
+    "src.services.web_research:research"
+  ],
+  "changed_tests": [
+    "tests/test_search_queries.py::test_only_the_six_latest_messages_are_shown",
+    "tests/test_search_queries.py::test_queries_are_read_from_a_reply",
+    "tests/test_search_queries.py::test_the_first_request",
+    "tests/test_search_queries.py::test_the_second_request",
+    "tests/test_web_research.py::test_a_follow_up_is_searched_by_its_meaning",
+    "tests/test_web_research.py::test_a_long_question_is_shortened_for_the_search",
+    "tests/test_web_research.py::test_a_model_that_cannot_write_queries_still_searches",
+    "tests/test_web_research.py::test_a_second_look_adds_at_most_four_pages",
+    "tests/test_web_research.py::test_a_second_look_never_repeats_a_search",
+    "tests/test_web_research.py::test_a_second_look_when_the_pages_fall_short",
+    "tests/test_web_research.py::test_at_most_two_different_queries",
+    "tests/test_web_research.py::test_every_search_failing_is_reported",
+    "tests/test_web_research.py::test_files_and_answers_about_them_stay_out_of_the_queries",
+    "tests/test_web_research.py::test_one_failed_search_does_not_stop_the_others",
+    "tests/test_web_research.py::test_pages_of_both_queries_are_mixed_without_repeats",
+    "tests/test_web_research.py::test_queries_are_written_from_the_conversation",
+    "tests/test_web_research.py::test_without_a_usable_query_the_question_is_searched",
+    "tests/test_websearch_service.py::test_page_text_follows_the_found_passage",
+    "tests/test_websearch_service.py::test_search_returns_at_most_eight_sources",
+    "tests/test_websearch_service.py::test_source_content_capped",
+    "tests/test_websearch_service.py::test_the_answer_knows_the_date"
+  ],
+  "retired_tests": [
+    "tests/test_websearch_service.py::test_search_returns_at_most_four_sources"
+  ],
+  "verdict_only_tests": [
+    "tests/test_context_use.py::test_count_with_folder_web_documents_and_history",
+    "tests/test_context_use.py::test_count_with_web_search_and_documents",
+    "tests/test_context_use.py::test_model_outside_vortex_has_no_known_size",
+    "tests/test_context_use.py::test_reply_reports_context_used_and_size",
+    "tests/test_context_use.py::test_reply_without_counts_reports_nothing[counts0]",
+    "tests/test_context_use.py::test_reply_without_counts_reports_nothing[counts1]",
+    "tests/test_context_use.py::test_sizes_are_empty_when_vortex_cannot_say[None]",
+    "tests/test_context_use.py::test_sizes_are_empty_when_vortex_cannot_say[catalog1]",
+    "tests/test_context_use.py::test_sizes_are_empty_without_vortex",
+    "tests/test_context_use.py::test_sizes_list_only_models_with_a_known_size",
+    "tests/test_context_use.py::test_unknown_context_size_still_reports_the_count[None]",
+    "tests/test_context_use.py::test_unknown_context_size_still_reports_the_count[catalog1]",
+    "tests/test_context_use.py::test_unknown_context_size_still_reports_the_count[catalog2]",
+    "tests/test_context_use.py::test_unknown_context_size_still_reports_the_count[catalog3]",
+    "tests/test_folder_chat.py::test_bad_arguments_are_returned_to_the_model",
+    "tests/test_folder_chat.py::test_chat_without_a_folder_is_unchanged",
+    "tests/test_folder_chat.py::test_endless_lookups_stop_with_a_message",
+    "tests/test_folder_chat.py::test_folder_and_steps_are_saved_with_the_chat",
+    "tests/test_folder_chat.py::test_folder_with_web_documents_and_history",
+    "tests/test_folder_chat.py::test_missing_folder_is_reported_before_the_model",
+    "tests/test_folder_chat.py::test_model_looks_things_up_then_answers",
+    "tests/test_folder_chat.py::test_picture_is_shown_to_the_model",
+    "tests/test_websearch_service.py::test_build_prompt_numbers_sources_and_keeps_question",
+    "tests/test_websearch_service.py::test_configured_with_key",
+    "tests/test_websearch_service.py::test_malformed_timeout_env_raises_websearch_error",
+    "tests/test_websearch_service.py::test_prompt_forbids_full_width_citations",
+    "tests/test_websearch_service.py::test_search_http_error_raises",
+    "tests/test_websearch_service.py::test_search_sends_bearer_and_query",
+    "tests/test_websearch_service.py::test_unconfigured_when_key_missing"
+  ],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/services/websearch.py",
+    "src/services/search_queries.py",
+    "src/services/web_research.py",
+    "src/api/chat.py"
+  ],
+  "inventory_files": [
+    "src/services/websearch.py",
+    "src/services/search_queries.py",
+    "src/services/web_research.py",
+    "src/api/chat.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": {},
+    "prototype_refs": {},
+    "modules": {}
+  }
+}

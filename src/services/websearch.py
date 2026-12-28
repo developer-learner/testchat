@@ -1,5 +1,6 @@
 """Tavily web search client (M25). Key from TAVILY_API_KEY; endpoint overridable via TAVILY_ENDPOINT for the sandboxed suite."""
 
+import datetime
 import json
 import logging
 import os
@@ -9,8 +10,8 @@ import urllib.request
 logger = logging.getLogger(__name__)
 
 DEFAULT_ENDPOINT = "https://api.tavily.com/search"
-MAX_SOURCES = 4
-MAX_CONTENT_CHARS = 2000
+MAX_SOURCES = 8
+MAX_CONTENT_CHARS = 4000
 
 
 class WebSearchError(Exception):
@@ -39,7 +40,11 @@ def search_web(query: str) -> list[dict]:
             f"invalid TAVILY_TIMEOUT_SECONDS: {raw_timeout!r}"
         ) from exc
 
-    payload = json.dumps({"query": query, "max_results": MAX_SOURCES}).encode("utf-8")
+    payload = json.dumps({
+        "query": query,
+        "max_results": MAX_SOURCES,
+        "include_raw_content": "text",
+    }).encode("utf-8")
     req = urllib.request.Request(
         endpoint,
         data=payload,
@@ -72,11 +77,15 @@ def search_web(query: str) -> list[dict]:
     sources: list[dict] = []
     for r in results[:MAX_SOURCES]:
         try:
+            content = str(r.get("content", ""))
+            raw = r.get("raw_content")
+            if isinstance(raw, str) and raw:
+                content = content + "\n" + raw
             sources.append(
                 {
                     "title": str(r.get("title", "")),
                     "url": str(r.get("url", "")),
-                    "content": str(r.get("content", ""))[:MAX_CONTENT_CHARS],
+                    "content": content[:MAX_CONTENT_CHARS],
                 }
             )
         except (KeyError, TypeError, ValueError) as exc:
@@ -87,7 +96,9 @@ def search_web(query: str) -> list[dict]:
 
 
 def build_prompt(message: str, sources: list[dict]) -> str:
+    today = datetime.date.today().isoformat()
     lines = [
+        f"Today is {today}.\n\n"
         "Web search results below. Cite as [1] or [2] — plain square brackets "
         "with a number, nothing else. Prefer the most specific/recent number "
         "from any source; if sources disagree, list both with citations.\n\n"

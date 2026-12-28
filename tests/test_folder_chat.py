@@ -63,7 +63,10 @@ def model(monkeypatch, httpserver: HTTPServer):
         requests: list[dict] = []
 
         def reply(request) -> Response:
-            requests.append(json.loads(request.data))
+            sent = json.loads(request.data)
+            if "SEARCH:" in str(sent["messages"][-1]["content"]):  # asks what to search the web for
+                return Response(_chunk({"content": "no idea"}) + "data: [DONE]\n\n", content_type="text/event-stream")
+            requests.append(sent)
             turn = turns[min(len(requests), len(turns)) - 1]
             text = _chunk({"content": turn}) + "data: [DONE]\n\n" if isinstance(turn, str) else _call_stream(turn)
             return Response(text, content_type="text/event-stream")
@@ -114,7 +117,7 @@ def test_chat_without_a_folder_is_unchanged(model):
 
 
 def test_folder_with_web_documents_and_history(folder, model, httpserver):
-    """AC-278: only the typed question goes to web search."""
+    """AC-278: without a query from the model, the typed question alone is searched."""
     requests = model([[("read_file", {"path": "lease.txt"})], "Done."])
     events = _ask(
         "Compare them", folder=str(folder), web=True,
