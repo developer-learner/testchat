@@ -11,9 +11,13 @@
       var thinkToggle = document.getElementById('think-toggle');
       var webToggle = document.getElementById('web-toggle');
       var webArmed = false;
+      function showWebArmed() {
+        webToggle.classList.toggle('active', webArmed);
+        webToggle.setAttribute('aria-pressed', String(webArmed));
+      }
       webToggle.addEventListener('click', function () {
         webArmed = !webArmed;
-        webToggle.classList.toggle('active', webArmed);
+        showWebArmed();
       });
       var modelSelect = document.getElementById('model-select');
       var newThreadBtn = document.getElementById('new-thread-btn');
@@ -93,7 +97,7 @@
           .then(function (d) {
             statusRam.textContent = 'RAM ' + d.ram_used_gb + '/' + d.ram_total_gb + ' GB';
             webToggle.disabled = !d.web_configured;
-            if (webToggle.disabled) { webArmed = false; webToggle.classList.remove('active'); }
+            if (webToggle.disabled) { webArmed = false; showWebArmed(); }
           })
           .catch(function () { statusRam.textContent = ''; });
       }
@@ -426,7 +430,7 @@
         } else {
           if (webArmed) bodyObj.web = true;
           webArmed = false;
-          webToggle.classList.remove('active');
+          showWebArmed();
         }
         var pendingSources = [];
         var pendingNotice = '';
@@ -865,6 +869,7 @@
       function applyThinking(on) {
         TC.showThinking = on;
         thinkToggle.classList.toggle('on', on);
+        thinkToggle.setAttribute('aria-pressed', String(on));
         container.classList.toggle('show-thinking', on);
       }
       thinkToggle.addEventListener('click', function () {
