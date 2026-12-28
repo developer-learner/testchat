@@ -4,7 +4,7 @@ import re
 
 # Not plain text, or text only to a program. Named so the refusal is clear.
 NOT_TEXT = frozenset(
-    ".7z .app .avi .bin .bmp .dll .dmg .doc .epub .exe .gif .gz .iso .key .mobi .mov .mp3 .mp4 "
+    ".7z .app .avi .bin .bmp .dll .dmg .doc .exe .gif .gz .iso .key .mov .mp3 .mp4 "
     ".numbers .odt .pages .pkg .ppt .pptx .rar .rtf .svgz .tar .tif .tiff .wav .xls .xlsb .zip".split()
 )
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
