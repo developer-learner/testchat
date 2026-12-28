@@ -1,0 +1,25 @@
+Create src/services/web_pages.py. It stores the web pages a search found, beside the chats, and loads them for follow-up questions. A page is a dict of strings with the keys title, url and content; plain dicts are agreed here, so no pydantic model. Two constants: UNUSED_DAYS is 7 and MAX_REMEMBERED_PAGES is 12.
+
+folder() gives the folder web-pages next to the chats file. The chats file is named by the environment variable TESTCHAT_DATA, or data/threads.json without it. Read the variable on every call.
+
+keep(pages) saves the list as one JSON file in that folder and returns its id: 32 random lowercase hex characters, also the file's name before .json. It makes the folder if needed, writes under a temporary name first and then renames, and calls forget_unused(). An empty list saves nothing and returns an empty string. Disk errors in saving go to the caller.
+
+forget_unused() removes page files older than UNUSED_DAYS that no chat uses. Work out the age in plain seconds. The chats files are everything beside the chats whose name starts with the chats file's name, backups included. Read each as plain text; do not take its contents apart. A page file is in use when its id stands anywhere in any of those texts. If one of them cannot be read, even because it is a folder, log a warning and remove nothing at all. Log every error you catch, also while clearing away a temporary file.
+
+load_recent(page_ids, limit) takes ids oldest search first; limit defaults to MAX_REMEMBERED_PAGES. It returns at most limit pages: the last id's pages first, in saved order, then those of the id before it. The same url comes once, from the newest search. Each page also gets two strings: search, the place of its id in page_ids, and page, its place in the saved list, both counted from 1. Skip an id that is not 32 hex characters, a missing file, and one that does not hold a JSON list.
+
+Write EXACTLY one file: src/services/web_pages.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+Reply with ONLY this, nothing before or after it:
+=== FILE: src/services/web_pages.py ===
+<the complete file content>
+=== END FILE ===
+Your reply's VERY FIRST line must be the === FILE: line — unless the brief
+cannot be done as written: then reply with exactly one line and nothing else,
+=== SPEC PROBLEM: <one sentence naming the problem> ===, which is always
+better than working around the brief and is never counted against you.
+Do not analyze,
+plan, or explain anything — every design decision is already made in the
+brief; transcribe it into working code immediately.
