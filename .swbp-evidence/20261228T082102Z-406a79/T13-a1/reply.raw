@@ -1,0 +1,13 @@
+<<<<<<< SEARCH
+  function refresh() {
+=======
+  function refresh() {
+    if (window.FileRoom) window.FileRoom.show();   // the room depends on the model
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+  return { refresh: refresh, loadSizes: loadSizes };
+=======
+  function sizeOf(id) { return sizes[id]; }
+
+  return { refresh: refresh, loadSizes: loadSizes, sizeOf: sizeOf };
+>>>>>>> REPLACE
