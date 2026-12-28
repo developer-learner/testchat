@@ -1,0 +1,26 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_ui_thinking.py::test_choice_survives_reload_and_new_chats[chromium]",
+    "tests/test_ui_thinking.py::test_off_is_an_outline_and_on_is_filled_in_every_theme[chromium]",
+    "tests/test_ui_thinking.py::test_thinking_shows_while_it_arrives[chromium]"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [],
+  "inventory_files": [
+    "src/static/app.js",
+    "src/static/style.css"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": [
+      "src/static/app.js",
+      "src/static/style.css"
+    ],
+    "prototype_refs": {},
+    "modules": {}
+  }
+}

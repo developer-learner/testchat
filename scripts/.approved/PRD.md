@@ -1011,3 +1011,11 @@ Outcome: the user sees at a glance whether the model may save in the folder. Req
 AC-361 is narrowed. The permission is shown by the padlock or pencil and the colour of the tag (AC-365), not by words. The rest stands.
 
 * **AC-365:** WHEN the user connects a folder, Testchat SHALL show it read-only with a padlock on the left of its name and the remove button on the right, and WHEN the user presses the padlock it SHALL show a pencil and give the whole tag the theme's strong colour, such that a chat that may save is told apart at a glance until the user presses again.
+
+## The thinking button (v162)
+
+Outcome: thinking text shows while it arrives, the button remembers its setting, and off no longer looks like on. Chosen by the CEO on 2026-12-28.
+
+* **AC-366:** WHILE a model is thinking and has not yet answered, WHEN the thinking button is on, Testchat SHALL show the thinking text below the "thinking..." placeholder as it arrives, such that pressing the button shows or hides it at once.
+* **AC-367:** WHEN the page is reloaded, Testchat SHALL keep the thinking button as the user last left it, such that it is also the same in every chat, and it is off until first pressed.
+* **AC-368:** WHILE the thinking button is off, Testchat SHALL show it as an outline without a fill, and WHILE it is on SHALL show it filled, such that the two are told apart in every theme, with the pointer on the button or away from it.
