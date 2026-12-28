@@ -1,0 +1,79 @@
+<<<<<<< SEARCH
+        var pendingSources = [];
+        var pendingNotice = '';
+=======
+        var pendingSources = [];
+        var pendingPages = '';
+        var pendingNotice = '';
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+              try {
+                var sd = JSON.parse(dataStr);
+                pendingSources = sd.sources || [];
+                pendingNotice = sd.notice || '';
+              } catch (err) { /* sources JSON parse failure — ignore, sources stay empty */ }
+=======
+              try {
+                var sd = JSON.parse(dataStr);
+                pendingSources = sd.sources || [];
+                pendingPages = typeof sd.pages === 'string' ? sd.pages : '';
+                pendingNotice = sd.notice || '';
+              } catch (err) { /* sources JSON parse failure — ignore, sources stay empty */ }
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+              if (pendingSources.length) am.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
+              const doneAt = storeReply(am);
+=======
+              if (pendingSources.length) am.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
+              if (pendingPages) am.pages = pendingPages;
+              const doneAt = storeReply(am);
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+                if (pendingSources.length) {
+                  errAssistant.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
+                }
+                const errAt = storeReply(errAssistant);
+=======
+                if (pendingSources.length) {
+                  errAssistant.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
+                }
+                if (pendingPages) errAssistant.pages = pendingPages;
+                const errAt = storeReply(errAssistant);
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+            if (pendingSources.length) {
+              caughtMsg.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
+            }
+            const caughtAt = storeReply(caughtMsg);
+=======
+            if (pendingSources.length) {
+              caughtMsg.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
+            }
+            if (pendingPages) caughtMsg.pages = pendingPages;
+            const caughtAt = storeReply(caughtMsg);
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+        // The server takes at most TC.HISTORY_LIMIT earlier messages (D-166): send
+        // the latest ones, starting with a question. The status line says so.
+        let recent = base.slice(-TC.HISTORY_LIMIT);
+        if (recent.length < base.length && recent[0].role === 'assistant') recent = recent.slice(1);
+        var bodyObj = { message: message, history: recent.map(function (m) { return { role: m.role, content: MD.stripThink(m.content) }; }) };
+        if (attachmentDocs.length > 0) {
+=======
+        // The server takes at most TC.HISTORY_LIMIT earlier messages (D-166): send
+        // the latest ones, starting with a question. The status line says so.
+        let recent = base.slice(-TC.HISTORY_LIMIT);
+        if (recent.length < base.length && recent[0].role === 'assistant') recent = recent.slice(1);
+        var bodyObj = { message: message, history: recent.map(function (m) { return { role: m.role, content: MD.stripThink(m.content) }; }) };
+        const pageIds = originalMessages
+          .filter(function (m) { return m.role === 'assistant' && typeof m.pages === 'string'; })
+          .map(function (m) { return m.pages; })
+          .slice(-100);
+        if (pageIds.length > 0) bodyObj.pages = pageIds;
+        if (attachmentDocs.length > 0) {
+>>>>>>> REPLACE
