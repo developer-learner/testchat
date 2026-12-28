@@ -6,6 +6,7 @@ captures/tavily-search.json (D-56): top-level results[] of
 {url, title, content, score, raw_content}.
 """
 import json
+from datetime import date
 
 import pytest
 from pytest_httpserver import HTTPServer
@@ -85,16 +86,29 @@ def test_search_sends_bearer_and_query(monkeypatch, httpserver: HTTPServer):
     assert body["query"] == "what is new today"
 
 
-def test_search_returns_at_most_four_sources(monkeypatch, httpserver: HTTPServer):
+def test_search_returns_at_most_eight_sources(monkeypatch, httpserver: HTTPServer):
     _setup_env(monkeypatch, httpserver)
     httpserver.expect_request("/search", method="POST").respond_with_json(
-        _tavily_payload(6)
+        _tavily_payload(10)
     )
     sources = search_web("q")
-    assert len(sources) == 4
+    assert len(sources) == 8
+    assert json.loads(httpserver.log[-1][0].data)["max_results"] == 8
     for s in sources:
         assert set(s.keys()) == {"title", "url", "content"}
         assert s["url"].startswith("https://example.org/")
+
+
+def test_page_text_follows_the_found_passage(monkeypatch, httpserver: HTTPServer):
+    """AC-387."""
+    _setup_env(monkeypatch, httpserver)
+    payload = _tavily_payload(2, content="the passage")
+    payload["results"][0]["raw_content"] = "the whole page"
+    httpserver.expect_request("/search", method="POST").respond_with_json(payload)
+    sources = search_web("q")
+    assert sources[0]["content"] == "the passage\nthe whole page"
+    assert sources[1]["content"] == "the passage"
+    assert json.loads(httpserver.log[-1][0].data)["include_raw_content"] == "text"
 
 
 def test_source_content_capped(monkeypatch, httpserver: HTTPServer):
@@ -103,7 +117,7 @@ def test_source_content_capped(monkeypatch, httpserver: HTTPServer):
         _tavily_payload(1, content="x" * 5000)
     )
     sources = search_web("q")
-    assert len(sources[0]["content"]) == 2000
+    assert len(sources[0]["content"]) == 4000
 
 
 def test_search_http_error_raises(monkeypatch, httpserver: HTTPServer):
@@ -168,3 +182,10 @@ def test_malformed_timeout_env_raises_websearch_error(monkeypatch):
     monkeypatch.setenv("TAVILY_TIMEOUT_SECONDS", "not-a-number")
     with pytest.raises(WebSearchError):
         search_web("q")
+
+
+def test_the_answer_knows_the_date():
+    """AC-389."""
+    prompt = build_prompt("what happened yesterday", [])
+    assert prompt.splitlines()[0] == f"Today is {date.today().isoformat()}."
+    assert prompt.endswith("what happened yesterday")

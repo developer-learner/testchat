@@ -1043,3 +1043,23 @@ AC-294: The limits are ten files and 25 MiB.
 * **AC-377:** IF the files need more than that room, Testchat SHALL say so and what to do, and refuse to send, such that the typed question and the files stay.
 * **AC-378:** WHEN a copied picture or file is pasted into the message box, Testchat SHALL attach it, a screenshot named by the time, and IF text was copied with it, Testchat SHALL paste only the text.
 * **AC-379:** WHEN a picture larger than 1 MiB is attached, Testchat SHALL show it, send it, and send it again with later questions, also after a reload.
+
+## Better web search (v164)
+
+Outcome: Testchat searches for what the user means, reads more of each page and looks again when the first pages fall short. Agreed with the CEO on 2026-12-28. Keeping pages for follow-up questions is a build of its own, next.
+
+AC-232: narrowed. The query is written from the user's own messages (AC-386), not only the question.
+AC-241: narrowed. The query is the question alone only when the model gives none (AC-381).
+AC-252: narrowed as AC-241.
+AC-278: narrowed as AC-241.
+
+* **AC-380:** WHEN a question is sent with web search on, Testchat SHALL ask the chat's own model for one or two search queries, giving it the question, the six most recent messages and today's date, and search for those instead of the typed words.
+* **AC-381:** IF the model gives no usable query, Testchat SHALL search for the typed question, shortened to 400 characters.
+* **AC-382:** WHEN two queries were searched, Testchat SHALL use the best pages of both in turn, each page once and at most eight.
+* **AC-383:** WHEN the first pages are in, Testchat SHALL ask the model once whether they answer the question, and IF it names another query SHALL search for it once and add at most four new pages.
+* **AC-384:** IF a search fails, Testchat SHALL go on with the others, and IF all of them fail it SHALL answer without the web and say that web search is unavailable.
+* **AC-385:** WHEN the web was searched, Testchat SHALL name the queries it used in the `sources` event, such that the page can show them.
+* **AC-386:** WHILE a chat's question comes with documents, images or a folder, Testchat SHALL write queries only from what the user typed, such that no file text, file name, folder name or earlier answer is part of the request for them.
+* **AC-387:** WHEN a page is found, Testchat SHALL give the model the found passage followed by the text of the page, up to 4000 characters in all.
+* **AC-388:** WHEN Testchat asks for a query, it SHALL tell the model to copy names, versions and numbers from the conversation exactly.
+* **AC-389:** WHEN the model answers from web pages, Testchat SHALL tell it today's date.
