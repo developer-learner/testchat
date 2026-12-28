@@ -1426,7 +1426,7 @@
       border-color: var(--accent);
     }
 
-    /* The thinking button in every theme: outline when off, filled when on.
+    /* The thinking button in every theme: dim outline when off, solid when on.
        The generic `.input-area button` fill outranked the rules above, so off
        looked like on. :where() keeps the matrix/phosphor versions stronger. */
     .input-area .think-toggle:where(#think-toggle),
@@ -1439,8 +1439,8 @@
       border-color: var(--accent);
     }
     .input-area .think-toggle:where(#think-toggle).on {
-      background: var(--toggle-on-bg);
-      color: var(--accent);
+      background: var(--accent);
+      color: var(--accent-contrast);
       border-color: var(--accent);
     }
 
