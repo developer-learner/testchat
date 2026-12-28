@@ -49,8 +49,94 @@ supplied (.measurement/assessment-v164.json: independent 4 of 4).
 2. Totals stated outright ("8 and then 4 gives 12").
 3. Tests that print what was found, not a cut-off list.
 
-## Ideas for Blueprint, not built
+## Changes in Blueprint, built 2026-12-28 (D-324)
 
 - Refuse at the hand-over a brief that names a file a later task changes (1).
 - Warn at the hand-over when a brief is over about 2,000 characters (7, 8).
 - Give the coder full expected and found values in place of "Use -v to get more diff" (10).
+
+# Remembering web pages (v165), jobs 46–48, 2026-12-28
+
+| # | Job | What failed | Main cause |
+|---|---|---|---|
+| 12 | 46 | Refused at the hand-over: a new file not declared, a required section missing. Nothing built. | TPM |
+| 13 | 47 | T22 failed 4 attempts: the brief gave a line that fixes the data folder at import, so tests wrote to a read-only place. | TPM |
+| 14 | 48 | T1 attempt 1: Qwen repeated three lines, the script did not parse. Fixed on attempt 2. | CODER |
+
+Job 48 passed. Authorship (assessment-v165.json): independent 2 (web_pages.py, answers.js),
+guided 2 (threads.py, chat.py), supplied 1 (app.js: all 9 compared lines stood in what Qwen was given).
+The briefs carried finished lines of code, against the words-only rule.
+
+Found in review, not covered by the tests:
+- Page numbers shift after a second search ([3] becomes [11]) and follow-up answers show no list of pages.
+- web_pages.forget_unused skips an unreadable chats file and then deletes pages still in use;
+  kept_files.py stops instead.
+
+Rebuild with words-only instructions, two faults fixed (web-pages-v165b):
+
+| # | Job | What failed | Main cause |
+|---|---|---|---|
+| 15 | 49 | Plan refused, nothing coded: one test file imported a module of a later task. The hand-over check did not catch it. | TPM (share: BLUEPRINT, late refusal) |
+| 16 | 50 | T22 attempt 1: an error skipped without a word (house rule). | CODER |
+| 17 | 50 | T22 attempt 2: behaviour right, two type mix-ups (text called a set, a number put in a date). | CODER |
+| 18 | 50 | T22 attempt 3: Qwen stopped, because the house rule "use pydantic for data" clashes with the agreed plain dicts. The brief did not say which wins. | TPM (share: BLUEPRINT, a type slip should get one plain retry before the planner) |
+| 19 | 51 | T22 attempt 1: the same skipped error again. | CODER |
+| 20 | 51 | T22 attempts 2 and 3: Qwen looked only at normal files; the test uses a folder as the unreadable one, which the brief did not say. | TPM |
+| 21 | 51 | T12 attempt 1: used a name before it was set. | CODER |
+| 22 | 51 | T1 failed 4 attempts: "pages, the id" was read as a list, or as an entry named id. The brief did not state the value's shape. The planner's revision did not see it. | TPM |
+
+Found by reading job 51's code, not by its tests (tests added since): remembered pages were left out
+in chats with a connected folder, and were added on top of a new search.
+| 23 | 52 | T22 attempt 1: the skipped error, third time. | CODER |
+| 24 | 52 | T12 attempts 1 and 3: used names before they were set. | CODER |
+| 25 | 52 | T12 attempts 2 and 4: put the id in a list. The same unclear wording as 22, corrected in one file only. | TPM |
+| 26 | 53 | T22 attempts 1 to 3: clean-up rule wrong twice, then a type mix-up. Passed on attempt 4. | CODER |
+| 27 | 53 | T12 attempt 1: kept the short list for the screen (no page text) instead of the full sources. My sentence put the two lists side by side. | TPM (share: CODER) |
+| 28 | 53 | T12 attempts 2 to 4: repaired the wrong place, following a wrong diagnosis by the planner. | BLUEPRINT (planner), share CODER |
+
+Root cause behind 25, 27 and 28: the instructions declared chat.py as depending on threads.py only, so
+Qwen was never shown web_pages.py and followup_prompt.py, the two files it had to call. TPM.
+Not yet corrected.
+
+One build with another coder, at the CEO's request: Qwen 3.8 27B (MTPLX :8002), coder and planner. Job 54, 2026-12-28.
+Usual coder (Qwen4 35B A3B) put back afterwards. The missing link from the note above was corrected first, but the
+build never reached chat.py, so that correction is untested.
+
+| # | Job | What failed | Main cause |
+|---|---|---|---|
+| 29 | 54 | T22 attempt 1: searches numbered from the newest, against the brief. Corrected on attempt 2. | CODER (27B) |
+| 30 | 54 | T22, final code: looked for ids under an invented entry "page_ids" in the chats file. The brief says "appears in no chats file", not that the id may stand anywhere in its text. | TPM, share CODER (27B) |
+| 31 | 54 | T22, final code: skipped anything that is not a normal file, though the brief says that must stop the clean-up. | CODER (27B) |
+
+The clean-up rule in T22 has now tripped both models. The 35B passed the file on attempts 4, 2 and 4 in jobs 51, 52, 53.
+| 32 | 54 | The 27B was also seated as planner, a role it is not meant for (user). Its one diagnosis was wrong, before the last tries. | TPM (setup) |
+
+Job 55, 2026-12-28 (night manager runs it, Claude TPM, Qwen4 35B coder and planner): PASSED, full suite green, 0 planner calls.
+Two changes made the difference: the clean-up rule says to read the chats as plain text, and chat.py is declared as
+depending on the two files it calls.
+
+| # | Job | What failed | Main cause |
+|---|---|---|---|
+| 33 | 55 | T22 attempt 1: clean-up went on after an unreadable file. Fixed on attempt 2. | CODER |
+| 34 | 55 | T12 attempt 1: overlapping edit blocks, nothing written. Fixed on attempt 2. | CODER |
+| 35 | 55 | T1 attempt 1: sent the pages of the edited-away reply. Fixed on attempt 2. | CODER |
+
+CORRECTION to the authorship figures above. Measured against the instructions alone, lines standing in them:
+job 48: web_pages 6 of 111, threads 3 of 4, chat 7 of 14, answers 0 of 1, app.js 2 of 9 (not 9 of 9).
+job 55: 3 of 202 in all. authorship.py counts the coder's own earlier attempt as "given" when a file needs a retry,
+so it called app.js "supplied" in both jobs. BLUEPRINT fault, not yet fixed.
+
+Known limit: 12 pages in all. A search that brings 12 pages pushes every earlier page out.
+
+## Reassessment of rows 15 to 35, 2026-12-28 (asked for by the user)
+
+Eight rows named the TPM first. Four stand (15, 25, 27, 32). Rows 18 and 22 are BLUEPRINT: a house rule clashed with
+the agreed data, and the coder is never shown the agreed data definitions, which did say "id, 32 characters".
+Row 30 is CODER: it invented an entry. Row 20 is unclear. New count: CODER 13, TPM 4, BLUEPRINT 3, unclear 1.
+Coder slips are the most frequent but mostly repaired on the next try. What stopped builds was mainly TPM and Blueprint.
+
+- The planner was asked 7 times and answered "the instructions are wrong" 7 times. In the 5 that could be checked
+  against the code (jobs 50, 51 T1, 52, 53 T12, 54) it did not name the real cause once.
+- The words-only briefs also dropped the types of inputs and results. Those are interface, not implementation. Job 48 had
+  them and its first file passed at once; jobs 50 to 52 failed on types and on text against list.
+- The clean-up rule already existed, tested, in kept_files.py. A second version was ordered instead of sharing it.
