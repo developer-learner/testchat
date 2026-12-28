@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-28 — The thinking button (v162)
+
+- **CEO request:** thinking text shows while it arrives and the button keeps its setting. The CEO also
+  saw that off looked like on; true in eight of the ten themes.
+- **Built direct** (PR 28, live), then ratified: `AC-366` to `AC-368`, 3 new tests that fail on the old
+  version. The colour test walks all ten themes, because the class alone hid the fault.
+
 ## 2026-12-27 — The folder tag shows write access (v161)
 
 - **CEO request:** no words in the tag. A folder is read-only when added; an icon on the left of its
@@ -1476,3 +1483,7 @@ fallback; Vortex is primary when configured. Frozen tests stayed unchanged.
 ## Results
 
   Full frozen TPM suite green against spec v161 (on-demand regression check, D-112). Feature built and validated.
+
+## Results
+
+  Full frozen TPM suite green against spec v162 (on-demand regression check, D-112). Feature built and validated.
