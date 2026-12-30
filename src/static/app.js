@@ -108,6 +108,7 @@
 
       // Bubble helpers
       function appendBubble(text, type, forceScroll) {
+        noteScroll();
         var bubble = document.createElement('div');
         bubble.className = 'chat-bubble ' + type;
         bubble.textContent = text;
@@ -131,12 +132,18 @@
       container.addEventListener('scroll', noteScroll);
 
       function scrollToBottom(force) {
-        noteScroll();
         if (force) following = true;
         if (!following) return;
         container.scrollTop = container.scrollHeight;
         lastTop = container.scrollTop;
       }
+
+      container.addEventListener('load', function (e) {
+        if (e.target && e.target.tagName === 'IMG' && following) {
+          container.scrollTop = container.scrollHeight;
+          lastTop = container.scrollTop;
+        }
+      }, true);
 
       function renderReply(bubble, text, live) {
         // Qwen/Alibaba models emit citations as 【N†anchor】; normalize to [N]
@@ -337,7 +344,11 @@
         replyBubble.setAttribute('data-testid', 'msg-assistant');
         replyBubble.textContent = drawing ? 'Drawing…' : 'thinking...';
         if (drawing) statusTps.textContent = '';
-        if (!again) container.appendChild(replyBubble);
+        if (!again) {
+          noteScroll();
+          container.appendChild(replyBubble);
+          scrollToBottom(true);
+        }
         // Switching away wipes the container; keep a handle so switching back
         // mid-stream can re-attach the live reply instead of orphaning it. The
         // user message is already in the thread and renders from there.
@@ -384,13 +395,14 @@
           setTimeout(function () {
             renderQueued = false;
             if (streamEnded) return;
-            renderReply(replyBubble, replyText, true);
-            if (steps && steps.length) window.FolderSteps.show(replyBubble, steps);
-            // Only auto-scroll when the stream's thread is the one on screen.
-            // A background stream must never yank a past chat back to the
-            // bottom.
             if (currentThread.id === TC.activeThreadId) {
+              noteScroll();
+              renderReply(replyBubble, replyText, true);
+              if (steps && steps.length) window.FolderSteps.show(replyBubble, steps);
               scrollToBottom();
+            } else {
+              renderReply(replyBubble, replyText, true);
+              if (steps && steps.length) window.FolderSteps.show(replyBubble, steps);
             }
           }, 30);
         }
@@ -459,9 +471,11 @@
           if (response.status === 409) {
             streamEnded = true;
             if (isEdit) undoEdit('Model unavailable. Reload it or select another model.');
+            if (currentThread.id === TC.activeThreadId) noteScroll();
             replyBubble.className = 'chat-bubble error';
             replyBubble.setAttribute('data-testid', 'msg-error');
             replyBubble.textContent = 'Model unavailable. Reload it or select another model.';
+            if (currentThread.id === TC.activeThreadId) scrollToBottom();
             Threads.persistThreads();
             if (window.Catalog && window.Catalog.refreshModels) window.Catalog.refreshModels();
             return;
@@ -532,8 +546,14 @@
               if (pendingSources.length) am.sources = pendingSources.map(function (s) { return { title: s.title, url: s.url }; });
               if (pendingPages) am.pages = pendingPages;
               const doneAt = storeReply(am);
-              if (pendingSources.length || pendingNotice) setTimeout(function () { Threads.addSources(replyBubble, pendingSources, pendingNotice); }, 0);
+              if (currentThread.id === TC.activeThreadId) noteScroll();
+              if (pendingSources.length || pendingNotice) setTimeout(function () {
+                if (currentThread.id === TC.activeThreadId) noteScroll();
+                Threads.addSources(replyBubble, pendingSources, pendingNotice);
+                if (currentThread.id === TC.activeThreadId) scrollToBottom();
+              }, 0);
               renderReply(replyBubble, replyText);
+              if (currentThread.id === TC.activeThreadId) scrollToBottom();
               if (picture) window.Pictures.show(replyBubble, am);
               Threads.addBubbleChrome(replyBubble, MD.stripThink(replyText), now, streamModel || '', doneAt);
               window.FolderSteps.show(replyBubble, steps);
@@ -568,20 +588,28 @@
                 }
                 if (pendingPages) errAssistant.pages = pendingPages;
                 const errAt = storeReply(errAssistant);
+                if (currentThread.id === TC.activeThreadId) noteScroll();
                 renderReply(replyBubble, replyText);
                 Threads.addBubbleChrome(replyBubble, errPartial, errNow, streamModel || '', errAt);
                 window.FolderSteps.show(replyBubble, steps);
                 window.Answers.show(replyBubble, currentThread, currentThread.messages[errAt]);
+                if (currentThread.id === TC.activeThreadId) scrollToBottom();
                 if (pendingSources.length || pendingNotice) {
-                  setTimeout(function () { Threads.addSources(replyBubble, pendingSources, pendingNotice); }, 0);
+                  setTimeout(function () {
+                    if (currentThread.id === TC.activeThreadId) noteScroll();
+                    Threads.addSources(replyBubble, pendingSources, pendingNotice);
+                    if (currentThread.id === TC.activeThreadId) scrollToBottom();
+                  }, 0);
                 }
                 // Only surface the transient error bubble if the stream's
                 // thread is on screen — never inject it into another thread.
                 if (replyBubble.parentNode) appendBubble(errMsg, 'error');
               } else {
                 if (isEdit) undoEdit(errMsg);
+                if (currentThread.id === TC.activeThreadId) noteScroll();
                 replyBubble.className = 'chat-bubble error';
                 replyBubble.textContent = errMsg;
+                if (currentThread.id === TC.activeThreadId) scrollToBottom();
               }
               Threads.persistThreads();
             }
@@ -638,19 +666,27 @@
             }
             if (pendingPages) caughtMsg.pages = pendingPages;
             const caughtAt = storeReply(caughtMsg);
+            if (currentThread.id === TC.activeThreadId) noteScroll();
             renderReply(replyBubble, replyText);
             Threads.addBubbleChrome(replyBubble, caughtPartial, caughtNow, streamModel || '', caughtAt);
             window.FolderSteps.show(replyBubble, steps);
             window.Answers.show(replyBubble, currentThread, currentThread.messages[caughtAt]);
+            if (currentThread.id === TC.activeThreadId) scrollToBottom();
             if (pendingSources.length || pendingNotice) {
-              setTimeout(function () { Threads.addSources(replyBubble, pendingSources, pendingNotice); }, 0);
+              setTimeout(function () {
+                if (currentThread.id === TC.activeThreadId) noteScroll();
+                Threads.addSources(replyBubble, pendingSources, pendingNotice);
+                if (currentThread.id === TC.activeThreadId) scrollToBottom();
+              }, 0);
             }
             if (!isAbort && replyBubble.parentNode) appendBubble(FALLBACK_REPLY, 'error');
           } else if (isAbort) {
             if (replyBubble.parentNode) replyBubble.parentNode.removeChild(replyBubble);
           } else {
+            if (currentThread.id === TC.activeThreadId) noteScroll();
             replyBubble.className = 'chat-bubble error';
             replyBubble.textContent = FALLBACK_REPLY;
+            if (currentThread.id === TC.activeThreadId) scrollToBottom();
           }
           Threads.persistThreads();
         })
@@ -679,7 +715,10 @@
             if (last && last.role === 'user' && userBubble) window.Answers.show(userBubble, currentThread, last);
           }
           // After the last pieces (sources, buttons) are in place too.
-          if (!again && currentThread.id === TC.activeThreadId) setTimeout(scrollToBottom, 0);
+          if (!again && currentThread.id === TC.activeThreadId) setTimeout(function () {
+            if (currentThread.id === TC.activeThreadId) noteScroll();
+            if (currentThread.id === TC.activeThreadId) scrollToBottom();
+          }, 0);
           sendBtn.type = 'submit';
           sendBtn.textContent = 'Send';
           sendBtn.classList.remove('stop');
@@ -740,10 +779,14 @@
 
       function rerenderInPlace() {
         const top = container.scrollTop;
+        const savedFollowing = following;
+        const savedLastTop = lastTop;
         rerenderActive();
         // Not new messages, so no entrance animation.
         container.querySelectorAll('.chat-bubble').forEach(function (b) { b.style.animation = 'none'; });
         container.scrollTop = top;
+        following = savedFollowing;
+        lastTop = savedLastTop;
       }
 
       function rerenderActive() {
@@ -891,6 +934,7 @@
       window.App = {
         appendBubble: appendBubble,
         pollStatus: pollStatus,
+        scrollToBottom: scrollToBottom,
         rerenderInPlace: rerenderInPlace,
         copyText: function (text) { copyToClipboard(text, document.createElement('span')); },
         askAgain: function (thread, question, reply, model) {
