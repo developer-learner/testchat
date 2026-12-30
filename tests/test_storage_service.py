@@ -328,3 +328,31 @@ def test_failed_folder_flush_is_logged_not_reported(tmp_path, monkeypatch, caplo
         save_snapshot(SAMPLE)
     assert load_snapshot() == SAMPLE
     assert "folder flush refused" in caplog.text
+
+
+def test_load_and_save_snapshot_read_file_once(tmp_path, monkeypatch):
+    """AC-424: load_snapshot and save_snapshot each read the snapshot file at most once."""
+    import builtins
+
+    path = _use(tmp_path, monkeypatch)
+    save_snapshot(SAMPLE)
+
+    real_open = builtins.open
+    read_opens: list[str] = []
+
+    def counting_open(file, mode="r", *args, **kwargs):
+        if isinstance(file, (str, os.PathLike)) and os.fspath(file) == str(path) and mode in ("r", "rt"):
+            read_opens.append(mode)
+        return real_open(file, mode, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "open", counting_open)
+
+    read_opens.clear()
+    got = load_snapshot(validator=lambda data: isinstance(data, dict))
+    assert got == SAMPLE
+    assert len(read_opens) == 1, f"load_snapshot read snapshot {len(read_opens)} times (expected 1)"
+
+    read_opens.clear()
+    save_snapshot(SAMPLE)
+    assert len(read_opens) == 1, f"save_snapshot read snapshot {len(read_opens)} times (expected 1)"
+    assert json.loads(path.read_text())["revision"] == 2

@@ -1315,6 +1315,35 @@
         }
       }
     },
+    "172": {
+      "closing_report": "required",
+      "tasks": {
+        "T47": {
+          "accepted_by": {
+            "file_sha256": "7e197a4b047ef6a1355e6d8497d20a1c563d43878c8032c5dc13dd08de9c456f",
+            "how": "ran",
+            "smoke": false,
+            "spec": 172,
+            "tests": 3
+          },
+          "file": "src/services/web_pages.py",
+          "file_sha256": "7e197a4b047ef6a1355e6d8497d20a1c563d43878c8032c5dc13dd08de9c456f",
+          "fingerprint": "64ea76df76992ec74b4a426152d92fae01ebcec6e3ca29fa175d4a2bf7f0f9ef"
+        },
+        "T48": {
+          "accepted_by": {
+            "file_sha256": "86c14f22fc2634d81dccbfd41c744d818f61863f278a67de084efeee80e2ddef",
+            "how": "ran",
+            "smoke": false,
+            "spec": 172,
+            "tests": 4
+          },
+          "file": "src/services/storage.py",
+          "file_sha256": "86c14f22fc2634d81dccbfd41c744d818f61863f278a67de084efeee80e2ddef",
+          "fingerprint": "5e54bedb204edf26877e25b3e784ae94ce2c6dfdcc88cff7a522a5d6105a7eb1"
+        }
+      }
+    },
     "77": {
       "tasks": {
         "T1": {

@@ -388,3 +388,31 @@ def test_disk_error_while_keeping_pages_does_not_break_web_search(monkeypatch, h
     assert "pages" not in src_event
     assert len(src_event["sources"]) == 2
     assert any(name == "token" for name, _ in events)
+
+
+def test_forget_unused_skips_reading_chats_when_no_old_pages(monkeypatch, tmp_path):
+    """AC-423: when no cached page is older than 7 days, forget_unused reads zero chat files."""
+    from pathlib import Path
+
+    chats = tmp_path / "threads.json"
+    backup = tmp_path / "threads.json.bak"
+    chats.write_text('{"threads": []}', encoding="utf-8")
+    backup.write_text('{"threads": []}', encoding="utf-8")
+    monkeypatch.setenv("TESTCHAT_DATA", str(chats))
+
+    keep([_page(1)])
+
+    read_targets: list[str] = []
+    real_read_text = Path.read_text
+
+    def spy_read_text(self, *args, **kwargs):
+        if self.parent == tmp_path and self.name.startswith("threads"):
+            read_targets.append(self.name)
+        return real_read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", spy_read_text)
+
+    forget_unused()
+    keep([_page(2)])
+
+    assert read_targets == [], f"expected zero chat-file reads when no old pages exist, got {read_targets}"

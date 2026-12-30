@@ -1,0 +1,82 @@
+<<<<<<< SEARCH
+def load_snapshot(validator=None) -> list[dict]:
+    path = _data_path()
+    with _lock:
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                raw = f.read()
+        except FileNotFoundError:
+            return []
+        except (OSError, ValueError):
+            _quarantine_corrupt(path, must_succeed=False)
+            return []
+        try:
+            data = json.loads(raw)
+        except (json.JSONDecodeError, ValueError):
+            _quarantine_corrupt(path, must_succeed=False)
+            return []
+        if validator is not None:
+            try:
+                result = validator(data)
+            except ValueError:
+                result = False
+            if result is False:
+                _quarantine_corrupt(path, must_succeed=False)
+                return []
+    threads, _revision = load_versioned_snapshot()
+    return threads
+=======
+def load_snapshot(validator=None) -> list[dict]:
+    path = _data_path()
+    with _lock:
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                raw = f.read()
+        except FileNotFoundError:
+            return []
+        except (OSError, ValueError):
+            _quarantine_corrupt(path, must_succeed=False)
+            return []
+        try:
+            data = json.loads(raw)
+        except (json.JSONDecodeError, ValueError):
+            _quarantine_corrupt(path, must_succeed=False)
+            return []
+        if validator is not None:
+            try:
+                result = validator(data)
+            except ValueError:
+                result = False
+            if result is False:
+                _quarantine_corrupt(path, must_succeed=False)
+                return []
+        if isinstance(data, list):
+            return data
+        if isinstance(data, dict):
+            return _extract_threads(data)
+        _quarantine_corrupt(path, must_succeed=False)
+        return []
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+def save_snapshot(threads: list[dict]) -> None:
+    with _lock:
+        path = _data_path()
+        data = _read_any(path)
+        current = 0
+        if isinstance(data, dict):
+            rev = data.get("revision")
+            if isinstance(rev, int) and rev >= 0:
+                current = rev
+        _save_versioned_snapshot_locked(threads, current)
+=======
+def save_snapshot(threads: list[dict]) -> None:
+    with _lock:
+        path = _data_path()
+        data = _read_any(path)
+        current = 0
+        if isinstance(data, dict):
+            rev = data.get("revision")
+            if isinstance(rev, int) and rev >= 0:
+                current = rev
+        _write_threads_locked(path, threads, current + 1)
+>>>>>>> REPLACE

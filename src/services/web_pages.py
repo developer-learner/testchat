@@ -76,6 +76,32 @@ def forget_unused() -> None:
     """
     cutoff = time.time() - UNUSED_DAYS * 86400
 
+    pages_dir = folder()
+    try:
+        entries = list(pages_dir.iterdir())
+    except FileNotFoundError:
+        return
+    except Exception as exc:
+        logger.warning("Cannot list pages directory %s: %s", pages_dir, exc)
+        return
+
+    expired: List[Path] = []
+    for entry in entries:
+        if not entry.name.endswith(".json"):
+            continue
+        try:
+            if entry.stat().st_mtime >= cutoff:
+                continue
+            if not entry.is_file():
+                continue
+        except OSError as exc:
+            logger.warning("Cannot stat %s: %s", entry, exc)
+            continue
+        expired.append(entry)
+
+    if not expired:
+        return
+
     chats_path = _chats_file()
     chats_dir = chats_path.parent
     prefix = chats_path.stem
@@ -95,27 +121,7 @@ def forget_unused() -> None:
         logger.warning("Cannot list directory %s: %s", chats_dir, exc)
         return
 
-    pages_dir = folder()
-    try:
-        entries = list(pages_dir.iterdir())
-    except FileNotFoundError:
-        return
-    except Exception as exc:
-        logger.warning("Cannot list pages directory %s: %s", pages_dir, exc)
-        return
-
-    for entry in entries:
-        if not entry.name.endswith(".json"):
-            continue
-        try:
-            if entry.stat().st_mtime >= cutoff:
-                continue
-            if not entry.is_file():
-                continue
-        except OSError as exc:
-            logger.warning("Cannot stat %s: %s", entry, exc)
-            continue
-
+    for entry in expired:
         file_id = entry.stem
         if any(file_id in text for text in chat_texts):
             continue
