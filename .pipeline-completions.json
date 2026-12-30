@@ -1286,6 +1286,35 @@
         }
       }
     },
+    "171": {
+      "closing_report": "required",
+      "tasks": {
+        "T45": {
+          "accepted_by": {
+            "file_sha256": "f82cf498345d8dfa810d2ddf1447b401fec2d51d7aa5669b5f6df99b2b3f2e52",
+            "how": "ran",
+            "smoke": false,
+            "spec": 171,
+            "tests": 4
+          },
+          "file": "src/services/mobi_file.py",
+          "file_sha256": "f82cf498345d8dfa810d2ddf1447b401fec2d51d7aa5669b5f6df99b2b3f2e52",
+          "fingerprint": "5daba9957e96f6ff64e9f062ca1da26cf08aafdeeebdd25ec516b85a1f02ba74"
+        },
+        "T46": {
+          "accepted_by": {
+            "file_sha256": "4512cc139de5d7f5fb63ad992316ae27b118d84bdb6cc5e0a08f9ed202513e6d",
+            "how": "ran",
+            "smoke": false,
+            "spec": 171,
+            "tests": 1
+          },
+          "file": "src/main.py",
+          "file_sha256": "4512cc139de5d7f5fb63ad992316ae27b118d84bdb6cc5e0a08f9ed202513e6d",
+          "fingerprint": "f7fd2ba0767ff8b89efb9686d0afb20915b9e156ee0e3671fcba752d4b7a6996"
+        }
+      }
+    },
     "77": {
       "tasks": {
         "T1": {
