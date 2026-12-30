@@ -1,0 +1,26 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_mobi_file.py::test_mobi_limit_checks_extracted_text_not_raw_html",
+    "tests/test_mobi_file.py::test_mobi_palmdoc_header_reserved_and_upfront_drm",
+    "tests/test_same_origin.py::test_same_origin_blocks_cross_origin_mutations_and_allows_local"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/services/mobi_file.py",
+    "src/main.py"
+  ],
+  "inventory_files": [
+    "src/services/mobi_file.py",
+    "src/main.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": {},
+    "prototype_refs": {},
+    "modules": {}
+  }
+}

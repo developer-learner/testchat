@@ -1,27 +1,30 @@
 {
   "version": 1,
-  "erd_version": 170,
+  "erd_version": 171,
   "tasks": [
     {
-      "id": "T43",
-      "file": "src/static/app.js",
+      "id": "T45",
+      "file": "src/services/mobi_file.py",
       "depends_on": [],
-      "brief": "Edit `src/static/app.js` so auto-scrolling stays attached during streaming without losing manual scroll-up detection.\n\nStop calling `noteScroll` from inside `scrollToBottom`. Instead, call `noteScroll` immediately before DOM mutations that grow the active thread's chat container: at the beginning of `appendBubble`, before throttled live `renderReply` updates, before HTTP 409 error updates, before `done` event rendering and its deferred `Threads.addSources` callback, before `error` event bubble updates, before `catch` handler rendering and deferred `Threads.addSources` callbacks, and inside the `finally` deferred scroll callback. Only run these pre-mutation scroll checks and post-mutation `scrollToBottom` calls when the stream belongs to the active thread.\n\nWhen appending a new live reply bubble (not an ask-again replacement), call `scrollToBottom` with force enabled right after appending the bubble. Add a capture-phase `load` event listener on the chat container so that when an image element finishes loading while `following` is true, the container scrolls to the bottom. In `rerenderInPlace`, save the `following` flag before rerendering and restore both `following` and `lastTop` after restoring `scrollTop`. Expose `scrollToBottom` on `window.App`.",
+      "brief": "Edit `src/services/mobi_file.py` to fix two defects in MOBI extraction.\n\nFirst, in `_validate_palmdb`, unpack the 16-byte big-endian PalmDOC header at `record0_offset` as seven fields: 16-bit unsigned compression, 16-bit unsigned unused, 32-bit unsigned text length, 16-bit unsigned record count, 16-bit unsigned record size, 16-bit unsigned encryption type, and 16-bit unsigned reserved (16 bytes total, not 20 bytes). Keep all existing length, signature, record-table, `MAX_EXPANDED`, and non-zero encryption type checks unchanged.\n\nSecond, in `_process_extracted_file`, compare the UTF-8 encoded byte length of the extracted plain text (after `html_to_text`) against `limit` rather than comparing the raw HTML byte length against `limit`. Keep the raw HTML `MAX_EXPANDED` check, decoding fallbacks, blank-text check, `.epub` delegation, and temporary-directory cleanup unchanged.",
       "contracts": [],
       "tests": [
-        "tests/test_ui_autoscroll.py::test_ui_autoscroll_follows_tall_stream[chromium]"
+        "tests/test_mobi_file.py::test_mobi_drm_damaged_bomb_and_oversized_rejected",
+        "tests/test_mobi_file.py::test_mobi_extracts_unicode_strips_scripts_and_cleans_tempdir",
+        "tests/test_mobi_file.py::test_mobi_limit_checks_extracted_text_not_raw_html",
+        "tests/test_mobi_file.py::test_mobi_palmdoc_header_reserved_and_upfront_drm"
       ]
     },
     {
-      "id": "T44",
-      "file": "src/static/threads.js",
+      "id": "T46",
+      "file": "src/main.py",
       "depends_on": [
-        "T43"
+        "T45"
       ],
-      "brief": "Edit `src/static/threads.js` so rendering an active thread and starting a new thread keep the chat container's follow state synchronized.\n\nAt the end of `renderActiveThread`, call `window.App.scrollToBottom` with force enabled when available, falling back to setting `container.scrollTop` to `container.scrollHeight`. In `startNewThread`, right after toggling the `show-thinking` class on the chat container, call `window.App.scrollToBottom` with force enabled when available.",
+      "brief": "Edit `src/main.py` to add an HTTP middleware function `same_origin_guard` decorated with `@app.middleware(\"http\")` immediately below `no_stale_static`, without changing existing routers, `no_stale_static`, or `TrustedHostMiddleware`.\n\nImport `urlparse` from `urllib.parse` and `JSONResponse` from `fastapi.responses`. Inside `same_origin_guard(request: Request, call_next) -> Response`, check whether `request.method` is one of `POST`, `PUT`, `DELETE`, or `PATCH` and `request.url.path` starts with `/api/`. If so: when the `origin` request header is present, parse it with `urlparse` and return a 403 `JSONResponse` if the scheme is not `http` or `https` or the hostname is not `localhost`, `127.0.0.1`, or `testserver`; when `origin` is absent and the `sec-fetch-site` header (lowercased and stripped) equals `cross-site`, return a 403 `JSONResponse`. For all other requests, return `await call_next(request)`.",
       "contracts": [],
       "tests": [
-        "tests/test_ui_autoscroll.py::test_ui_autoscroll_resets_follow_on_new_thread[chromium]"
+        "tests/test_same_origin.py::test_same_origin_blocks_cross_origin_mutations_and_allows_local"
       ]
     }
   ]

@@ -1,0 +1,12 @@
+model=Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit
+call_id=chatcmpl-8fe37586
+role=coder
+outcome=ok
+finish_reason=stop
+latency_ms=3803
+prompt_ms=
+ttft_ms=
+prompt_tokens=3511
+completion_tokens=306
+total_tokens=3817
+ts=2026-12-30T09:23:48Z
