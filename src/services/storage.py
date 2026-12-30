@@ -137,8 +137,12 @@ def load_snapshot(validator=None) -> list[dict]:
             if result is False:
                 _quarantine_corrupt(path, must_succeed=False)
                 return []
-    threads, _revision = load_versioned_snapshot()
-    return threads
+        if isinstance(data, list):
+            return data
+        if isinstance(data, dict):
+            return _extract_threads(data)
+        _quarantine_corrupt(path, must_succeed=False)
+        return []
 
 
 def _read_threads_for_write(path: str) -> tuple[list[dict], int]:
@@ -310,7 +314,7 @@ def save_snapshot(threads: list[dict]) -> None:
             rev = data.get("revision")
             if isinstance(rev, int) and rev >= 0:
                 current = rev
-        _save_versioned_snapshot_locked(threads, current)
+        _write_threads_locked(path, threads, current + 1)
 
 
 def quarantine_files() -> list[str]:
