@@ -1,0 +1,18 @@
+<<<<<<< SEARCH
+    if (thread) {
+      renderThreadMessages(thread);
+      restoreThreadModelState(thread);
+      highlightSearchHits();
+    }
+=======
+    if (thread) {
+      renderThreadMessages(thread);
+      restoreThreadModelState(thread);
+      highlightSearchHits();
+      if (window.App && typeof window.App.scrollToBottom === 'function') {
+        window.App.scrollToBottom(true);
+      } else {
+        container.scrollTop = container.scrollHeight;
+      }
+    }
+>>>>>>> REPLACE
