@@ -50,7 +50,7 @@ def _validate_palmdb(data: bytes) -> None:
         _record_size,
         encryption_type,
         _reserved,
-    ) = struct.unpack_from(">HHIIHH4s", data, record0_offset)
+    ) = struct.unpack_from(">HHIHHHH", data, record0_offset)
 
     if text_length > MAX_EXPANDED:
         raise ValueError(

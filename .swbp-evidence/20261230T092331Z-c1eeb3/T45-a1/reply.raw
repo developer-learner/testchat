@@ -1,0 +1,21 @@
+<<<<<<< SEARCH
+    (
+        compression,
+        _unused,
+        text_length,
+        _record_count,
+        _record_size,
+        encryption_type,
+        _reserved,
+    ) = struct.unpack_from(">HHIIHH4s", data, record0_offset)
+=======
+    (
+        compression,
+        _unused,
+        text_length,
+        _record_count,
+        _record_size,
+        encryption_type,
+        _reserved,
+    ) = struct.unpack_from(">HHIHHHH", data, record0_offset)
+>>>>>>> REPLACE
