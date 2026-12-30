@@ -1,0 +1,25 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_storage_service.py::test_load_and_save_snapshot_read_file_once",
+    "tests/test_web_pages.py::test_forget_unused_skips_reading_chats_when_no_old_pages"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/services/web_pages.py",
+    "src/services/storage.py"
+  ],
+  "inventory_files": [
+    "src/services/web_pages.py",
+    "src/services/storage.py"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": {},
+    "prototype_refs": {},
+    "modules": {}
+  }
+}

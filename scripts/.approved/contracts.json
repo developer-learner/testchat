@@ -1,14 +1,14 @@
 {
   "files": [
-    "src/services/mobi_file.py",
-    "src/main.py"
+    "src/services/web_pages.py",
+    "src/services/storage.py"
   ],
   "changed_files": [
-    "src/services/mobi_file.py",
-    "src/main.py"
+    "src/services/web_pages.py",
+    "src/services/storage.py"
   ],
   "no_edit_files": [],
-  "erd_version": 171,
+  "erd_version": 172,
   "entry_points": [
     "src.main:app",
     "src.services.llm",
@@ -75,11 +75,13 @@
     "src.services.plain_text"
   ],
   "test_mapping": {
-    "tests/test_mobi_file.py::test_mobi_extracts_unicode_strips_scripts_and_cleans_tempdir": "src/services/mobi_file.py",
-    "tests/test_mobi_file.py::test_mobi_drm_damaged_bomb_and_oversized_rejected": "src/services/mobi_file.py",
-    "tests/test_mobi_file.py::test_mobi_palmdoc_header_reserved_and_upfront_drm": "src/services/mobi_file.py",
-    "tests/test_mobi_file.py::test_mobi_limit_checks_extracted_text_not_raw_html": "src/services/mobi_file.py",
-    "tests/test_same_origin.py::test_same_origin_blocks_cross_origin_mutations_and_allows_local": "src/main.py"
+    "tests/test_web_pages.py::test_forget_unused_skips_reading_chats_when_no_old_pages": "src/services/web_pages.py",
+    "tests/test_web_pages.py::test_forget_unused_removes_old_unreferenced_pages_and_keeps_referenced": "src/services/web_pages.py",
+    "tests/test_web_pages.py::test_nothing_is_removed_while_a_chats_file_cannot_be_read": "src/services/web_pages.py",
+    "tests/test_storage_service.py::test_load_and_save_snapshot_read_file_once": "src/services/storage.py",
+    "tests/test_storage_service.py::test_roundtrip_preserves_snapshot": "src/services/storage.py",
+    "tests/test_storage_service.py::test_corrupt_snapshot_is_quarantined": "src/services/storage.py",
+    "tests/test_storage_service.py::test_save_rotates_previous_snapshot_to_bak": "src/services/storage.py"
   },
   "smoke_checks": {},
   "routes": [
