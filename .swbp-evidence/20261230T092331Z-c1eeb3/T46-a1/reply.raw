@@ -1,0 +1,37 @@
+<<<<<<< SEARCH
+from fastapi import FastAPI, Request, Response
+
+from fastapi.responses import HTMLResponse
+=======
+from urllib.parse import urlparse
+
+from fastapi import FastAPI, Request, Response
+
+from fastapi.responses import HTMLResponse, JSONResponse
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    if request.url.path == "/" or request.url.path.startswith("/static"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+=======
+    if request.url.path == "/" or request.url.path.startswith("/static"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+@app.middleware("http")
+async def same_origin_guard(request: Request, call_next) -> Response:
+    if request.method in ("POST", "PUT", "DELETE", "PATCH") and request.url.path.startswith("/api/"):
+        origin = request.headers.get("origin")
+        if origin is not None:
+            parsed = urlparse(origin)
+            if parsed.scheme not in ("http", "https") or parsed.hostname not in (
+                "localhost",
+                "127.0.0.1",
+                "testserver",
+            ):
+                return JSONResponse(status_code=403, content={"detail": "Forbidden"})
+        elif request.headers.get("sec-fetch-site", "").lower().strip() == "cross-site":
+            return JSONResponse(status_code=403, content={"detail": "Forbidden"})
+    return await call_next(request)
+>>>>>>> REPLACE

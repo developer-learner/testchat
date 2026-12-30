@@ -1,0 +1,245 @@
+
+### existing (src/main.py)
+```
+from pathlib import Path
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, Request, Response
+
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+# Load .env BEFORE importing the routers. src/services/models.py reads
+# NEMOTRON_URL / DS4_URL / DS4_0731_URL at import time (module-level), so the
+# values must already be in os.environ when that import runs — calling
+# load_dotenv() after the imports would be too late for those config reads.
+load_dotenv()
+
+from src.api.chat import router as chat_router  # noqa: E402
+from src.api.folders import router as folders_router  # noqa: E402
+from src.api.models import router as models_router  # noqa: E402
+from src.api.pictures import router as pictures_router  # noqa: E402
+from src.api.settings import router as settings_router  # noqa: E402
+from src.api.status import router as status_router  # noqa: E402
+from src.api.threads import router as threads_router  # noqa: E402
+
+app = FastAPI()
+
+
+@app.middleware("http")
+async def no_stale_static(request: Request, call_next) -> Response:
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+# Local names only: otherwise a web page could point its own domain at this
+# machine (DNS rebinding) and read chats and connected folders.
+app.add_middleware(
+    TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
+)
+
+app.include_router(chat_router)
+app.include_router(folders_router)
+app.include_router(models_router)
+app.include_router(pictures_router)
+app.include_router(threads_router)
+app.include_router(status_router)
+app.include_router(settings_router)
+
+
+_INDEX = Path(__file__).parent / "static" / "index.html"
+
+
+@app.get("/")
+async def serve_index() -> HTMLResponse:
+    return HTMLResponse(content=_INDEX.read_text())
+
+
+app.mount(
+    "/static",
+    StaticFiles(directory=str(Path(__file__).parent / "static")),
+    name="static",
+)
+
+```
+
+### interface (src/services/mobi_file.py) — the whole file; your file depends on it: call, import and reference it exactly as defined here, and do not edit it
+```
+"""MOBI file extraction service."""
+
+from __future__ import annotations
+
+import logging
+import os
+import shutil
+import struct
+import tempfile
+from pathlib import Path
+from typing import Tuple, cast
+
+import mobi  # type: ignore[import-untyped]
+
+from src.services.epub_file import extract_epub
+from src.services.html_text import html_to_text
+
+logger = logging.getLogger(__name__)
+
+MAX_TEXT_BYTES: int = 1_000_000
+MAX_EXPANDED: int = 24 * 1024 * 1024
+
+
+def _validate_palmdb(data: bytes) -> None:
+    """Validate PalmDB and PalmDOC headers before unpacking."""
+    if len(data) < 86:
+        raise ValueError("Not a valid MOBI book")
+
+    signature = data[60:68]
+    if signature not in (b"BOOKMOBI", b"TEXtREAd"):
+        raise ValueError("Not a valid MOBI book")
+
+    num_records = struct.unpack_from(">H", data, 76)[0]
+    if num_records < 1:
+        raise ValueError("Not a valid MOBI book")
+
+    record_table_end = 78 + num_records * 8
+    if len(data) < record_table_end:
+        raise ValueError("Not a valid MOBI book")
+
+    record0_offset = struct.unpack_from(">I", data, 78)[0]
+    if record0_offset + 16 > len(data):
+        raise ValueError("Not a valid MOBI book")
+
+    (
+        compression,
+        _unused,
+        text_length,
+        _record_count,
+        _record_size,
+        encryption_type,
+        _reserved,
+    ) = struct.unpack_from(">HHIHHHH", data, record0_offset)
+
+    if text_length > MAX_EXPANDED:
+        raise ValueError(
+            f"Uncompressed text length {text_length} exceeds maximum "
+            f"expanded size of {MAX_EXPANDED} bytes"
+        )
+
+    if encryption_type != 0:
+        raise ValueError("The MOBI book is copy-protected/DRM")
+
+
+def _process_extracted_file(file_path: str, limit: int) -> str:
+    """Process the extracted MOBI file based on its extension."""
+    suffix = Path(file_path).suffix.lower()
+
+    if suffix == ".epub":
+        epub_bytes = Path(file_path).read_bytes()
+        return extract_epub(epub_bytes, limit=limit)
+
+    if suffix in (".html", ".htm"):
+        html_bytes = Path(file_path).read_bytes()
+
+        if len(html_bytes) > MAX_EXPANDED:
+            raise ValueError(
+                f"Extracted HTML file exceeds maximum expanded size "
+                f"of {MAX_EXPANDED} bytes"
+            )
+
+        try:
+            logger.debug("Decoding HTML as UTF-8")
+            html_content = html_bytes.decode("utf-8")
+        except UnicodeDecodeError:
+            try:
+                logger.debug("Falling back to cp1252 decoding")
+                html_content = html_bytes.decode("cp1252")
+            except UnicodeDecodeError:
+                logger.debug("Falling back to latin-1 decoding")
+                html_content = html_bytes.decode("latin-1")
+
+        text = html_to_text(html_content)
+
+        if not text.strip():
+            raise ValueError("Extracted text is blank")
+
+        if len(text.encode("utf-8")) > limit:
+            raise ValueError(
+                "The book holds more text than a message can carry. "
+                "Connect its folder instead."
+            )
+
+        return text
+
+    raise ValueError(f"Unsupported extracted file extension: {suffix}")
+
+
+def extract_mobi(data: bytes, limit: int = MAX_TEXT_BYTES) -> str:
+    """Extract plain text from MOBI book bytes.
+
+    Args:
+        data: Raw MOBI file bytes.
+        limit: Maximum number of bytes of text to return.
+
+    Returns:
+        Extracted plain text.
+
+    Raises:
+        ValueError: If the data is not a valid MOBI book, is DRM-protected,
+            or contains an unsupported file type.
+    """
+    _validate_palmdb(data)
+
+    tmp_dir = tempfile.mkdtemp()
+    output_dir: str | None = None
+    try:
+        book_path = os.path.join(tmp_dir, "book.mobi")
+        with open(book_path, "wb") as f:
+            f.write(data)
+
+        try:
+            result = mobi.extract(book_path)
+            output_dir, extracted_file = cast(Tuple[str, str], result)
+            return _process_extracted_file(extracted_file, limit)
+        except ValueError:
+            raise
+        except Exception as exc:
+            error_msg = str(exc).lower()
+            if "encrypt" in error_msg or "drm" in error_msg:
+                logger.warning("MOBI extraction failed due to DRM/encryption")
+                raise ValueError("The MOBI book is copy-protected/DRM") from exc
+            logger.warning("MOBI extraction failed: %s", exc)
+            raise ValueError("Malformed MOBI file") from exc
+    finally:
+        if output_dir is not None:
+            shutil.rmtree(output_dir, ignore_errors=True)
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+```
+Edit `src/main.py` to add an HTTP middleware function `same_origin_guard` decorated with `@app.middleware("http")` immediately below `no_stale_static`, without changing existing routers, `no_stale_static`, or `TrustedHostMiddleware`.
+
+Import `urlparse` from `urllib.parse` and `JSONResponse` from `fastapi.responses`. Inside `same_origin_guard(request: Request, call_next) -> Response`, check whether `request.method` is one of `POST`, `PUT`, `DELETE`, or `PATCH` and `request.url.path` starts with `/api/`. If so: when the `origin` request header is present, parse it with `urlparse` and return a 403 `JSONResponse` if the scheme is not `http` or `https` or the hostname is not `localhost`, `127.0.0.1`, or `testserver`; when `origin` is absent and the `sec-fetch-site` header (lowercased and stripped) equals `cross-site`, return a 403 `JSONResponse`. For all other requests, return `await call_next(request)`.
+
+Write EXACTLY one file: src/main.py — the gate rejects any other change, including new files. Before answering, check your change against the file content already in this message and confirm it satisfies every acceptance condition in this brief. You have no tools — do not emit tool calls.
+
+Conventions for this Python file: type hints on every signature, never Any; stdlib logging for diagnostics (never print() as application logging; deliberate stdout/stderr at a CLI boundary is fine); pydantic for data shapes; domain errors get their own exception types, mapped to a transport error (e.g. HTTPException) only at the boundary; never a bare except; configuration from the environment, never a hardcoded secret.
+
+This file already defines and wires: function no_stale_static; function serve_index. Keep every one of them working unless the brief says to remove or change it.
+
+Reply with ONLY edit blocks in this exact format, nothing else:
+<<<<<<< SEARCH
+(an EXACT, character-for-character copy of a short existing section — 3 to 10 lines)
+=======
+(that same section with the change applied)
+>>>>>>> REPLACE
+Rules:
+- Each SEARCH must appear EXACTLY ONCE in the file. Copy it verbatim — same spaces, same quotes.
+- Several small blocks, not one big one. Do not touch code outside your blocks. Do not reformat or reorder anything.
+- Never include any line containing a think tag in a SEARCH section — anchor on nearby tag-free lines instead.
+- In new code, never write the think tag as one literal string — construct it by concatenation, e.g. '<' + 'think>'.
+- If the file already satisfies the brief, reply with exactly this line and nothing else: === NO CHANGES ===
+- If the brief cannot be done as written (it contradicts the file or itself, names something that does not exist, or could only pass by faking a result), reply with exactly one line and nothing else: === SPEC PROBLEM: <one sentence naming the problem> === — reporting is always better than working around the brief, and is never counted against you.
+- Verify each SEARCH against the file one more time before answering.
+- Your reply's VERY FIRST line must be '<<<<<<< SEARCH' (or the NO CHANGES or SPEC PROBLEM line). Do not analyze, plan, or explain anything in the reply — the brief says what must change; how the code does it is yours to write. Prose before the blocks burns your output budget and truncates the edit mid-block.
+- Every block must be COMPLETE working code — never a stub, placeholder, or '...' body. If the brief needs a new function, write its full body in the block.
