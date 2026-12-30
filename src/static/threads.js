@@ -951,6 +951,11 @@ function addSources(bubble, sources, notice) {
       renderThreadMessages(thread);
       restoreThreadModelState(thread);
       highlightSearchHits();
+      if (window.App && typeof window.App.scrollToBottom === 'function') {
+        window.App.scrollToBottom(true);
+      } else {
+        container.scrollTop = container.scrollHeight;
+      }
     }
     renderSidebar();
   }

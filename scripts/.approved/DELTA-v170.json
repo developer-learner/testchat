@@ -1,0 +1,25 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_ui_autoscroll.py::test_ui_autoscroll_follows_tall_stream[chromium]",
+    "tests/test_ui_autoscroll.py::test_ui_autoscroll_resets_follow_on_new_thread[chromium]"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/static/app.js",
+    "src/static/threads.js"
+  ],
+  "inventory_files": [
+    "src/static/app.js",
+    "src/static/threads.js"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": {},
+    "prototype_refs": {},
+    "modules": {}
+  }
+}
