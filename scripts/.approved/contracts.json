@@ -1,14 +1,14 @@
 {
   "files": [
-    "src/static/app.js",
-    "src/static/threads.js"
+    "src/services/mobi_file.py",
+    "src/main.py"
   ],
   "changed_files": [
-    "src/static/app.js",
-    "src/static/threads.js"
+    "src/services/mobi_file.py",
+    "src/main.py"
   ],
   "no_edit_files": [],
-  "erd_version": 170,
+  "erd_version": 171,
   "entry_points": [
     "src.main:app",
     "src.services.llm",
@@ -75,8 +75,11 @@
     "src.services.plain_text"
   ],
   "test_mapping": {
-    "tests/test_ui_autoscroll.py::test_ui_autoscroll_follows_tall_stream": "src/static/app.js",
-    "tests/test_ui_autoscroll.py::test_ui_autoscroll_resets_follow_on_new_thread": "src/static/threads.js"
+    "tests/test_mobi_file.py::test_mobi_extracts_unicode_strips_scripts_and_cleans_tempdir": "src/services/mobi_file.py",
+    "tests/test_mobi_file.py::test_mobi_drm_damaged_bomb_and_oversized_rejected": "src/services/mobi_file.py",
+    "tests/test_mobi_file.py::test_mobi_palmdoc_header_reserved_and_upfront_drm": "src/services/mobi_file.py",
+    "tests/test_mobi_file.py::test_mobi_limit_checks_extracted_text_not_raw_html": "src/services/mobi_file.py",
+    "tests/test_same_origin.py::test_same_origin_blocks_cross_origin_mutations_and_allows_local": "src/main.py"
   },
   "smoke_checks": {},
   "routes": [

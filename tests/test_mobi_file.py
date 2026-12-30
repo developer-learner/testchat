@@ -121,3 +121,39 @@ def test_mobi_drm_damaged_bomb_and_oversized_rejected():
         assert "more text" in msg or "limit" in msg, f"oversized: unexpected message {exc!r}"
     else:
         pytest.fail(f"oversized MOBI: expected ValueError, got {len(got)} chars")
+
+
+def test_mobi_palmdoc_header_reserved_and_upfront_drm(monkeypatch):
+    """AC-420: 16-byte PalmDOC unpacks encryption at offset 12, ignores reserved at offset 14."""
+    # 1. Valid unencrypted MOBI with non-zero reserved field at PalmDOC offset 14 must succeed.
+    raw_valid = bytearray(_make_mobi("<html><body><h1>Reserved OK</h1><p>Body text.</p></body></html>"))
+    rec0_off = struct.unpack_from(">I", raw_valid, 78)[0]
+    struct.pack_into(">H", raw_valid, rec0_off + 14, 0x1234)
+    text = extract_mobi(bytes(raw_valid))
+    assert "Reserved OK" in text and "Body text." in text
+
+    # 2. DRM (encryption_type != 0 at offset 12) must be rejected upfront before mobi.extract runs.
+    import mobi as mobi_lib
+
+    def _boom(*args, **kwargs):
+        raise AssertionError("mobi.extract must not be called for DRM-flagged PalmDOC")
+
+    monkeypatch.setattr(mobi_lib, "extract", _boom)
+    drm = _make_mobi("<html><body><p>Locked</p></body></html>", encryption=2)
+    with pytest.raises(ValueError) as exc_info:
+        extract_mobi(drm)
+    msg = str(exc_info.value).lower()
+    assert any(k in msg for k in ("protect", "drm", "encrypt")), f"got {exc_info.value!r}"
+
+
+def test_mobi_limit_checks_extracted_text_not_raw_html():
+    """AC-421: size limit applies to extracted UTF-8 text bytes, not raw HTML markup bytes."""
+    # Heavy HTML/CSS/script markup (> 2500 raw bytes) but tiny extracted plain text (< 100 bytes).
+    filler_style = "/* " + ("x" * 2400) + " */"
+    html = (
+        f"<html><head><style>{filler_style}</style></head>"
+        "<body><h1>Short Title</h1><p>Small body.</p></body></html>"
+    )
+    raw = _make_mobi(html)
+    text = extract_mobi(raw, limit=500)
+    assert "Short Title" in text and "Small body." in text
