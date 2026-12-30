@@ -1,0 +1,15 @@
+<<<<<<< SEARCH
+        text = html_to_text(html_content)
+
+        if not text.strip():
+            raise ValueError("Extracted text is blank")
+
+        if len(html_bytes) > limit:
+=======
+        text = html_to_text(html_content)
+
+        if not text.strip():
+            raise ValueError("Extracted text is blank")
+
+        if len(text.encode("utf-8")) > limit:
+>>>>>>> REPLACE

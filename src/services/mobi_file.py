@@ -95,7 +95,7 @@ def _process_extracted_file(file_path: str, limit: int) -> str:
         if not text.strip():
             raise ValueError("Extracted text is blank")
 
-        if len(html_bytes) > limit:
+        if len(text.encode("utf-8")) > limit:
             raise ValueError(
                 "The book holds more text than a message can carry. "
                 "Connect its folder instead."
