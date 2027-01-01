@@ -1,0 +1,7 @@
+<<<<<<< SEARCH
+  function _keepUnsaved(id) {
+    if (id === TC.unsavedRewindId) return;   // an edit without a reply is not kept (app.js)
+=======
+  function _keepUnsaved(id) {
+    if (TC.unsavedRewinds[id]) return;   // an edit without a reply is not kept (app.js)
+>>>>>>> REPLACE

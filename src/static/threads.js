@@ -238,7 +238,7 @@ window.Threads = (function () {
   }
 
   function _keepUnsaved(id) {
-    if (id === TC.unsavedRewindId) return;   // an edit without a reply is not kept (app.js)
+    if (TC.unsavedRewinds[id]) return;   // an edit without a reply is not kept (app.js)
     const thread = TC.threads.find(function (t) { return t.id === id; });
     if (!thread) return;
     const all = _readUnsaved();
