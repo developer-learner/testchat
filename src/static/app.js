@@ -834,7 +834,7 @@
       // k-th user message in the thread; bail out if the two ever disagree.
       // `text` prefills it (a failed resend); otherwise the message's own text.
       function startEdit(bubble, text) {
-        if (TC.streaming || !bubble || container.querySelector('.edit-box')) return;
+        if ((TC.streams && TC.streams[TC.activeThreadId]) || !bubble || container.querySelector('.edit-box')) return;
         var thread = getActiveThread();
         if (!thread) return;
         var bubbles = container.querySelectorAll('.chat-bubble.user');
@@ -876,7 +876,7 @@
 
         function submitEdit() {
           var text = ta.value.trim();
-          if (!text || TC.streaming) return;
+          if (!text || (TC.streams && TC.streams[TC.activeThreadId])) return;
           if (!modelReady()) {
             appendBubble('Pick a model from the dropdown before sending.', 'error');
             modelSelect.focus();
