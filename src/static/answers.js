@@ -87,8 +87,8 @@ window.Answers = (function () {
     if (at === -1) return;
     if (msg.role === 'user') {
       const next = thread.messages[at + 1];
-      const waiting = TC.streaming && thread.id === TC.streamingThreadId &&
-        (TC.liveAt ? TC.liveAt.question === msg : at === thread.messages.length - 1);
+      const stream = TC.streams && TC.streams[thread.id];
+      const waiting = !!(stream && (stream.liveAt ? stream.liveAt.question === msg : at === thread.messages.length - 1));
       if ((next && next.role === 'assistant') || waiting) return;
       const row = document.createElement('div');
       row.className = 'unanswered';
