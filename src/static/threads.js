@@ -339,7 +339,8 @@ window.Threads = (function () {
       if (!renamedHere) mine.title = theirs.title;
       return false;
     }
-    const busy = id === TC.streamingThreadId || id === TC.unsavedRewindId;
+    const busy = id === TC.streamingThreadId || id === TC.unsavedRewindId ||
+      !!(TC.streams && TC.streams[id]) || !!(TC.unsavedRewinds && TC.unsavedRewinds[id]);
     if (mine.messages.length && !busy && _continues(theirs.messages, mine.messages)) {
       mine.messages = theirs.messages;
       if (!renamedHere) mine.title = theirs.title;
@@ -354,6 +355,12 @@ window.Threads = (function () {
     if (mine.messages.length && _sameMessage(mine.messages[0], theirs.messages[0])) mine.title = capTitle(mine.title) + ' (2)';
     mine.id = to;
     ['activeThreadId', 'streamingThreadId', 'unsavedRewindId'].forEach(function (k) { if (TC[k] === id) TC[k] = to; });
+    ['streams', 'unsavedRewinds', 'threadTps'].forEach(function (k) {
+      if (TC[k] && Object.prototype.hasOwnProperty.call(TC[k], id)) {
+        TC[k][to] = TC[k][id];
+        delete TC[k][id];
+      }
+    });
     TC.threads.splice(TC.threads.indexOf(mine), 0, theirs);
     return false;
   }
