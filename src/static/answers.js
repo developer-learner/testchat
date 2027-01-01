@@ -45,7 +45,8 @@ window.Answers = (function () {
 
   function choose(thread, msg, index) {
     // The reply being replaced right now must stay as it is until it ends.
-    if (TC.streaming && TC.liveAt && TC.liveAt.reply === msg) return;
+    const stream = TC.streams && TC.streams[thread.id];
+    if (stream && stream.liveAt && stream.liveAt.reply === msg) return;
     put(msg, list(msg), index);
     window.Threads.persistThreads();
     if (thread.id === TC.activeThreadId) window.App.rerenderInPlace();

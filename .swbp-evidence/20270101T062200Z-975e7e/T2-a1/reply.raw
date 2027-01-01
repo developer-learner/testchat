@@ -1,0 +1,12 @@
+<<<<<<< SEARCH
+  function choose(thread, msg, index) {
+    // The reply being replaced right now must stay as it is until it ends.
+    if (TC.streaming && TC.liveAt && TC.liveAt.reply === msg) return;
+    put(msg, list(msg), index);
+=======
+  function choose(thread, msg, index) {
+    // The reply being replaced right now must stay as it is until it ends.
+    const stream = TC.streams && TC.streams[thread.id];
+    if (stream && stream.liveAt && stream.liveAt.reply === msg) return;
+    put(msg, list(msg), index);
+>>>>>>> REPLACE
