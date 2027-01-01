@@ -968,6 +968,7 @@ function addSources(bubble, sources, notice) {
       } else {
         container.scrollTop = container.scrollHeight;
       }
+      if (window.App && typeof window.App.syncStreamControls === 'function') window.App.syncStreamControls();
     }
     renderSidebar();
   }
