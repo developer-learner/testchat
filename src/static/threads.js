@@ -806,11 +806,17 @@ function addSources(bubble, sources, notice) {
 
   function deleteThread(id) {
     confirmDelete('Delete this chat?', function () {
-      // Deleting the thread a stream is writing into: stop the stream so the
-      // reply doesn't keep landing in an object that's about to be dropped.
-      if (TC.streaming && id === TC.streamingThreadId && TC.currentController) {
-        TC.currentController.abort();
+      // Deleting a thread with an active stream: stop only that thread's
+      // stream so the reply doesn't keep landing in an object that's about
+      // to be dropped, and drop its per-thread stream state.
+      if (TC.streams && TC.streams[id]) {
+        const streamEntry = TC.streams[id];
+        if (streamEntry.controller) streamEntry.controller.abort();
+        if (streamEntry.timer != null) clearTimeout(streamEntry.timer);
+        delete TC.streams[id];
       }
+      if (TC.threadTps) delete TC.threadTps[id];
+      if (TC.unsavedRewinds) delete TC.unsavedRewinds[id];
       if (window.Attachments) window.Attachments.drop(id);
       _forgetUnsaved(id);
       TC.threads = TC.threads.filter(function (t) { return t.id !== id; });
