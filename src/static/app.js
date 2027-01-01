@@ -727,6 +727,11 @@
           TC.liveBubbles = null;
           TC.liveAt = null;
           TC.currentController = null;
+          if (tpsTimer) { clearInterval(tpsTimer); tpsTimer = null; }
+          if (TC.streams && TC.streams[currentThread.id] &&
+              TC.streams[currentThread.id].controller === controller) {
+            delete TC.streams[currentThread.id];
+          }
           // If the stream's thread was deleted mid-stream, its bubbles are
           // stale DOM in whatever thread is now active — drop them.
           if (!TC.threads.some(function (t) { return t.id === currentThread.id; })) {
@@ -750,15 +755,13 @@
             if (currentThread.id === TC.activeThreadId) noteScroll();
             if (currentThread.id === TC.activeThreadId) scrollToBottom();
           }, 0);
-          sendBtn.type = 'submit';
-          sendBtn.textContent = 'Send';
-          sendBtn.classList.remove('stop');
-          pollStatus();
-          if (tpsTimer) { clearInterval(tpsTimer); tpsTimer = null; }
           var dur = (Date.now() - streamStartMs) / 1000;
           if (chunkCount && dur > 0.5) {
-            statusTps.textContent = 'avg ' + (chunkCount / dur).toFixed(1) + ' tok/s';
+            (TC.threadTps = TC.threadTps || {})[currentThread.id] =
+              'avg ' + (chunkCount / dur).toFixed(1) + ' tok/s';
           }
+          syncStreamControls();
+          pollStatus();
           window.ContextUse.refresh();   // also after a failed or stopped reply, which has no count
           // Ready for the next message, unless the user is typing somewhere
           // else (a chat title, a search, a dialog) by now.
@@ -767,7 +770,7 @@
             (at && at !== input && at.matches('input, textarea'));
           if (!elsewhere) input.focus();
           // Safety net: a stream that ended with no final event.
-          if (isEdit && TC.unsavedRewindId === currentThread.id) undoEdit(FALLBACK_REPLY);
+          if (isEdit && TC.unsavedRewinds && TC.unsavedRewinds[currentThread.id]) undoEdit(FALLBACK_REPLY);
           if (editFailure) showFailedEdit();
         }).then(function () {
           return again && answered && !stopped ? again.reply : null;
