@@ -1,0 +1,31 @@
+<<<<<<< SEARCH
+  function renderThreadMessages(thread) {
+    var container = el('chat-container');
+    var live = TC.streaming && thread.id === TC.streamingThreadId ? (TC.liveBubbles || []) : [];
+    var livePlaced = false;
+=======
+  function renderThreadMessages(thread) {
+    var container = el('chat-container');
+    var stream = TC.streams && TC.streams[thread.id];
+    var live = stream ? (stream.liveBubbles || []) : [];
+    var liveAt = stream ? (stream.liveAt || null) : null;
+    var livePlaced = false;
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    for (var i = 0; i < thread.messages.length; i++) {
+      var msg = thread.messages[i];
+      if (live.length && TC.liveAt && msg === TC.liveAt.reply) { placeLive(); continue; }
+=======
+    for (var i = 0; i < thread.messages.length; i++) {
+      var msg = thread.messages[i];
+      if (live.length && liveAt && msg === liveAt.reply) { placeLive(); continue; }
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+      if (live.length && TC.liveAt && !TC.liveAt.reply && msg === TC.liveAt.question) placeLive();
+    }
+    if (!livePlaced) placeLive();
+=======
+      if (live.length && liveAt && !liveAt.reply && msg === liveAt.question) placeLive();
+    }
+    if (!livePlaced) placeLive();
+>>>>>>> REPLACE
