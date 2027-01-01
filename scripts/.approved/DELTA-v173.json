@@ -1,0 +1,30 @@
+{
+  "changed_contract_ids": [],
+  "changed_tests": [
+    "tests/test_ui_per_chat_generation.py::test_per_chat_guards_and_delete_isolation[chromium]",
+    "tests/test_ui_per_chat_generation.py::test_simultaneous_generation_completes_independently[chromium]",
+    "tests/test_ui_per_chat_generation.py::test_stop_cancels_only_active_chat_generation[chromium]",
+    "tests/test_ui_per_chat_generation.py::test_switch_away_shows_send_and_allows_independent_send[chromium]",
+    "tests/test_ui_per_chat_generation.py::test_token_speed_is_isolated_per_chat[chromium]"
+  ],
+  "retired_tests": [],
+  "verdict_only_tests": [],
+  "unconfirmed_cases": [],
+  "changed_tests_granularity": "function",
+  "changed_files": [
+    "src/static/threads.js",
+    "src/static/answers.js",
+    "src/static/app.js"
+  ],
+  "inventory_files": [
+    "src/static/threads.js",
+    "src/static/answers.js",
+    "src/static/app.js"
+  ],
+  "file_rules": {
+    "smoke_checks": {},
+    "no_edit_files": {},
+    "prototype_refs": {},
+    "modules": {}
+  }
+}

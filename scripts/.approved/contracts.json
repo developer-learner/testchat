@@ -1,14 +1,16 @@
 {
+  "erd_version": 173,
   "files": [
-    "src/services/web_pages.py",
-    "src/services/storage.py"
+    "src/static/threads.js",
+    "src/static/answers.js",
+    "src/static/app.js"
   ],
   "changed_files": [
-    "src/services/web_pages.py",
-    "src/services/storage.py"
+    "src/static/threads.js",
+    "src/static/answers.js",
+    "src/static/app.js"
   ],
   "no_edit_files": [],
-  "erd_version": 172,
   "entry_points": [
     "src.main:app",
     "src.services.llm",
@@ -75,15 +77,112 @@
     "src.services.plain_text"
   ],
   "test_mapping": {
-    "tests/test_web_pages.py::test_forget_unused_skips_reading_chats_when_no_old_pages": "src/services/web_pages.py",
-    "tests/test_web_pages.py::test_forget_unused_removes_old_unreferenced_pages_and_keeps_referenced": "src/services/web_pages.py",
-    "tests/test_web_pages.py::test_nothing_is_removed_while_a_chats_file_cannot_be_read": "src/services/web_pages.py",
-    "tests/test_storage_service.py::test_load_and_save_snapshot_read_file_once": "src/services/storage.py",
-    "tests/test_storage_service.py::test_roundtrip_preserves_snapshot": "src/services/storage.py",
-    "tests/test_storage_service.py::test_corrupt_snapshot_is_quarantined": "src/services/storage.py",
-    "tests/test_storage_service.py::test_save_rotates_previous_snapshot_to_bak": "src/services/storage.py"
+    "tests/test_ui.py::test_thread_switch_restores_history[chromium]": "src/static/threads.js",
+    "tests/test_ui.py::test_new_chat_creates_unlocked_empty_thread[chromium]": "src/static/threads.js",
+    "tests/test_ui.py::test_thread_delete_removes_thread[chromium]": "src/static/threads.js",
+    "tests/test_ui_answers.py::test_ask_again_keeps_both_answers_and_switches[chromium]": "src/static/answers.js",
+    "tests/test_ui_per_chat_generation.py::test_switch_away_shows_send_and_allows_independent_send[chromium]": "src/static/app.js",
+    "tests/test_ui_per_chat_generation.py::test_stop_cancels_only_active_chat_generation[chromium]": "src/static/app.js",
+    "tests/test_ui_per_chat_generation.py::test_token_speed_is_isolated_per_chat[chromium]": "src/static/app.js",
+    "tests/test_ui_per_chat_generation.py::test_simultaneous_generation_completes_independently[chromium]": "src/static/app.js",
+    "tests/test_ui_per_chat_generation.py::test_per_chat_guards_and_delete_isolation[chromium]": "src/static/app.js"
   },
+  "externals": [
+    {
+      "id": "external:vortex-tool-calls",
+      "probe": "curl -sN http://127.0.0.1:9000/v1/chat/completions -H 'Content-Type: application/json' -d '{\"model\":\"qwen4-35b-a3b-splash\",\"stream\":true,\"tools\":[read_file(path,start)],\"messages\":[{\"role\":\"user\",\"content\":\"Read both a.txt and b.txt with the tool, then compare them.\"}]}'",
+      "capture": "captures/vortex-tool-calls.txt",
+      "notes": "Captured 2026-12-22. Each call opens with index, id and name; its arguments follow in fragments by index. Reasoning deltas come first."
+    }
+  ],
   "smoke_checks": {},
+  "modules": {},
+  "module_boundaries": {
+    "src/services/attachments.py": {
+      "responsibility": "Validate and extract one local document",
+      "owns": "Filename, bytes, decoded body",
+      "compatibility": "extract_file(name, raw) returns name,size,data (standard base64),text. Shared Attachment model checks saved records.",
+      "failure": "Reject invalid input with ValueError and a safe explanation.",
+      "producer_tests": [
+        "tests/test_attachment_files.py::test_plain_documents",
+        "tests/test_attachment_files.py::test_pdf_text",
+        "tests/test_attachment_files.py::test_docx_body_and_cells",
+        "tests/test_attachment_files.py::test_unreadable_files"
+      ],
+      "consumers": {
+        "src/api/chat.py": [
+          "tests/test_attachment_files.py::test_upload_bytes",
+          "tests/test_attachment_files.py::test_rejected_upload"
+        ],
+        "src/api/threads.py": [
+          "tests/test_attachment_turns.py::test_store_original_and_text",
+          "tests/test_attachment_turns.py::test_bad_record_preserves_history"
+        ]
+      }
+    },
+    "src/api/threads.py": {
+      "responsibility": "Save message attachments",
+      "owns": "User message attachments in revisioned snapshots",
+      "compatibility": "Both save routes preserve optional Attachment arrays. Old rows omit the field.",
+      "failure": "Invalid writes return 422 and stale writes retain conflict handling.",
+      "producer_tests": [
+        "tests/test_attachment_turns.py::test_store_original_and_text",
+        "tests/test_attachment_turns.py::test_bad_record_preserves_history"
+      ],
+      "consumers": {
+        "src/static/threads.js": [
+          "tests/test_ui_attachments.py::test_display_saved_record"
+        ],
+        "src/static/app.js": [
+          "tests/test_ui_attachments.py::test_restore_after_reload"
+        ]
+      }
+    },
+    "src/api/chat.py": {
+      "responsibility": "Extract raw uploads and deliver selected text to inference",
+      "owns": "POST attachments uses a name query and bytes. ChatRequest accepts optional documents.",
+      "compatibility": "Extraction produces an Attachment. Chat accepts name/text pairs. Missing documents retain legacy behavior.",
+      "failure": "413 or 422 before model dispatch. Keep model identity checks.",
+      "producer_tests": [
+        "tests/test_attachment_files.py::test_upload_bytes",
+        "tests/test_attachment_files.py::test_rejected_upload",
+        "tests/test_attachment_turns.py::test_document_in_user_turn_only",
+        "tests/test_attachment_turns.py::test_budget_rejects_before_inference"
+      ],
+      "consumers": {
+        "src/static/attachments.js": [
+          "tests/test_ui_attachments.py::test_drop_and_invalid_file"
+        ],
+        "src/static/app.js": [
+          "tests/test_ui_attachments.py::test_restore_after_reload",
+          "tests/test_ui_attachments.py::test_isolate_conversations"
+        ]
+      }
+    },
+    "src/static/attachments.js": {
+      "responsibility": "Own the current file selection and document projection",
+      "owns": "Per-composer pending records and upload status",
+      "compatibility": "documentsFor(messages,pending) returns ordered name/text pairs. Window facade exposes read, reset, label, documentsFor and error.",
+      "failure": "Invalid data stays out of the selection. Reset invalidates pending responses.",
+      "producer_tests": [
+        "tests/test_ui_attachments.py::test_collect_in_order"
+      ],
+      "consumers": {
+        "src/static/index.html": [
+          "tests/test_ui_attachments.py::test_preview_and_remove",
+          "tests/test_ui_attachments.py::test_drop_and_invalid_file"
+        ],
+        "src/static/threads.js": [
+          "tests/test_ui_attachments.py::test_display_saved_record"
+        ],
+        "src/static/app.js": [
+          "tests/test_ui_attachments.py::test_restore_after_reload",
+          "tests/test_ui_attachments.py::test_isolate_conversations"
+        ]
+      }
+    }
+  },
+  "host_checks": [],
   "routes": [
     {
       "id": "route:GET /",
@@ -451,101 +550,6 @@
       }
     }
   ],
-  "externals": [
-    {
-      "id": "external:vortex-tool-calls",
-      "probe": "curl -sN http://127.0.0.1:9000/v1/chat/completions -H 'Content-Type: application/json' -d '{\"model\":\"qwen4-35b-a3b-splash\",\"stream\":true,\"tools\":[read_file(path,start)],\"messages\":[{\"role\":\"user\",\"content\":\"Read both a.txt and b.txt with the tool, then compare them.\"}]}'",
-      "capture": "captures/vortex-tool-calls.txt",
-      "notes": "Captured 2026-12-22. Each call opens with index, id and name; its arguments follow in fragments by index. Reasoning deltas come first."
-    }
-  ],
-  "modules": {},
-  "module_boundaries": {
-    "src/services/attachments.py": {
-      "responsibility": "Validate and extract one local document",
-      "owns": "Filename, bytes, decoded body",
-      "compatibility": "extract_file(name, raw) returns name,size,data (standard base64),text. Shared Attachment model checks saved records.",
-      "failure": "Reject invalid input with ValueError and a safe explanation.",
-      "producer_tests": [
-        "tests/test_attachment_files.py::test_plain_documents",
-        "tests/test_attachment_files.py::test_pdf_text",
-        "tests/test_attachment_files.py::test_docx_body_and_cells",
-        "tests/test_attachment_files.py::test_unreadable_files"
-      ],
-      "consumers": {
-        "src/api/chat.py": [
-          "tests/test_attachment_files.py::test_upload_bytes",
-          "tests/test_attachment_files.py::test_rejected_upload"
-        ],
-        "src/api/threads.py": [
-          "tests/test_attachment_turns.py::test_store_original_and_text",
-          "tests/test_attachment_turns.py::test_bad_record_preserves_history"
-        ]
-      }
-    },
-    "src/api/threads.py": {
-      "responsibility": "Save message attachments",
-      "owns": "User message attachments in revisioned snapshots",
-      "compatibility": "Both save routes preserve optional Attachment arrays. Old rows omit the field.",
-      "failure": "Invalid writes return 422 and stale writes retain conflict handling.",
-      "producer_tests": [
-        "tests/test_attachment_turns.py::test_store_original_and_text",
-        "tests/test_attachment_turns.py::test_bad_record_preserves_history"
-      ],
-      "consumers": {
-        "src/static/threads.js": [
-          "tests/test_ui_attachments.py::test_display_saved_record"
-        ],
-        "src/static/app.js": [
-          "tests/test_ui_attachments.py::test_restore_after_reload"
-        ]
-      }
-    },
-    "src/api/chat.py": {
-      "responsibility": "Extract raw uploads and deliver selected text to inference",
-      "owns": "POST attachments uses a name query and bytes. ChatRequest accepts optional documents.",
-      "compatibility": "Extraction produces an Attachment. Chat accepts name/text pairs. Missing documents retain legacy behavior.",
-      "failure": "413 or 422 before model dispatch. Keep model identity checks.",
-      "producer_tests": [
-        "tests/test_attachment_files.py::test_upload_bytes",
-        "tests/test_attachment_files.py::test_rejected_upload",
-        "tests/test_attachment_turns.py::test_document_in_user_turn_only",
-        "tests/test_attachment_turns.py::test_budget_rejects_before_inference"
-      ],
-      "consumers": {
-        "src/static/attachments.js": [
-          "tests/test_ui_attachments.py::test_drop_and_invalid_file"
-        ],
-        "src/static/app.js": [
-          "tests/test_ui_attachments.py::test_restore_after_reload",
-          "tests/test_ui_attachments.py::test_isolate_conversations"
-        ]
-      }
-    },
-    "src/static/attachments.js": {
-      "responsibility": "Own the current file selection and document projection",
-      "owns": "Per-composer pending records and upload status",
-      "compatibility": "documentsFor(messages,pending) returns ordered name/text pairs. Window facade exposes read, reset, label, documentsFor and error.",
-      "failure": "Invalid data stays out of the selection. Reset invalidates pending responses.",
-      "producer_tests": [
-        "tests/test_ui_attachments.py::test_collect_in_order"
-      ],
-      "consumers": {
-        "src/static/index.html": [
-          "tests/test_ui_attachments.py::test_preview_and_remove",
-          "tests/test_ui_attachments.py::test_drop_and_invalid_file"
-        ],
-        "src/static/threads.js": [
-          "tests/test_ui_attachments.py::test_display_saved_record"
-        ],
-        "src/static/app.js": [
-          "tests/test_ui_attachments.py::test_restore_after_reload",
-          "tests/test_ui_attachments.py::test_isolate_conversations"
-        ]
-      }
-    }
-  },
-  "host_checks": [],
   "errors": [
     {
       "id": "error:422-validation",
