@@ -645,7 +645,7 @@ function addSources(bubble, sources, notice) {
     if (!thread || idx < 0 || idx >= thread.messages.length) return;
     // A delete re-renders the container, which would orphan the live stream
     // bubbles and shift the indices the done-handler is about to use.
-    if (TC.streaming && thread.id === TC.streamingThreadId) return;
+    if (TC.streams && TC.streams[thread.id]) return;
     var span = pairSpan(thread, idx);
     var start = span === 2 && thread.messages[idx].role === 'assistant' ? idx - 1 : idx;
     var kept = thread.messages.slice(start, start + span).reduce(function (n, m) { return n + (m.others || []).length; }, 0);
