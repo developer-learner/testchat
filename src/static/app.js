@@ -57,13 +57,30 @@
         }
       }
 
-      var replyText = '';
-      var chunkCount = 0;
-      var streamStartMs = 0;
-      var tpsTimer = null;
       var statusModel = document.getElementById('status-model');
       var statusRam = document.getElementById('status-ram');
       var statusTps = document.getElementById('status-tps');
+
+      function syncStreamControls() {
+        var activeId = TC.activeThreadId;
+        var stream = TC.streams && TC.streams[activeId];
+        if (stream) {
+          sendBtn.type = 'button';
+          sendBtn.textContent = 'Stop';
+          sendBtn.classList.add('stop');
+          sendBtn.disabled = false;
+          statusTps.textContent = stream.tpsText || '';
+          return;
+        }
+        var currentOpt = modelSelect.options[modelSelect.selectedIndex];
+        var currentLoaded = !!(currentOpt && currentOpt.dataset.loaded === 'true' &&
+          !currentOpt.parentElement.disabled);
+        sendBtn.type = 'submit';
+        sendBtn.textContent = 'Send';
+        sendBtn.classList.remove('stop');
+        sendBtn.disabled = modelSelect.disabled || !currentLoaded;
+        statusTps.textContent = (TC.threadTps && TC.threadTps[activeId]) || '';
+      }
 
       function pollStatus() {
         // Status glyph must reflect ACTUAL ready state (dataset.loaded on the
@@ -80,9 +97,7 @@
         statusModel.classList.toggle('ok', currentLoaded);
         // Send disabled unless a loaded model is selected. Guard: during
         // streaming the Send button IS the Stop button — must stay clickable.
-        if (!TC.streaming) {
-          sendBtn.disabled = modelSelect.disabled || !currentLoaded;
-        }
+        syncStreamControls();
         updateSourceIndicator();
         fetch('/api/v1/status')
           .then(function (r) { return r.json(); })
