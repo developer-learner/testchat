@@ -494,7 +494,7 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(bodyObj),
-          signal: TC.currentController.signal
+          signal: TC.streams[currentThread.id].controller.signal
         });
         Threads.persistThreads();   // after the request, so saving never delays it
 
