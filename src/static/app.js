@@ -970,9 +970,10 @@
         pollStatus: pollStatus,
         scrollToBottom: scrollToBottom,
         rerenderInPlace: rerenderInPlace,
+        syncStreamControls: syncStreamControls,
         copyText: function (text) { copyToClipboard(text, document.createElement('span')); },
         askAgain: function (thread, question, reply, model) {
-          if (TC.streaming || thread.messages.indexOf(question) === -1) return Promise.resolve(null);
+          if ((TC.streams && TC.streams[thread.id]) || thread.messages.indexOf(question) === -1) return Promise.resolve(null);
           return Promise.resolve(sendMessage(question.content, null, { thread, question, reply, model }));
         }
       };
