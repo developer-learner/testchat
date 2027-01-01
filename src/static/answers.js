@@ -169,7 +169,7 @@ window.Answers = (function () {
 
   function openMenu(anchor, thread, question, reply) {
     closeMenu();
-    if (TC.streaming) { window.Attachments.error('Wait for the current reply to finish, or stop it.'); return; }
+    if (TC.streams && TC.streams[thread.id]) { window.Attachments.error('Wait for the current reply to finish, or stop it.'); return; }
     const opened = menu = document.createElement('div');
     menu.className = 'answer-menu';
     menu.dataset.testid = 'answer-menu';
