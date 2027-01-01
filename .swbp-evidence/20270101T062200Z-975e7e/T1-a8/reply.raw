@@ -1,0 +1,20 @@
+<<<<<<< SEARCH
+    if (open && !open.messages.length && open.title === 'New Chat' && !open.folder &&
+        open.id === _fresh.id && el('model-select').value === _fresh.model && TC.streamingThreadId !== open.id &&
+        !el('message-input').value.trim() && !(window.Attachments && window.Attachments.waiting())) {
+=======
+    if (open && !open.messages.length && open.title === 'New Chat' && !open.folder &&
+        open.id === _fresh.id && el('model-select').value === _fresh.model && TC.streamingThreadId !== open.id &&
+        !(TC.streams && TC.streams[open.id]) &&
+        !el('message-input').value.trim() && !(window.Attachments && window.Attachments.waiting())) {
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    TC.threads.push(thread);
+    TC.activeThreadId = thread.id;
+    var container = el('chat-container');
+=======
+    TC.threads.push(thread);
+    TC.activeThreadId = thread.id;
+    if (window.App && typeof window.App.syncStreamControls === 'function') window.App.syncStreamControls();
+    var container = el('chat-container');
+>>>>>>> REPLACE

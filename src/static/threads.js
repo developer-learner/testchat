@@ -878,6 +878,7 @@ function addSources(bubble, sources, notice) {
     const open = TC.threads.find(function (t) { return t.id === TC.activeThreadId; });
     if (open && !open.messages.length && open.title === 'New Chat' && !open.folder &&
         open.id === _fresh.id && el('model-select').value === _fresh.model && TC.streamingThreadId !== open.id &&
+        !(TC.streams && TC.streams[open.id]) &&
         !el('message-input').value.trim() && !(window.Attachments && window.Attachments.waiting())) {
       el('message-input').focus();   // already in a new, empty chat
       return;
@@ -893,6 +894,7 @@ function addSources(bubble, sources, notice) {
     };
     TC.threads.push(thread);
     TC.activeThreadId = thread.id;
+    if (window.App && typeof window.App.syncStreamControls === 'function') window.App.syncStreamControls();
     var container = el('chat-container');
     container.innerHTML = '';
     container.classList.toggle('show-thinking', TC.showThinking);
