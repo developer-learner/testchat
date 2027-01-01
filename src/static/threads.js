@@ -2,16 +2,11 @@ window.TC = {
   threads: [],
   activeThreadId: null,
   threadCounter: 0,
-  streaming: false,
-  streamingThreadId: null,
-  liveBubbles: null,
-  // The message a live reply takes the place of, when a question is asked again.
-  liveAt: null,
-  currentController: null,
+  streams: {},
+  threadTps: {},
+  unsavedRewinds: {},
   showThinking: false,
-  modelLoading: false,
-  // Thread whose edit-and-resend has no reply yet; its saves are held.
-  unsavedRewindId: null
+  modelLoading: false
 };
 
 let threadSearchQuery = '';
