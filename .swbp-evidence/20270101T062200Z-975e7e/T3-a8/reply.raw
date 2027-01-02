@@ -1,0 +1,16 @@
+<<<<<<< SEARCH
+      function startEdit(bubble, text) {
+        if (TC.streaming || !bubble || container.querySelector('.edit-box')) return;
+=======
+      function startEdit(bubble, text) {
+        if ((TC.streams && TC.streams[TC.activeThreadId]) || !bubble || container.querySelector('.edit-box')) return;
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+        function submitEdit() {
+          var text = ta.value.trim();
+          if (!text || TC.streaming) return;
+=======
+        function submitEdit() {
+          var text = ta.value.trim();
+          if (!text || (TC.streams && TC.streams[TC.activeThreadId])) return;
+>>>>>>> REPLACE

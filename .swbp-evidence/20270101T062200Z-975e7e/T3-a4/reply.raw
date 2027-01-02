@@ -1,0 +1,155 @@
+<<<<<<< SEARCH
+      function sendMessage(message, rewindIdx, again) {
+        if (TC.streaming) return;
+        if (!message) return;
+=======
+      function sendMessage(message, rewindIdx, again) {
+        const targetThread = again ? again.thread : getActiveThread();
+        if (!targetThread) return;
+        if (TC.streams && TC.streams[targetThread.id]) return;
+        if (!message) return;
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+        const currentThread = again ? again.thread : getActiveThread();
+=======
+        const currentThread = targetThread;
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+        // Every check has passed: only now may an edit touch the thread. Saves
+        // of it are held (TC.unsavedRewindId) until a reply replaces the old
+        // messages, so a failure or a reload cannot lose them.
+        if (isEdit) {
+          currentThread.messages.splice(rewindIdx);
+          TC.unsavedRewindId = currentThread.id;
+          rerenderActive();
+        }
+=======
+        // Every check has passed: only now may an edit touch the thread. Saves
+        // of it are held (TC.unsavedRewinds[currentThread.id]) until a reply
+        // replaces the old messages, so a failure or a reload cannot lose them.
+        if (isEdit) {
+          currentThread.messages.splice(rewindIdx);
+          (TC.unsavedRewinds = TC.unsavedRewinds || {})[currentThread.id] = true;
+          rerenderActive();
+        }
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+        TC.streaming = true;
+        TC.streamingThreadId = currentThread.id;
+        TC.currentController = new AbortController();
+        // The stream outlives UI state: capture the model now so a mid-stream
+        // thread switch (which rewrites the selector) can't mislabel the reply.
+        var streamModel = again ? again.model.id : modelSelect.value;
+        sendBtn.type = 'button';
+        sendBtn.textContent = 'Stop';
+        sendBtn.classList.add('stop');
+        chunkCount = 0;
+        streamStartMs = Date.now();
+        var lastTpsCount = 0;
+        tpsTimer = setInterval(function () {
+          if (drawing) {
+            if (!streamEnded) replyBubble.textContent = 'Drawing… ' + Math.round((Date.now() - streamStartMs) / 1000) + ' s';
+            return;
+          }
+          statusTps.textContent = (chunkCount - lastTpsCount) + ' tok/s';
+          lastTpsCount = chunkCount;
+        }, 1000);
+=======
+        const controller = new AbortController();
+        TC.currentController = controller;
+        // The stream outlives UI state: capture the model now so a mid-stream
+        // thread switch (which rewrites the selector) can't mislabel the reply.
+        var streamModel = again ? again.model.id : modelSelect.value;
+        let chunkCount = 0;
+        let streamStartMs = Date.now();
+        let tpsTimer = null;
+        let lastTpsCount = 0;
+        tpsTimer = setInterval(function () {
+          const record = TC.streams && TC.streams[currentThread.id];
+          if (drawing) {
+            if (record) record.tpsText = '';
+            (TC.threadTps = TC.threadTps || {})[currentThread.id] = '';
+            if (currentThread.id === TC.activeThreadId) {
+              if (!streamEnded) replyBubble.textContent = 'Drawing… ' + Math.round((Date.now() - streamStartMs) / 1000) + ' s';
+              statusTps.textContent = '';
+            }
+            return;
+          }
+          const delta = chunkCount - lastTpsCount;
+          lastTpsCount = chunkCount;
+          const tpsText = delta + ' tok/s';
+          if (record) record.tpsText = tpsText;
+          (TC.threadTps = TC.threadTps || {})[currentThread.id] = tpsText;
+          if (currentThread.id === TC.activeThreadId) statusTps.textContent = tpsText;
+        }, 1000);
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+        var replyBubble = document.createElement('div');
+        replyBubble.className = 'chat-bubble reply';
+        replyBubble.setAttribute('data-testid', 'msg-assistant');
+        replyBubble.textContent = drawing ? 'Drawing…' : 'thinking...';
+        if (drawing) statusTps.textContent = '';
+        if (!again) {
+          noteScroll();
+          container.appendChild(replyBubble);
+          scrollToBottom(true);
+        }
+        // Switching away wipes the container; keep a handle so switching back
+        // mid-stream can re-attach the live reply instead of orphaning it. The
+        // user message is already in the thread and renders from there.
+        TC.liveBubbles = [replyBubble];
+        TC.liveAt = again || null;
+=======
+        var replyBubble = document.createElement('div');
+        replyBubble.className = 'chat-bubble reply';
+        replyBubble.setAttribute('data-testid', 'msg-assistant');
+        replyBubble.textContent = drawing ? 'Drawing…' : 'thinking...';
+        if (drawing && currentThread.id === TC.activeThreadId) statusTps.textContent = '';
+        if (!again) {
+          noteScroll();
+          container.appendChild(replyBubble);
+          scrollToBottom(true);
+        }
+        // Switching away wipes the container; keep a handle so switching back
+        // mid-stream can re-attach the live reply instead of orphaning it. The
+        // user message is already in the thread and renders from there.
+        (TC.streams = TC.streams || {})[currentThread.id] = {
+          controller: controller,
+          liveBubbles: [replyBubble],
+          liveAt: again || null,
+          tpsText: '',
+          timer: tpsTimer
+        };
+        syncStreamControls();
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+        replyText = '';
+        // Set when an edit got no reply and the old messages were put back.
+=======
+        let replyText = '';
+        // Set when an edit got no reply and the old messages were put back.
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+        function keepEdit() {
+          if (isEdit) TC.unsavedRewindId = null;
+        }
+=======
+        function keepEdit() {
+          if (isEdit && TC.unsavedRewinds) delete TC.unsavedRewinds[currentThread.id];
+        }
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+        function undoEdit(reason) {
+          currentThread.messages = originalMessages;
+          if (currentThread.title === sentTitle) currentThread.title = originalTitle;
+          TC.unsavedRewindId = null;
+          editFailure = { reason: reason };
+        }
+=======
+        function undoEdit(reason) {
+          currentThread.messages = originalMessages;
+          if (currentThread.title === sentTitle) currentThread.title = originalTitle;
+          if (TC.unsavedRewinds) delete TC.unsavedRewinds[currentThread.id];
+          editFailure = { reason: reason };
+        }
+>>>>>>> REPLACE

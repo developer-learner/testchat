@@ -1,0 +1,15 @@
+<<<<<<< SEARCH
+  function deleteMessagePair(idx) {
+    var thread = TC.threads.find(function (t) { return t.id === TC.activeThreadId; });
+    if (!thread || idx < 0 || idx >= thread.messages.length) return;
+    // A delete re-renders the container, which would orphan the live stream
+    // bubbles and shift the indices the done-handler is about to use.
+    if (TC.streaming && thread.id === TC.streamingThreadId) return;
+=======
+  function deleteMessagePair(idx) {
+    var thread = TC.threads.find(function (t) { return t.id === TC.activeThreadId; });
+    if (!thread || idx < 0 || idx >= thread.messages.length) return;
+    // A delete re-renders the container, which would orphan the live stream
+    // bubbles and shift the indices the done-handler is about to use.
+    if (TC.streams && TC.streams[thread.id]) return;
+>>>>>>> REPLACE

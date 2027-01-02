@@ -1,0 +1,15 @@
+<<<<<<< SEARCH
+        const reply = fetch('/api/v1/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(bodyObj),
+          signal: TC.currentController.signal
+        });
+=======
+        const reply = fetch('/api/v1/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(bodyObj),
+          signal: TC.streams[currentThread.id].controller.signal
+        });
+>>>>>>> REPLACE

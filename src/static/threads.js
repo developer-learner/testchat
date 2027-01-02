@@ -2,16 +2,11 @@ window.TC = {
   threads: [],
   activeThreadId: null,
   threadCounter: 0,
-  streaming: false,
-  streamingThreadId: null,
-  liveBubbles: null,
-  // The message a live reply takes the place of, when a question is asked again.
-  liveAt: null,
-  currentController: null,
+  streams: {},
+  threadTps: {},
+  unsavedRewinds: {},
   showThinking: false,
-  modelLoading: false,
-  // Thread whose edit-and-resend has no reply yet; its saves are held.
-  unsavedRewindId: null
+  modelLoading: false
 };
 
 let threadSearchQuery = '';
@@ -243,7 +238,7 @@ window.Threads = (function () {
   }
 
   function _keepUnsaved(id) {
-    if (id === TC.unsavedRewindId) return;   // an edit without a reply is not kept (app.js)
+    if (TC.unsavedRewinds[id]) return;   // an edit without a reply is not kept (app.js)
     const thread = TC.threads.find(function (t) { return t.id === id; });
     if (!thread) return;
     const all = _readUnsaved();
@@ -344,7 +339,8 @@ window.Threads = (function () {
       if (!renamedHere) mine.title = theirs.title;
       return false;
     }
-    const busy = id === TC.streamingThreadId || id === TC.unsavedRewindId;
+    const busy = id === TC.streamingThreadId || id === TC.unsavedRewindId ||
+      !!(TC.streams && TC.streams[id]) || !!(TC.unsavedRewinds && TC.unsavedRewinds[id]);
     if (mine.messages.length && !busy && _continues(theirs.messages, mine.messages)) {
       mine.messages = theirs.messages;
       if (!renamedHere) mine.title = theirs.title;
@@ -359,6 +355,12 @@ window.Threads = (function () {
     if (mine.messages.length && _sameMessage(mine.messages[0], theirs.messages[0])) mine.title = capTitle(mine.title) + ' (2)';
     mine.id = to;
     ['activeThreadId', 'streamingThreadId', 'unsavedRewindId'].forEach(function (k) { if (TC[k] === id) TC[k] = to; });
+    ['streams', 'unsavedRewinds', 'threadTps'].forEach(function (k) {
+      if (TC[k] && Object.prototype.hasOwnProperty.call(TC[k], id)) {
+        TC[k][to] = TC[k][id];
+        delete TC[k][id];
+      }
+    });
     TC.threads.splice(TC.threads.indexOf(mine), 0, theirs);
     return false;
   }
@@ -380,7 +382,7 @@ window.Threads = (function () {
     }
     for (var i = 0; i < TC.threads.length; i++) {
       var t = TC.threads[i];
-      if (t.id === TC.unsavedRewindId) continue;
+      if (TC.unsavedRewinds && TC.unsavedRewinds[t.id]) continue;
       if (_fingerprint(t) !== _savedThreads[t.id]) {
         _savedThreads[t.id] = _fingerprint(t);
         _enqueueMutation('THREAD_PUT', { id: t.id, thread: _threadPayload(t) });
@@ -490,7 +492,9 @@ function addSources(bubble, sources, notice) {
 
   function renderThreadMessages(thread) {
     var container = el('chat-container');
-    var live = TC.streaming && thread.id === TC.streamingThreadId ? (TC.liveBubbles || []) : [];
+    var stream = TC.streams && TC.streams[thread.id];
+    var live = stream ? (stream.liveBubbles || []) : [];
+    var liveAt = stream ? (stream.liveAt || null) : null;
     var livePlaced = false;
     function placeLive() {
       for (var b = 0; b < live.length; b++) container.appendChild(live[b]);
@@ -498,7 +502,7 @@ function addSources(bubble, sources, notice) {
     }
     for (var i = 0; i < thread.messages.length; i++) {
       var msg = thread.messages[i];
-      if (live.length && TC.liveAt && msg === TC.liveAt.reply) { placeLive(); continue; }
+      if (live.length && liveAt && msg === liveAt.reply) { placeLive(); continue; }
       var bubble = document.createElement('div');
       bubble.className = 'chat-bubble ' + (msg.role === 'user' ? 'user' : 'reply');
       bubble.setAttribute('data-testid', msg.role === 'user' ? 'msg-user' : 'msg-assistant');
@@ -540,7 +544,7 @@ function addSources(bubble, sources, notice) {
       container.appendChild(bubble);
       window.Answers.show(bubble, thread, msg);
       if (msg.copied_from) addCopyLine(container, msg.copied_from);
-      if (live.length && TC.liveAt && !TC.liveAt.reply && msg === TC.liveAt.question) placeLive();
+      if (live.length && liveAt && !liveAt.reply && msg === liveAt.question) placeLive();
     }
     if (!livePlaced) placeLive();
     container.scrollTop = container.scrollHeight;
@@ -641,7 +645,7 @@ function addSources(bubble, sources, notice) {
     if (!thread || idx < 0 || idx >= thread.messages.length) return;
     // A delete re-renders the container, which would orphan the live stream
     // bubbles and shift the indices the done-handler is about to use.
-    if (TC.streaming && thread.id === TC.streamingThreadId) return;
+    if (TC.streams && TC.streams[thread.id]) return;
     var span = pairSpan(thread, idx);
     var start = span === 2 && thread.messages[idx].role === 'assistant' ? idx - 1 : idx;
     var kept = thread.messages.slice(start, start + span).reduce(function (n, m) { return n + (m.others || []).length; }, 0);
@@ -802,11 +806,17 @@ function addSources(bubble, sources, notice) {
 
   function deleteThread(id) {
     confirmDelete('Delete this chat?', function () {
-      // Deleting the thread a stream is writing into: stop the stream so the
-      // reply doesn't keep landing in an object that's about to be dropped.
-      if (TC.streaming && id === TC.streamingThreadId && TC.currentController) {
-        TC.currentController.abort();
+      // Deleting a thread with an active stream: stop only that thread's
+      // stream so the reply doesn't keep landing in an object that's about
+      // to be dropped, and drop its per-thread stream state.
+      if (TC.streams && TC.streams[id]) {
+        const streamEntry = TC.streams[id];
+        if (streamEntry.controller) streamEntry.controller.abort();
+        if (streamEntry.timer != null) clearTimeout(streamEntry.timer);
+        delete TC.streams[id];
       }
+      if (TC.threadTps) delete TC.threadTps[id];
+      if (TC.unsavedRewinds) delete TC.unsavedRewinds[id];
       if (window.Attachments) window.Attachments.drop(id);
       _forgetUnsaved(id);
       TC.threads = TC.threads.filter(function (t) { return t.id !== id; });
@@ -868,6 +878,7 @@ function addSources(bubble, sources, notice) {
     const open = TC.threads.find(function (t) { return t.id === TC.activeThreadId; });
     if (open && !open.messages.length && open.title === 'New Chat' && !open.folder &&
         open.id === _fresh.id && el('model-select').value === _fresh.model && TC.streamingThreadId !== open.id &&
+        !(TC.streams && TC.streams[open.id]) &&
         !el('message-input').value.trim() && !(window.Attachments && window.Attachments.waiting())) {
       el('message-input').focus();   // already in a new, empty chat
       return;
@@ -883,6 +894,7 @@ function addSources(bubble, sources, notice) {
     };
     TC.threads.push(thread);
     TC.activeThreadId = thread.id;
+    if (window.App && typeof window.App.syncStreamControls === 'function') window.App.syncStreamControls();
     var container = el('chat-container');
     container.innerHTML = '';
     container.classList.toggle('show-thinking', TC.showThinking);
@@ -956,6 +968,7 @@ function addSources(bubble, sources, notice) {
       } else {
         container.scrollTop = container.scrollHeight;
       }
+      if (window.App && typeof window.App.syncStreamControls === 'function') window.App.syncStreamControls();
     }
     renderSidebar();
   }

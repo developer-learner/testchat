@@ -1,0 +1,38 @@
+<<<<<<< SEARCH
+          TC.liveAt = null;
+          TC.currentController = null;
+          // If the stream's thread was deleted mid-stream, its bubbles are
+=======
+          TC.liveAt = null;
+          TC.currentController = null;
+          if (tpsTimer) { clearInterval(tpsTimer); tpsTimer = null; }
+          if (TC.streams && TC.streams[currentThread.id] &&
+              TC.streams[currentThread.id].controller === controller) {
+            delete TC.streams[currentThread.id];
+          }
+          // If the stream's thread was deleted mid-stream, its bubbles are
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+          sendBtn.type = 'submit';
+          sendBtn.textContent = 'Send';
+          sendBtn.classList.remove('stop');
+          pollStatus();
+          if (tpsTimer) { clearInterval(tpsTimer); tpsTimer = null; }
+          var dur = (Date.now() - streamStartMs) / 1000;
+          if (chunkCount && dur > 0.5) {
+            statusTps.textContent = 'avg ' + (chunkCount / dur).toFixed(1) + ' tok/s';
+          }
+=======
+          var dur = (Date.now() - streamStartMs) / 1000;
+          if (chunkCount && dur > 0.5) {
+            (TC.threadTps = TC.threadTps || {})[currentThread.id] =
+              'avg ' + (chunkCount / dur).toFixed(1) + ' tok/s';
+          }
+          syncStreamControls();
+          pollStatus();
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+          if (isEdit && TC.unsavedRewindId === currentThread.id) undoEdit(FALLBACK_REPLY);
+=======
+          if (isEdit && TC.unsavedRewinds && TC.unsavedRewinds[currentThread.id]) undoEdit(FALLBACK_REPLY);
+>>>>>>> REPLACE

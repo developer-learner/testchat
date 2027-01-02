@@ -45,7 +45,8 @@ window.Answers = (function () {
 
   function choose(thread, msg, index) {
     // The reply being replaced right now must stay as it is until it ends.
-    if (TC.streaming && TC.liveAt && TC.liveAt.reply === msg) return;
+    const stream = TC.streams && TC.streams[thread.id];
+    if (stream && stream.liveAt && stream.liveAt.reply === msg) return;
     put(msg, list(msg), index);
     window.Threads.persistThreads();
     if (thread.id === TC.activeThreadId) window.App.rerenderInPlace();
@@ -86,8 +87,8 @@ window.Answers = (function () {
     if (at === -1) return;
     if (msg.role === 'user') {
       const next = thread.messages[at + 1];
-      const waiting = TC.streaming && thread.id === TC.streamingThreadId &&
-        (TC.liveAt ? TC.liveAt.question === msg : at === thread.messages.length - 1);
+      const stream = TC.streams && TC.streams[thread.id];
+      const waiting = !!(stream && (stream.liveAt ? stream.liveAt.question === msg : at === thread.messages.length - 1));
       if ((next && next.role === 'assistant') || waiting) return;
       const row = document.createElement('div');
       row.className = 'unanswered';
@@ -168,7 +169,7 @@ window.Answers = (function () {
 
   function openMenu(anchor, thread, question, reply) {
     closeMenu();
-    if (TC.streaming) { window.Attachments.error('Wait for the current reply to finish, or stop it.'); return; }
+    if (TC.streams && TC.streams[thread.id]) { window.Attachments.error('Wait for the current reply to finish, or stop it.'); return; }
     const opened = menu = document.createElement('div');
     menu.className = 'answer-menu';
     menu.dataset.testid = 'answer-menu';

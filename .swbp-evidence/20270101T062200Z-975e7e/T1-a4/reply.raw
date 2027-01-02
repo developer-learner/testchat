@@ -1,0 +1,9 @@
+<<<<<<< SEARCH
+    for (var i = 0; i < TC.threads.length; i++) {
+      var t = TC.threads[i];
+      if (t.id === TC.unsavedRewindId) continue;
+=======
+    for (var i = 0; i < TC.threads.length; i++) {
+      var t = TC.threads[i];
+      if (TC.unsavedRewinds && TC.unsavedRewinds[t.id]) continue;
+>>>>>>> REPLACE

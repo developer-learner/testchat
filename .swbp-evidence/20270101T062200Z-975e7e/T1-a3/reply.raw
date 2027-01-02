@@ -1,0 +1,19 @@
+<<<<<<< SEARCH
+    const busy = id === TC.streamingThreadId || id === TC.unsavedRewindId;
+=======
+    const busy = id === TC.streamingThreadId || id === TC.unsavedRewindId ||
+      !!(TC.streams && TC.streams[id]) || !!(TC.unsavedRewinds && TC.unsavedRewinds[id]);
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+    mine.id = to;
+    ['activeThreadId', 'streamingThreadId', 'unsavedRewindId'].forEach(function (k) { if (TC[k] === id) TC[k] = to; });
+=======
+    mine.id = to;
+    ['activeThreadId', 'streamingThreadId', 'unsavedRewindId'].forEach(function (k) { if (TC[k] === id) TC[k] = to; });
+    ['streams', 'unsavedRewinds', 'threadTps'].forEach(function (k) {
+      if (TC[k] && Object.prototype.hasOwnProperty.call(TC[k], id)) {
+        TC[k][to] = TC[k][id];
+        delete TC[k][id];
+      }
+    });
+>>>>>>> REPLACE

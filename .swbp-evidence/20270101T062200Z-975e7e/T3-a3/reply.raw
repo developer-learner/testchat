@@ -1,0 +1,14 @@
+<<<<<<< SEARCH
+      // Stop button
+      sendBtn.addEventListener('click', function (e) {
+        if (e.detail > 1) { e.preventDefault(); return; }   // the second half of a double-click on Send
+        if (TC.streaming && TC.currentController) TC.currentController.abort();
+      });
+=======
+      // Stop button
+      sendBtn.addEventListener('click', function (e) {
+        if (e.detail > 1) { e.preventDefault(); return; }   // the second half of a double-click on Send
+        const stream = TC.streams && TC.streams[TC.activeThreadId];
+        if (stream && stream.controller) stream.controller.abort();
+      });
+>>>>>>> REPLACE

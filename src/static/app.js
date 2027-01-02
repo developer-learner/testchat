@@ -57,13 +57,30 @@
         }
       }
 
-      var replyText = '';
-      var chunkCount = 0;
-      var streamStartMs = 0;
-      var tpsTimer = null;
       var statusModel = document.getElementById('status-model');
       var statusRam = document.getElementById('status-ram');
       var statusTps = document.getElementById('status-tps');
+
+      function syncStreamControls() {
+        var activeId = TC.activeThreadId;
+        var stream = TC.streams && TC.streams[activeId];
+        if (stream) {
+          sendBtn.type = 'button';
+          sendBtn.textContent = 'Stop';
+          sendBtn.classList.add('stop');
+          sendBtn.disabled = false;
+          statusTps.textContent = stream.tpsText || '';
+          return;
+        }
+        var currentOpt = modelSelect.options[modelSelect.selectedIndex];
+        var currentLoaded = !!(currentOpt && currentOpt.dataset.loaded === 'true' &&
+          !currentOpt.parentElement.disabled);
+        sendBtn.type = 'submit';
+        sendBtn.textContent = 'Send';
+        sendBtn.classList.remove('stop');
+        sendBtn.disabled = modelSelect.disabled || !currentLoaded;
+        statusTps.textContent = (TC.threadTps && TC.threadTps[activeId]) || '';
+      }
 
       function pollStatus() {
         // Status glyph must reflect ACTUAL ready state (dataset.loaded on the
@@ -80,9 +97,7 @@
         statusModel.classList.toggle('ok', currentLoaded);
         // Send disabled unless a loaded model is selected. Guard: during
         // streaming the Send button IS the Stop button — must stay clickable.
-        if (!TC.streaming) {
-          sendBtn.disabled = modelSelect.disabled || !currentLoaded;
-        }
+        syncStreamControls();
         updateSourceIndicator();
         fetch('/api/v1/status')
           .then(function (r) { return r.json(); })
@@ -202,7 +217,8 @@
       // Stop button
       sendBtn.addEventListener('click', function (e) {
         if (e.detail > 1) { e.preventDefault(); return; }   // the second half of a double-click on Send
-        if (TC.streaming && TC.currentController) TC.currentController.abort();
+        const stream = TC.streams && TC.streams[TC.activeThreadId];
+        if (stream && stream.controller) stream.controller.abort();
       });
 
       // Chat form submit
@@ -224,7 +240,9 @@
       // first one when the question never got any; nothing else changes.
       // Returns a promise when a request was made.
       function sendMessage(message, rewindIdx, again) {
-        if (TC.streaming) return;
+        const targetThread = again ? again.thread : getActiveThread();
+        if (!targetThread) return;
+        if (TC.streams && TC.streams[targetThread.id]) return;
         if (!message) return;
 
         // No model chosen (fresh chat, nothing loaded): don't hit /api/v1/chat
@@ -250,7 +268,7 @@
           return;
         }
 
-        const currentThread = again ? again.thread : getActiveThread();
+        const currentThread = targetThread;
         const isEdit = rewindIdx !== null;
         const addedAttachments = pending;
         const originalMessages = currentThread.messages.slice();
@@ -279,11 +297,11 @@
           return;
         }
         // Every check has passed: only now may an edit touch the thread. Saves
-        // of it are held (TC.unsavedRewindId) until a reply replaces the old
-        // messages, so a failure or a reload cannot lose them.
+        // of it are held (TC.unsavedRewinds[currentThread.id]) until a reply
+        // replaces the old messages, so a failure or a reload cannot lose them.
         if (isEdit) {
           currentThread.messages.splice(rewindIdx);
-          TC.unsavedRewindId = currentThread.id;
+          (TC.unsavedRewinds = TC.unsavedRewinds || {})[currentThread.id] = true;
           rerenderActive();
         }
         const hasAttachments = pending.length > 0;
@@ -318,32 +336,39 @@
           }
           autogrow();
         }
-        TC.streaming = true;
-        TC.streamingThreadId = currentThread.id;
-        TC.currentController = new AbortController();
+        const controller = new AbortController();
+        TC.currentController = controller;
         // The stream outlives UI state: capture the model now so a mid-stream
         // thread switch (which rewrites the selector) can't mislabel the reply.
         var streamModel = again ? again.model.id : modelSelect.value;
-        sendBtn.type = 'button';
-        sendBtn.textContent = 'Stop';
-        sendBtn.classList.add('stop');
-        chunkCount = 0;
-        streamStartMs = Date.now();
-        var lastTpsCount = 0;
+        let chunkCount = 0;
+        let streamStartMs = Date.now();
+        let tpsTimer = null;
+        let lastTpsCount = 0;
         tpsTimer = setInterval(function () {
+          const record = TC.streams && TC.streams[currentThread.id];
           if (drawing) {
-            if (!streamEnded) replyBubble.textContent = 'Drawing… ' + Math.round((Date.now() - streamStartMs) / 1000) + ' s';
+            if (record) record.tpsText = '';
+            (TC.threadTps = TC.threadTps || {})[currentThread.id] = '';
+            if (currentThread.id === TC.activeThreadId) {
+              if (!streamEnded) replyBubble.textContent = 'Drawing… ' + Math.round((Date.now() - streamStartMs) / 1000) + ' s';
+              statusTps.textContent = '';
+            }
             return;
           }
-          statusTps.textContent = (chunkCount - lastTpsCount) + ' tok/s';
+          const delta = chunkCount - lastTpsCount;
           lastTpsCount = chunkCount;
+          const tpsText = delta + ' tok/s';
+          if (record) record.tpsText = tpsText;
+          (TC.threadTps = TC.threadTps || {})[currentThread.id] = tpsText;
+          if (currentThread.id === TC.activeThreadId) statusTps.textContent = tpsText;
         }, 1000);
 
         var replyBubble = document.createElement('div');
         replyBubble.className = 'chat-bubble reply';
         replyBubble.setAttribute('data-testid', 'msg-assistant');
         replyBubble.textContent = drawing ? 'Drawing…' : 'thinking...';
-        if (drawing) statusTps.textContent = '';
+        if (drawing && currentThread.id === TC.activeThreadId) statusTps.textContent = '';
         if (!again) {
           noteScroll();
           container.appendChild(replyBubble);
@@ -352,18 +377,24 @@
         // Switching away wipes the container; keep a handle so switching back
         // mid-stream can re-attach the live reply instead of orphaning it. The
         // user message is already in the thread and renders from there.
-        TC.liveBubbles = [replyBubble];
-        TC.liveAt = again || null;
+        (TC.streams = TC.streams || {})[currentThread.id] = {
+          controller: controller,
+          liveBubbles: [replyBubble],
+          liveAt: again || null,
+          tpsText: '',
+          timer: tpsTimer
+        };
+        syncStreamControls();
         if (again && currentThread.id === TC.activeThreadId) {
           rerenderInPlace();
           replyBubble.scrollIntoView({ block: 'nearest' });
         }
-        replyText = '';
+        let replyText = '';
         // Set when an edit got no reply and the old messages were put back.
         var editFailure = null;
 
         function keepEdit() {
-          if (isEdit) TC.unsavedRewindId = null;
+          if (isEdit && TC.unsavedRewinds) delete TC.unsavedRewinds[currentThread.id];
         }
 
         // Where an arrived reply is kept; returns its place in the chat.
@@ -381,7 +412,7 @@
         function undoEdit(reason) {
           currentThread.messages = originalMessages;
           if (currentThread.title === sentTitle) currentThread.title = originalTitle;
-          TC.unsavedRewindId = null;
+          if (TC.unsavedRewinds) delete TC.unsavedRewinds[currentThread.id];
           editFailure = { reason: reason };
         }
 
@@ -463,7 +494,7 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(bodyObj),
-          signal: TC.currentController.signal
+          signal: TC.streams[currentThread.id].controller.signal
         });
         Threads.persistThreads();   // after the request, so saving never delays it
 
@@ -696,6 +727,11 @@
           TC.liveBubbles = null;
           TC.liveAt = null;
           TC.currentController = null;
+          if (tpsTimer) { clearInterval(tpsTimer); tpsTimer = null; }
+          if (TC.streams && TC.streams[currentThread.id] &&
+              TC.streams[currentThread.id].controller === controller) {
+            delete TC.streams[currentThread.id];
+          }
           // If the stream's thread was deleted mid-stream, its bubbles are
           // stale DOM in whatever thread is now active — drop them.
           if (!TC.threads.some(function (t) { return t.id === currentThread.id; })) {
@@ -719,15 +755,13 @@
             if (currentThread.id === TC.activeThreadId) noteScroll();
             if (currentThread.id === TC.activeThreadId) scrollToBottom();
           }, 0);
-          sendBtn.type = 'submit';
-          sendBtn.textContent = 'Send';
-          sendBtn.classList.remove('stop');
-          pollStatus();
-          if (tpsTimer) { clearInterval(tpsTimer); tpsTimer = null; }
           var dur = (Date.now() - streamStartMs) / 1000;
           if (chunkCount && dur > 0.5) {
-            statusTps.textContent = 'avg ' + (chunkCount / dur).toFixed(1) + ' tok/s';
+            (TC.threadTps = TC.threadTps || {})[currentThread.id] =
+              'avg ' + (chunkCount / dur).toFixed(1) + ' tok/s';
           }
+          syncStreamControls();
+          pollStatus();
           window.ContextUse.refresh();   // also after a failed or stopped reply, which has no count
           // Ready for the next message, unless the user is typing somewhere
           // else (a chat title, a search, a dialog) by now.
@@ -736,7 +770,7 @@
             (at && at !== input && at.matches('input, textarea'));
           if (!elsewhere) input.focus();
           // Safety net: a stream that ended with no final event.
-          if (isEdit && TC.unsavedRewindId === currentThread.id) undoEdit(FALLBACK_REPLY);
+          if (isEdit && TC.unsavedRewinds && TC.unsavedRewinds[currentThread.id]) undoEdit(FALLBACK_REPLY);
           if (editFailure) showFailedEdit();
         }).then(function () {
           return again && answered && !stopped ? again.reply : null;
@@ -800,7 +834,7 @@
       // k-th user message in the thread; bail out if the two ever disagree.
       // `text` prefills it (a failed resend); otherwise the message's own text.
       function startEdit(bubble, text) {
-        if (TC.streaming || !bubble || container.querySelector('.edit-box')) return;
+        if ((TC.streams && TC.streams[TC.activeThreadId]) || !bubble || container.querySelector('.edit-box')) return;
         var thread = getActiveThread();
         if (!thread) return;
         var bubbles = container.querySelectorAll('.chat-bubble.user');
@@ -842,7 +876,7 @@
 
         function submitEdit() {
           var text = ta.value.trim();
-          if (!text || TC.streaming) return;
+          if (!text || (TC.streams && TC.streams[TC.activeThreadId])) return;
           if (!modelReady()) {
             appendBubble('Pick a model from the dropdown before sending.', 'error');
             modelSelect.focus();
@@ -936,9 +970,10 @@
         pollStatus: pollStatus,
         scrollToBottom: scrollToBottom,
         rerenderInPlace: rerenderInPlace,
+        syncStreamControls: syncStreamControls,
         copyText: function (text) { copyToClipboard(text, document.createElement('span')); },
         askAgain: function (thread, question, reply, model) {
-          if (TC.streaming || thread.messages.indexOf(question) === -1) return Promise.resolve(null);
+          if ((TC.streams && TC.streams[thread.id]) || thread.messages.indexOf(question) === -1) return Promise.resolve(null);
           return Promise.resolve(sendMessage(question.content, null, { thread, question, reply, model }));
         }
       };

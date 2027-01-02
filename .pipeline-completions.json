@@ -1344,6 +1344,47 @@
         }
       }
     },
+    "173": {
+      "closing_report": "required",
+      "tasks": {
+        "T1": {
+          "accepted_by": {
+            "file_sha256": "3dec6fc644c78fa7b6e89bf4ec9037f27af1c5077860f2e888ba08cf2c60650e",
+            "how": "ran",
+            "smoke": false,
+            "spec": 173,
+            "tests": 3
+          },
+          "file": "src/static/threads.js",
+          "file_sha256": "3dec6fc644c78fa7b6e89bf4ec9037f27af1c5077860f2e888ba08cf2c60650e",
+          "fingerprint": "4f16150331c2037bf94950e3e3db2a427d00b418497d729e390bd0fb00c53ed8"
+        },
+        "T2": {
+          "accepted_by": {
+            "file_sha256": "12d98304cc0399370378838a63f7d7f50492907d0a2660cee72c0445b3407c06",
+            "how": "ran",
+            "smoke": false,
+            "spec": 173,
+            "tests": 1
+          },
+          "file": "src/static/answers.js",
+          "file_sha256": "12d98304cc0399370378838a63f7d7f50492907d0a2660cee72c0445b3407c06",
+          "fingerprint": "e6ed914924b11f773fc11e242f64c954824655d52137513635806caa052732c2"
+        },
+        "T3": {
+          "accepted_by": {
+            "file_sha256": "f88b5738a25f64ee29fb4f91e243bfd854cd2b5e4a17871f1aa43f8d82010a6f",
+            "how": "ran",
+            "smoke": false,
+            "spec": 173,
+            "tests": 5
+          },
+          "file": "src/static/app.js",
+          "file_sha256": "f88b5738a25f64ee29fb4f91e243bfd854cd2b5e4a17871f1aa43f8d82010a6f",
+          "fingerprint": "b3f884795e6cd164e72ebe230a78c92718dc329d162f326a9d50be673b5a0e6f"
+        }
+      }
+    },
     "77": {
       "tasks": {
         "T1": {
